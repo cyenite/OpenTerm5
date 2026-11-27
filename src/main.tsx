@@ -23,6 +23,7 @@ import { startIndicatorFavorites } from './lib/indicator-favorites';
 import { startTimeframeFavorites } from './lib/timeframe-favorites';
 import { startDrawingTools } from './lib/drawing-tools';
 import { startAgentTools } from './lib/agent/chart-tools';
+import { startAgent } from './lib/agent/agent';
 import './styles.css';
 
 document.body.classList.add(`platform-${window.terminal.platform}`);
@@ -48,6 +49,7 @@ startJournaling();
 startUpdates();
 startSync();
 startAgentTools();
+startAgent();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

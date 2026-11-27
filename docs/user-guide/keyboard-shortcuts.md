@@ -24,6 +24,7 @@ OpenTerm5 follows MetaTrader 5's shortcuts where they exist. On macOS, use **Cmd
 | Ctrl+N | Show or hide the Navigator |
 | Ctrl+T | Show or hide the Toolbox |
 | Ctrl+D | Show or hide the Data Window |
+| Ctrl+I | Show or hide the AI Agent panel |
 | Alt+B | Show or hide Depth of Market |
 | Ctrl+U | Symbols |
 

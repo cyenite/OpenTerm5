@@ -130,6 +130,7 @@ export interface WorkspaceState {
   isMarketWatchShown: boolean;
   isTradeAssistantShown: boolean;
   isBacktestPanelShown: boolean;
+  isAgentPanelShown: boolean;
   // Backtest mode: the interface given over to backtesting, set and cleared by the backtest runtime
   // (which keeps the settings it replaced); not saved, so OpenTerm5 always starts outside it.
   isBacktestMode: boolean;
@@ -209,6 +210,7 @@ function initialState(): WorkspaceState {
     isMarketWatchShown: true,
     isTradeAssistantShown: false,
     isBacktestPanelShown: false,
+    isAgentPanelShown: false,
     isBacktestMode: false,
     isTradeDrawingToolbarShown: false,
     isOneClickEnabled: false,

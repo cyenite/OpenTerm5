@@ -6,6 +6,7 @@ const paths = {
   toolbox: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 14h18" /><path d="M6.5 17h5" /></>,
   depth: <><path d="M12 4v16" /><path d="M11 6.5H6M11 10H3.5M11 13.5H7" /><path d="M13 10.5h4.5M13 14h7M13 17.5h3.5" /></>,
   oneClick: <path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z" />,
+  agent: <><path d="M11 3.5 12.9 9l5.6 1.9-5.6 1.9L11 18.4l-1.9-5.6-5.6-1.9L9.1 9z" /><path d="M18.5 15v5M16 17.5h5" /></>,
   bars: <><path d="M8 4v16M5 8h3M8 15h3" /><path d="M16 6v13M13 10h3M16 16h3" /></>,
   candles: <><path d="M8 3v3M8 17v4M16 5v4M16 15v3" /><rect x="5.5" y="6" width="5" height="11" rx="1" /><rect x="13.5" y="9" width="5" height="6" rx="1" /></>,
   line: <><path d="M3 20h18" /><path d="m3 15 5-6 4 4 4-7 5 5" /></>,

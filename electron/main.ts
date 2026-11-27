@@ -41,6 +41,8 @@ import { RendererSources } from './sync-renderer';
 import { SyncService, type LiveAccount } from './sync-service';
 import { SYNC_FILE_EXTENSION } from './file-remote';
 import { AgentBridge } from './agent-bridge';
+import { AgentHost } from './agent-host';
+import type { AgentEvents, AgentMethod } from '../shared/agent';
 import { AgentMcpServer, agentMcpDefaultPort, claudeAddCommand, loadAgentMcpConfig } from './agent-mcp';
 
 migrateLegacyProfile();
@@ -75,6 +77,7 @@ const agentBridge = new AgentBridge({
   },
 });
 let agentServer: AgentMcpServer | undefined;
+let agentHost: AgentHost | undefined;
 let isSyncFlushed = false;
 let isChanging = false;
 let isWindowLoaded = false;
@@ -104,6 +107,10 @@ async function saveFile(name: string, contents: string): Promise<string | null> 
 
 function sendJournaling(event: JournalingEvent, data: unknown): void {
   window?.webContents.send('journaling:event', event, data);
+}
+
+function sendAgent<E extends keyof AgentEvents>(event: E, data: AgentEvents[E]): void {
+  window?.webContents.send('agent:event', event, data);
 }
 
 function sendUpdate(state: UpdateState): void {
@@ -616,6 +623,14 @@ ipcMain.on('sync:source-ready', (event) => {
   sync?.windowLoaded();
 });
 ipcMain.on('sync:source-reply', (event, id: unknown, reply: unknown) => { if (isMainWindow(event.sender) && typeof id === 'number') syncSources.receive(id, reply); });
+ipcMain.handle('agent:request', async (_event, method: AgentMethod, params: unknown) => {
+  try {
+    if (!agentHost) throw new Error('The AI agent is still starting');
+    return { result: await agentHost.handle(method, params as never) };
+  } catch (error) {
+    return { error: { code: 0, message: (error as Error).message } };
+  }
+});
 ipcMain.on('agent:tool-ready', (event) => { if (isMainWindow(event.sender)) agentBridge.setReady(true); });
 ipcMain.on('agent:tool-reply', (event, id: unknown, reply: unknown) => { if (isMainWindow(event.sender) && typeof id === 'number') agentBridge.receive(id, reply); });
 ipcMain.on('sync:changed', (event) => { if (isMainWindow(event.sender)) sync?.noteLocalChange(); });
@@ -768,6 +783,18 @@ if (!app.requestSingleInstanceLock()) {
       confirmRestart,
     });
     await updates.init();
+    // Its own in-memory session: no cookie from any other site rides along to the model provider.
+    const agentSession = session.fromPartition('agent');
+    agentHost = new AgentHost({
+      file: path.join(app.getPath('userData'), 'agent.json'),
+      fetch: (url, init) => agentSession.fetch(url, init),
+      cipher: secretCipher,
+      send: sendAgent,
+      journal: (message) => journal(message, 'Agent'),
+      callTool: (call) => agentBridge.call(call),
+      openExternal: (url) => shell.openExternal(url),
+    });
+    await agentHost.init();
     await startAgentServer();
     // Leaving a computer pushes its edits, and sitting down at one catches it up.
     powerMonitor.on('suspend', () => sync?.wake());
@@ -794,6 +821,7 @@ app.on('before-quit', (event) => {
   }
   updates?.shutdown();
   void agentServer?.close();
+  agentHost?.shutdown();
   sync?.shutdown();
   void automation?.shutdown();
   journaling?.shutdown();

@@ -5,7 +5,7 @@ import type { JournalingApi, JournalingEvent, JournalingMethod } from '../shared
 import type { UpdateApi, UpdateEvent, UpdateMethod } from '../shared/updates';
 import type { SyncApi, SyncEvent, SyncMethod, SyncSourceRequest } from '../shared/sync';
 import type { ZoomStep } from '../shared/zoom';
-import type { AgentApi, AgentToolCall } from '../shared/agent';
+import type { AgentApi, AgentEvent, AgentMethod, AgentToolCall } from '../shared/agent';
 
 class RequestError extends Error {
   constructor(readonly code: number, message: string) {
@@ -39,6 +39,7 @@ const onAutomation = channel('automation:event');
 const onJournaling = channel('journaling:event');
 const onUpdates = channel('updates:event');
 const onSync = channel('sync:event');
+const onAgent = channel('agent:event');
 
 const api: TerminalApi = {
   request: (method: TerminalMethod, params: unknown) => invoke('terminal:request', method, params),
@@ -81,7 +82,7 @@ const sync: SyncApi = {
   changed: () => ipcRenderer.send('sync:changed'),
 } as SyncApi;
 
-const agent: AgentApi = {
+const agent = {
   serve: (handler: (call: AgentToolCall) => Promise<unknown>) => {
     ipcRenderer.removeAllListeners('agent:tool');
     ipcRenderer.on('agent:tool', (_: IpcRendererEvent, id: number, call: AgentToolCall) => {
@@ -92,7 +93,9 @@ const agent: AgentApi = {
     });
     ipcRenderer.send('agent:tool-ready');
   },
-};
+  request: (method: AgentMethod, params: unknown) => invoke('agent:request', method, params),
+  on: (event: AgentEvent, listener: (data: never) => void) => onAgent(event, listener),
+} as AgentApi;
 
 contextBridge.exposeInMainWorld('terminal', api);
 contextBridge.exposeInMainWorld('automation', automation);

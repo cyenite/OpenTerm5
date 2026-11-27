@@ -8,6 +8,7 @@ export const dockPanels = [
   { key: 'navigator', label: 'Navigator', side: 'left', flag: 'isNavigatorShown' },
   { key: 'tradeAssistant', label: 'Trade Assistant', side: 'right', flag: 'isTradeAssistantShown' },
   { key: 'backtest', label: 'Backtest', side: 'right', flag: 'isBacktestPanelShown' },
+  { key: 'agent', label: 'AI Agent', side: 'right', flag: 'isAgentPanelShown' },
 ] as const satisfies readonly { key: string; label: string; side: DockSide; flag: keyof WorkspaceState }[];
 
 export const dockSides = [

@@ -7,6 +7,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **AI Agent panel.** Ask an AI model about the chart beside it (<kbd>Ctrl</kbd>+<kbd>I</kbd>, the
+  AI Agent button at the end of the chart toolbar, or View > AI Agent). It reads the bars, finds
+  support and resistance, swings and session ranges, adds indicators and draws its analysis on the
+  chart, where one undo takes a batch away. Connect with your own OpenRouter account (sign in from
+  the panel) or any local OpenAI-compatible server such as Ollama or LM Studio. It cannot trade, and
+  your account details are never sent.
+
 ### Fixed
 
 - On macOS the window controls no longer sit over the File menu when the interface is zoomed out,

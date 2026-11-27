@@ -6,6 +6,8 @@
   of the window.
 - [Trading](user-guide/trading.md): Market Watch, charts and chart layouts, placing and modifying
   orders, and trading from the chart.
+- [AI Agent](user-guide/ai-agent.md): asking an AI model about the chart, connecting OpenRouter or a
+  local model, and what is sent.
 - [Backtesting](user-guide/backtesting.md): replaying history while trading a simulated account,
   how orders fill, statistics and saved sessions.
 - [Accounts and brokers](user-guide/accounts-and-brokers.md): logging in, saved accounts, password

@@ -6,10 +6,15 @@ import { entryLabel, indicatorEntries } from '../indicator-catalog';
 import { isChartTimeframe, parseTimeframe, toChartTimeframe, type ChartTimeframe } from '../mt5-timeframes';
 import { pineScripts } from '../pine/pine-scripts';
 import { isReplayingChart, replay } from '../replay-session';
+import { isBrokerSymbol } from '../../../shared/feeds';
+import { brokerClock } from '../broker-clock';
+import { chartToUtc } from '../market-sessions';
+import type { ServerClock } from '../server-clock';
 import { activeChart, addIndicator, setChartTimeframe, tabOfChart, updateChart, workspace, type ChartConfig } from '../workspace';
 import {
   agentDrawing, agentDrawingPrefix, barInterval, barRows, barSummary, describeDrawing, formatChartTime, isAgentDrawing, isHexColor, parseChartTime, pointsProblem, snapToBar,
 } from './chart-tools-model';
+import { findLevels, findSwings, sessionRanges } from './analytics';
 
 declare global {
   interface Window {
@@ -18,6 +23,8 @@ declare global {
 }
 
 const LOAD_TIMEOUT_MS = 15_000;
+const CLOCK_TTL_MS = 3_600_000;
+const DAY_MS = 86_400_000;
 const RELOAD_START_MS = 2_000;
 const MAX_DRAWINGS_LISTED = 100;
 
@@ -85,9 +92,54 @@ async function chartState(args: Args) {
 async function getBars(args: Args) {
   const chart = chartFor(args);
   const engine = await loadedEngine(chart);
-  const count = typeof args.count === 'number' && Number.isInteger(args.count) ? Math.min(2000, Math.max(1, args.count)) : 200;
+  const count = integerArg(args.count, 200, 1, 2000);
   const bars = engine.bars().slice(-count);
   return { ...chartSummary(chart), columns: ['time', 'open', 'high', 'low', 'close', 'volume'], rows: barRows(bars), summary: barSummary(bars) };
+}
+
+const integerArg = (value: unknown, fallback: number, min: number, max: number) => typeof value === 'number' && Number.isInteger(value) ? Math.min(max, Math.max(min, value)) : fallback;
+const numberArg = (value: unknown, fallback: number, min: number, max: number) => typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+
+async function levels(args: Args) {
+  const chart = chartFor(args);
+  const bars = (await loadedEngine(chart)).bars();
+  const found = findLevels(bars, { strength: integerArg(args.strength, 3, 1, 20), tolerance: numberArg(args.tolerance, 0.25, 0.05, 2), limit: integerArg(args.limit, 8, 1, 30) });
+  const last = bars[bars.length - 1];
+  return {
+    ...chartSummary(chart),
+    lastClose: last?.close ?? null,
+    levels: found.map((level) => ({ ...level, firstTime: formatChartTime(level.firstTime), lastTime: formatChartTime(level.lastTime) })),
+    ...(found.length ? {} : { note: 'No price was touched by two or more swings; try a lower strength or a higher tolerance.' }),
+  };
+}
+
+async function swings(args: Args) {
+  const chart = chartFor(args);
+  const bars = (await loadedEngine(chart)).bars();
+  const found = findSwings(bars, integerArg(args.strength, 3, 1, 20)).slice(-integerArg(args.count, 20, 1, 200));
+  return { ...chartSummary(chart), swings: found.map((swing) => ({ time: formatChartTime(swing.time), price: swing.price, kind: swing.kind, barsAgo: bars.length - 1 - swing.index })) };
+}
+
+let clockCache: { clock: ServerClock; time: number } | null = null;
+
+// Broker bars carry the broker's clock; reading it costs a history request, so it is kept an hour.
+async function chartClock(symbol: string): Promise<(time: number) => number> {
+  if (!isBrokerSymbol(symbol)) return (time) => time;
+  if (!clockCache || Date.now() - clockCache.time > CLOCK_TTL_MS) clockCache = { clock: (await brokerClock()).clock, time: Date.now() };
+  const { clock } = clockCache;
+  return (time) => chartToUtc(clock, time);
+}
+
+async function sessions(args: Args) {
+  const chart = chartFor(args);
+  const days = integerArg(args.days, 3, 1, 10);
+  const bars = (await loadedEngine(chart)).bars();
+  const last = bars[bars.length - 1];
+  // Weekends and holidays stretch trading days, so a few extra calendar days are kept.
+  const recent = last ? bars.filter((bar) => bar.time >= last.time - (days + 4) * DAY_MS) : [];
+  const ranges = sessionRanges(recent, await chartClock(chart.symbol), days);
+  if (!ranges.length && recent.length) fail(`Session ranges need an intraday chart; ${chart.symbol} is on ${chart.timeframe}. Switch to H1 or lower first.`);
+  return { ...chartSummary(chart), sessions: ranges.map((range) => ({ ...range, open: formatChartTime(range.open), close: formatChartTime(range.close) })) };
 }
 
 function studyInputs(type: string) {
@@ -213,6 +265,9 @@ function removeAgentDrawings(args: Args) {
 const executors: Record<AgentToolName, (args: Args) => unknown> = {
   chart_state: chartState,
   get_bars: getBars,
+  find_levels: levels,
+  find_swings: swings,
+  session_ranges: sessions,
   list_indicators: listIndicators,
   list_drawing_tools: listDrawingTools,
   set_timeframe: setTimeframe,

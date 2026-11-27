@@ -152,6 +152,7 @@ function PanelsMenu({ isAnalysis }: PanelsMenuProps) {
   const items: MenuItem[] = [
     { label: isAnalysis ? 'Watchlist' : 'Market Watch', shortcut: 'Ctrl+M', isChecked: state.isMarketWatchShown, action: () => togglePanel('isMarketWatchShown') },
     { label: 'Data Window', shortcut: 'Ctrl+D', isChecked: state.isDataWindowShown, action: () => togglePanel('isDataWindowShown') },
+    { label: 'AI Agent', shortcut: 'Ctrl+I', isChecked: state.isAgentPanelShown, action: () => togglePanel('isAgentPanelShown') },
     ...(isAnalysis
       ? [{ label: 'Positions on Charts', isChecked: state.isAnalysisPositionsShown, action: toggleAnalysisPositions }]
       : [
@@ -273,6 +274,7 @@ export function Toolbar() {
         <ToolButton icon="chartSettings" isDisabled={!ui} hint={{ title: 'Chart Settings', description: 'Colours, status line, scales and appearance of the active chart.' }} onClick={() => engine()?.openChartSettings()} />
         <ToolButton icon="camera" isDisabled={!hasChart} hint={{ title: 'Save Chart Image' }} onClick={() => window.dispatchEvent(new Event('openterm:chart-image'))} />
         <PanelsMenu isAnalysis={isAnalysis} />
+        <ToolButton icon="agent" isActive={state.isAgentPanelShown} hint={{ title: 'AI Agent', shortcut: 'Ctrl+I', description: 'Ask an AI agent about the chart. It reads the bars, adds indicators and draws its analysis; it cannot trade.' }} onClick={() => togglePanel('isAgentPanelShown')} />
       </ToolGroup>
     </div>
   );

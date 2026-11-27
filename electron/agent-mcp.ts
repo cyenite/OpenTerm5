@@ -1,20 +1,13 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { agentTools, agentToolTier, isAgentToolName, type AgentToolCall } from '../shared/agent';
+import { agentInstructions, agentTools, agentToolTier, isAgentToolName, type AgentToolCall } from '../shared/agent';
 
 export const agentMcpDefaultPort = 47615;
 export const agentMcpPath = '/mcp';
 
 const MAX_BODY_BYTES = 1_000_000;
 const protocolVersions = ['2025-11-25', '2025-06-18', '2025-03-26'] as const;
-const instructions = [
-  'You are connected to OpenTerm5, a desktop trading terminal, and can read and mark up its charts.',
-  'Start with chart_state. Read bars with get_bars before stating levels, and base every number you give on a tool result.',
-  'Times are the chart\'s own clock, written "YYYY-MM-DD HH:MM". Show conclusions on the chart with draw; label levels with text where the tool allows.',
-  'Drawings you make are marked as yours; remove_agent_drawings clears them. Never ask to remove or change the user\'s own drawings.',
-  'These tools cannot place, change or close trades.',
-].join(' ');
 
 interface JsonRpcRequest {
   readonly id?: string | number | null;
@@ -120,7 +113,7 @@ export class AgentMcpServer {
   private initialize(params: unknown) {
     const requested = isObject(params) ? params.protocolVersion : undefined;
     const protocolVersion = protocolVersions.find((version) => version === requested) ?? protocolVersions[0];
-    return { protocolVersion, capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'openterm5', title: 'OpenTerm5', version: this.deps.version }, instructions };
+    return { protocolVersion, capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'openterm5', title: 'OpenTerm5', version: this.deps.version }, instructions: agentInstructions };
   }
 
   private async callTool(params: unknown) {
