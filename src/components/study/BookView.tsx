@@ -1,4 +1,4 @@
-import { bookSections, setupStates, type BookSetup, type SetupEvidence, type StudyBook } from '../../../shared/study';
+import { bookSections, exitWords, setupStates, type BookSetup, type SetupEvidence, type StudyBook } from '../../../shared/study';
 import { StatusPill } from '../ui/Controls';
 
 const localDate = (time: number) => new Date(time).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
@@ -51,7 +51,7 @@ function SetupBlock({ setup }: SetupBlockProps) {
       <dl className="study-conditions">
         <dt>When</dt><dd><code>{setup.when}</code></dd>
         {setup.then && <><dt>Then</dt><dd><code>{setup.then}</code></dd></>}
-        {setup.side && <><dt>Trade</dt><dd>{setup.side === 'long' ? 'Long' : 'Short'}, stop <code>{setup.stop}</code>{setup.target && <>, target <code>{setup.target}</code></>}, out by the day's last bar</dd></>}
+        {setup.side && <><dt>Trade</dt><dd>{setup.side === 'long' ? 'Long' : 'Short'}, stop <code>{setup.stop}</code>{setup.target && <>, target <code>{setup.target}</code></>}, {exitWords(setup.holdDays)}</dd></>}
       </dl>
       <Evidence evidence={setup.evidence} />
       {setup.modifiers.length > 0 && (

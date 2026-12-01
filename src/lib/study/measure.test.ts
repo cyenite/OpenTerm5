@@ -29,7 +29,7 @@ function plantedTape() {
   return { tape, outcomes: tapeOutcomes(tape) };
 }
 
-const ask = (patch: Partial<MeasureRequest>): MeasureRequest => ({ when: 'phase == london and low < asia.low', then: null, side: null, stop: null, target: null, cost: 0, ...patch });
+const ask = (patch: Partial<MeasureRequest>): MeasureRequest => ({ when: 'phase == london and low < asia.low', then: null, side: null, stop: null, target: null, cost: 0, holdDays: 0, ...patch });
 
 test('events are the first bar of each complete day where the condition holds', () => {
   const { tape, outcomes } = plantedTape();
@@ -116,4 +116,21 @@ test('the description gives the event rate, the then rate with its lift, the tra
   assert.match(text, /q 0\.500: not a discovery/);
   assert.match(text, /by period: .*; above the all-days rate in \d of 3 periods/);
   assert.match(text, /by period: .*; negative in \d of 3 periods/);
+});
+
+test('a swing trade is held to the last bar of the day holdDays on, one trade at a time', () => {
+  const { tape, outcomes } = plantedTape();
+  const overnight = measure(tape, outcomes, ask({ side: 'long', stop: 'low - 0.001', holdDays: 1 })).trades!;
+  assert.equal(overnight.count, 8);
+  assert.equal(overnight.averageR, 0, 'every trade is out on an odd day, which ends flat');
+  assert.ok(overnight.reasons.exit === 8);
+  const held = measure(tape, outcomes, ask({ side: 'long', stop: 'low - 0.001', holdDays: 2 })).trades!;
+  assert.equal(held.count, 4, 'the next event comes while each trade is open');
+  assert.equal(held.overlapping, 3);
+  assert.equal(held.skipped, 1, 'the last event has no day two days on');
+  assert.ok(Math.abs((held.averageR ?? 0) - -0.005 / 0.011) < 0.001, 'each is out on a day that ends below the Asian low');
+  const text = describeMeasurement(measure(tape, outcomes, ask({ side: 'long', stop: 'low - 0.001', holdDays: 2 })), ask({ side: 'long', stop: 'low - 0.001', holdDays: 2 }), { tests: 1, thenQ: null, tradeQ: null, conditions: 1 });
+  assert.match(text, /held up to 2 trading days after entry, out by that day's last bar/);
+  assert.match(text, /3 more came while a trade was still open/);
+  assert.throws(() => measure(tape, outcomes, ask({ side: 'long', stop: 'low - 0.001', holdDays: 21 })), /holdDays is a whole number of trading days from 0/);
 });

@@ -9,7 +9,7 @@ test('a book reads as its notes in order, then its setups with their measured ev
     server: 'Demo', symbol: 'EURUSD', timeframe: 'M5', createdAt: 0, updatedAt: Date.UTC(2026, 10, 30), exams: [], isWatched: false, version: 1,
     notes: [{ section: 'avoid', text: 'Fridays after a trend day.', updatedAt: 0 }, { section: 'summary', text: 'Mostly flat days.', updatedAt: 0 }],
     setups: [
-      { name: 'Quiet sweep', description: 'After a flat day London takes the Asian low and keeps going.', when: 'phase == london and low < asia.low and prev.shape == 1', then: 'final.close < asia.low', side: null, stop: null, target: null, cost: 0, state: 'candidate', retiredBecause: null, addedAt: 0, updatedAt: 0, evidence, modifiers: [{ condition: 'h1.major.trend == down', note: 'helps', q: 0.4, text: '"h1.major.trend == down": no clear effect' }] },
+      { name: 'Quiet sweep', description: 'After a flat day London takes the Asian low and keeps going.', when: 'phase == london and low < asia.low and prev.shape == 1', then: 'final.close < asia.low', side: null, stop: null, target: null, cost: 0, holdDays: 0, state: 'candidate', retiredBecause: null, addedAt: 0, updatedAt: 0, evidence, modifiers: [{ condition: 'h1.major.trend == down', note: 'helps', q: 0.4, text: '"h1.major.trend == down": no clear effect' }] },
       { name: 'Old idea', description: 'Stopped working.', when: 'nyTime == 08:00', then: null, side: 'short', stop: 'asia.high', target: '1R', state: 'retired', addedAt: 0, updatedAt: 0, evidence: { ...evidence, q: 0.6 }, modifiers: [] },
     ],
   };

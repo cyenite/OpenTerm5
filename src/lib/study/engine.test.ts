@@ -46,7 +46,7 @@ function wired(source: Record<string, Float64Array>) {
   return { client, asked, clock: readServerClock(times, 2 * HOUR * 1000) };
 }
 
-const request = (when: string, then: string | null = null) => ({ when, then, side: null, stop: null, target: null, cost: 0 });
+const request = (when: string, then: string | null = null) => ({ when, then, side: null, stop: null, target: null, cost: 0, holdDays: 0 });
 
 test('the worker asks once for the bars it lacks and keeps the tape for the next question', async () => {
   const { client, asked, clock } = wired({ EURUSD: rows((day) => day % 2 === 0) });
@@ -162,8 +162,8 @@ test('a locked series stops where its exam window starts', async () => {
 
 test('the exam measures each setup on the months the study never read, and trades the mechanical book', async () => {
   const setups = [
-    { name: 'Sweep continues', request: { when: 'phase == london and low < asia.low', then: 'final.close < asia.low', side: null, stop: null, target: null, cost: 0 }, isTraded: false },
-    { name: 'Short the sweep', request: { when: 'phase == london and low < asia.low', then: null, side: 'short' as const, stop: 'asia.high + 0.003', target: null, cost: 0 }, isTraded: true },
+    { name: 'Sweep continues', request: { when: 'phase == london and low < asia.low', then: 'final.close < asia.low', side: null, stop: null, target: null, cost: 0, holdDays: 0 }, isTraded: false },
+    { name: 'Short the sweep', request: { when: 'phase == london and low < asia.low', then: null, side: 'short' as const, stop: 'asia.high + 0.003', target: null, cost: 0, holdDays: 0 }, isTraded: true },
   ];
   const examFrom = Date.UTC(2026, 0, 26) / 86_400_000;
   const holding = wired({ EURUSD: planted(120, 1000) });
@@ -189,7 +189,7 @@ test('an exam day shows the book as it stands at each decision and scores the tr
   assert.ok(days.length > 40 && days.every((day) => day >= examFrom));
   const rates = (plan.baseRates as Record<string, Record<string, number>>).londonOpen;
   assert.ok(Math.abs(rates.up + rates.flat + rates.down - 1) < 1e-9);
-  const setups = [{ name: 'Short the sweep', description: 'd', request: { when: 'phase == london and low < asia.low', then: null, side: 'short' as const, stop: 'asia.high + 0.003', target: null, cost: 0 }, evidence: 'e', modifiers: ['weekday == 1'], isMechanical: true, since: 0 }];
+  const setups = [{ name: 'Short the sweep', description: 'd', request: { when: 'phase == london and low < asia.low', then: null, side: 'short' as const, stop: 'asia.high + 0.003', target: null, cost: 0, holdDays: 0 }, evidence: 'e', modifiers: ['weekday == 1'], isMechanical: true, since: 0 }];
   const job = (day: number, step: 'londonOpen' | 'newYorkOpen' | 'close', orders = {}) => client.run({ kind: 'examDay', base: ref('EURUSD'), digits: 5, peers: [], named: [], pairs: [], examFrom, day, step, number: 1, total: days.length, setups, orders, orderCost: 0 }, clock);
   const closes = await Promise.all(days.slice(0, 2).map((day) => job(day, 'close', { londonOpen: { side: 'long', stop: 99.9, target: null } })));
   const index = closes.findIndex((close) => (close.bookTrades as unknown[]).length === 1);
@@ -212,8 +212,8 @@ test('an exam day shows the book as it stands at each decision and scores the tr
 
 test('the book now reads today up to the last bar, armed or not, with a trade\'s levels', async () => {
   const setups = [
-    { name: 'Short the sweep', description: 'd', request: { when: 'phase == london and low < asia.low', then: null, side: 'short' as const, stop: 'asia.high + 0.003', target: '2R', cost: 0 }, evidence: 'e', modifiers: ['weekday >= 1'], isMechanical: true, since: 0 },
-    { name: 'Sweep continues', description: 'd', request: { when: 'phase == london and low < asia.low', then: 'final.close < asia.low', side: null, stop: null, target: null, cost: 0 }, evidence: 'e', modifiers: [], isMechanical: false, since: 0 },
+    { name: 'Short the sweep', description: 'd', request: { when: 'phase == london and low < asia.low', then: null, side: 'short' as const, stop: 'asia.high + 0.003', target: '2R', cost: 0, holdDays: 0 }, evidence: 'e', modifiers: ['weekday >= 1'], isMechanical: true, since: 0 },
+    { name: 'Sweep continues', description: 'd', request: { when: 'phase == london and low < asia.low', then: 'final.close < asia.low', side: null, stop: null, target: null, cost: 0, holdDays: 0 }, evidence: 'e', modifiers: [], isMechanical: false, since: 0 },
   ];
   const full = planted(31, 1000);
   const { client, clock } = wired({ EURUSD: full });
@@ -236,7 +236,7 @@ test('the book now reads today up to the last bar, armed or not, with a trade\'s
 
 test('a setup\'s live record since it was written holds up, or drifts when its edge goes', async () => {
   const day = (date: number) => Math.floor(date / 86_400_000);
-  const setups = [{ name: 'Sweep continues', description: 'd', request: { when: 'phase == london and low < asia.low', then: 'final.close < asia.low', side: null, stop: null, target: null, cost: 0 }, evidence: 'e', modifiers: [], isMechanical: false, since: day(Date.UTC(2026, 1, 2)) }];
+  const setups = [{ name: 'Sweep continues', description: 'd', request: { when: 'phase == london and low < asia.low', then: 'final.close < asia.low', side: null, stop: null, target: null, cost: 0, holdDays: 0 }, evidence: 'e', modifiers: [], isMechanical: false, since: day(Date.UTC(2026, 1, 2)) }];
   const read = async (flipAt: number) => {
     const { client, clock } = wired({ EURUSD: planted(120, flipAt) });
     const now = await client.run({ kind: 'bookNow', base: ref('EURUSD'), digits: 5, named: [], pairs: [], examFrom: day(Date.UTC(2026, 0, 5)), setups, withRecord: true }, clock);

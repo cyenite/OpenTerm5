@@ -1,3 +1,5 @@
+import { indicatorReader, indicators, type IndicatorKey } from './indicators';
+
 export type ExpressionType = 'number' | 'boolean';
 
 // Reads a value at a bar index; NaN means unknown at that bar.
@@ -10,6 +12,16 @@ export interface ExpressionScope {
   readonly series: ReadonlySet<string>;
   // Bare words that stand for numbers, such as phase and weekday names: { asia: 0, london: 1, mon: 1 }.
   readonly constants: Readonly<Record<string, number>>;
+  // Higher timeframes an indicator can be read on ("ema(close, 50, h1)"), each built when first asked
+  // for; null when it is not above the tape's own.
+  readonly frames?: Readonly<Record<string, () => ExpressionFrame | null>>;
+}
+
+export interface ExpressionFrame {
+  // open, high, low, close, volume and range per bar of the higher timeframe.
+  readonly values: Readonly<Record<string, Reader>>;
+  // For each bar of the tape, the latest bar of the higher timeframe that had closed by its end; -1 before one has.
+  readonly latest: (index: number) => number;
 }
 
 export interface CompiledExpression {
@@ -41,16 +53,23 @@ interface Node {
   readonly literal?: number;
 }
 
-interface FunctionSpec {
+type FunctionSpec = {
   readonly shape: 'numbers' | 'window';
   readonly type: ExpressionType;
   readonly example: string;
   readonly arity: number;
-  readonly build: (readers: readonly Reader[]) => Reader;
-}
+  // `values` is the scope's, for functions that read the bar itself (its high, low and close).
+  readonly build: (readers: readonly Reader[], values: Readonly<Record<string, Reader>>) => Reader;
+} | {
+  readonly shape: 'indicator';
+  readonly type: 'number';
+  readonly example: string;
+  readonly arity: 2;
+};
 
 const MAX_LISTED = 60;
 const MAX_LOOKBACK = 500;
+const MAX_PERIOD = 1000;
 const CONDITION_END = 'the end of the condition';
 const COMPARISONS = new Set(['<', '<=', '>', '>=', '==', '!=']);
 const KEYWORDS = new Set(['and', 'or', 'not']);
@@ -94,6 +113,10 @@ const FUNCTIONS: Readonly<Record<string, FunctionSpec>> = {
   lowest: { shape: 'window', type: 'number', example: 'lowest(low, 20)', arity: 2, build: windowOf(Math.min) },
   crossesAbove: { shape: 'numbers', type: 'boolean', example: 'crossesAbove(close, asia.high)', arity: 2, build: crossing(true) },
   crossesBelow: { shape: 'numbers', type: 'boolean', example: 'crossesBelow(close, asia.low)', arity: 2, build: crossing(false) },
+  sweptAbove: { shape: 'numbers', type: 'boolean', example: 'sweptAbove(asia.high)', arity: 1, build: ([level], values) => (index) => (values.high(index) > level(index) && values.close(index) < level(index) ? 1 : 0) },
+  sweptBelow: { shape: 'numbers', type: 'boolean', example: 'sweptBelow(asia.low)', arity: 1, build: ([level], values) => (index) => (values.low(index) < level(index) && values.close(index) > level(index) ? 1 : 0) },
+  touches: { shape: 'numbers', type: 'boolean', example: 'touches(minor.demandBottom, minor.demandTop)', arity: 2, build: ([a, b], values) => (index) => (values.low(index) <= Math.max(a(index), b(index)) && values.high(index) >= Math.min(a(index), b(index)) ? 1 : 0) },
+  ...Object.fromEntries(indicators.map((indicator): [string, FunctionSpec] => [indicator.key, { shape: 'indicator', type: 'number', example: indicator.example, arity: 2 }])),
 };
 
 const has = (record: object, key: string) => Object.prototype.hasOwnProperty.call(record, key);
@@ -422,10 +445,16 @@ class Parser {
     const spec = FUNCTIONS[text];
     this.take();
     const args: Node[] = [];
+    let frame: Token | null = null;
     if (!this.isOp(')')) {
       args.push(this.or());
       while (this.isOp(',')) {
         this.take();
+        // An indicator's third argument names a timeframe, which is not a value of its own.
+        if (spec.shape === 'indicator' && args.length === spec.arity && this.peek().kind === 'name') {
+          frame = this.take();
+          break;
+        }
         args.push(this.or());
       }
     }
@@ -439,8 +468,9 @@ class Parser {
     }
     this.take();
     if (args.length !== spec.arity) {
-      throw new ExpressionError(`"${text}" at ${token.start + 1} takes ${spec.arity} argument${spec.arity === 1 ? '' : 's'}, such as ${spec.example}; found ${args.length}.`);
+      throw new ExpressionError(`"${text}" at ${token.start + 1} takes ${spec.arity} argument${spec.arity === 1 ? '' : 's'}${spec.shape === 'indicator' ? ' and an optional timeframe' : ''}, such as ${spec.example}; found ${args.length}.`);
     }
+    if (spec.shape === 'indicator') return this.indicator(token, text as IndicatorKey, args, frame, close);
     if (spec.shape === 'window') {
       const [series, count] = args;
       if (series.name === undefined || !this.isSeries(series.name)) {
@@ -452,7 +482,32 @@ class Parser {
     } else {
       this.require('number', `"${text}" needs ${spec.arity === 1 ? 'a number' : 'numbers'}`, ...args);
     }
-    return { type: spec.type, run: spec.build(args.map((arg) => arg.run)), end: close.end, start: token.start };
+    return { type: spec.type, run: spec.build(args.map((arg) => arg.run), this.scope.values), end: close.end, start: token.start };
+  }
+
+  private indicator(token: Token, key: IndicatorKey, [series, length]: readonly Node[], frameToken: Token | null, close: Token): Node {
+    const example = FUNCTIONS[key].example;
+    this.require('number', `"${key}" reads a number`, series);
+    if (length.literal === undefined || !Number.isInteger(length.literal) || length.literal < 1 || length.literal > MAX_PERIOD) {
+      throw new ExpressionError(`"${key}" needs a whole number from 1 to ${MAX_PERIOD} as its length, such as ${example}; found "${this.raw(length)}".`);
+    }
+    if (!frameToken) return { type: 'number', run: indicatorReader(key, series.run, length.literal), end: close.end, start: token.start };
+    const frames = this.scope.frames ?? {};
+    const timeframes = Object.keys(frames).join(', ');
+    if (!has(frames, frameToken.text)) {
+      throw new ExpressionError(`"${key}" takes a timeframe as its third argument (${timeframes || 'none here'}); found "${frameToken.text}" at ${frameToken.start + 1}.`);
+    }
+    const frame = frames[frameToken.text]();
+    if (!frame) throw new ExpressionError(`"${frameToken.text}" at ${frameToken.start + 1} is not above this market's own timeframe, so leave the timeframe out.`);
+    if (series.name === undefined || !has(frame.values, series.name)) {
+      throw new ExpressionError(`On ${frameToken.text}, "${key}" reads one of ${Object.keys(frame.values).join(', ')}; "${this.raw(series)}" is not one.`);
+    }
+    const read = indicatorReader(key, frame.values[series.name], length.literal);
+    const latest = frame.latest;
+    return { type: 'number', run: (index) => {
+      const at = latest(index);
+      return at < 0 ? Number.NaN : read(at);
+    }, end: close.end, start: token.start };
   }
 }
 

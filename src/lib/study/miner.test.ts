@@ -44,7 +44,7 @@ function market(random?: () => number) {
   return { tape, scopes: { known: scope(false), outcome: scope(true) } };
 }
 
-const request: MeasureRequest = { when: 'phase == london and low < asia.low', then: 'final.close < asia.low', side: null, stop: null, target: null, cost: 0 };
+const request: MeasureRequest = { when: 'phase == london and low < asia.low', then: 'final.close < asia.low', side: null, stop: null, target: null, cost: 0, holdDays: 0 };
 
 function judged(effects: ReturnType<typeof mine>['effects']) {
   const ledger = new TestLedger();

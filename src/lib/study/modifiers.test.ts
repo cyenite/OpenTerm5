@@ -38,7 +38,7 @@ function plantedTape(random?: () => number) {
   return { tape, scopes: { known: knownScope(tape), outcome: outcomeScope(tape, outcomes) } };
 }
 
-const ask = (patch: Partial<MeasureRequest>): MeasureRequest => ({ when: 'phase == london and low < asia.low', then: null, side: null, stop: null, target: null, cost: 0, ...patch });
+const ask = (patch: Partial<MeasureRequest>): MeasureRequest => ({ when: 'phase == london and low < asia.low', then: null, side: null, stop: null, target: null, cost: 0, holdDays: 0, ...patch });
 
 test('a modifier that decides the outcome is found, and one that does not is not', () => {
   const { tape, scopes } = plantedTape();

@@ -5,7 +5,7 @@ import { alignAsOf, correlation, leadLag, logReturns, pick, rollingCorrelation }
 import type { ExpressionScope } from './expression';
 import { decisionBar, decisionTimes, forecastSkill, latestForecast } from './forecast';
 import { TestLedger } from './ledger';
-import { EXAM_DAYS, screenSteps, type ExamTradeOrder, type LedgerEntry, type ScreenDecision, type ScreenPeer, type ScreenStep, type SetupLive } from '../../../shared/study';
+import { EXAM_DAYS, exitWords, screenSteps, type ExamTradeOrder, type LedgerEntry, type ScreenDecision, type ScreenPeer, type ScreenStep, type SetupLive } from '../../../shared/study';
 import { baseRates, dayContext, examDays, sampleStudyDays, screenStep, studyDays, viewFormat, type ScreenView } from './blind';
 import { decayState, meanCusum, rateCusum } from './decay';
 import { examMetric, examPortfolio, examSetup, type ExamTrade } from './exam';
@@ -271,7 +271,7 @@ export class StudyEngine {
         description: setup.description,
         when: setup.request.when,
         ...(setup.request.then ? { then: setup.request.then } : {}),
-        ...(setup.request.side ? { trade: `${setup.request.side}, stop ${setup.request.stop}${setup.request.target ? `, target ${setup.request.target}` : ''}, out by the day's last bar` } : {}),
+        ...(setup.request.side ? { trade: `${setup.request.side}, stop ${setup.request.stop}${setup.request.target ? `, target ${setup.request.target}` : ''}, ${exitWords(setup.request.holdDays)}` } : {}),
         evidence: setup.evidence,
         isArmed: event !== null,
         today: event === null ? 'not armed yet' : `armed at ${format.time(tape.time[event] * 1000)}`,
@@ -364,7 +364,7 @@ export class StudyEngine {
           description: setup.description,
           when: setup.request.when,
           ...(setup.request.then ? { then: setup.request.then } : {}),
-          ...(setup.request.side ? { trade: `${setup.request.side}, stop ${setup.request.stop}${setup.request.target ? `, target ${setup.request.target}` : ''}, out by the day's last bar` } : {}),
+          ...(setup.request.side ? { trade: `${setup.request.side}, stop ${setup.request.stop}${setup.request.target ? `, target ${setup.request.target}` : ''}, ${exitWords(setup.request.holdDays)}` } : {}),
           evidence: setup.evidence,
           today: event !== null && event <= bar ? `armed at ${time(tape.time[event] * 1000)}` : 'not armed yet',
           ...(setup.isMechanical ? { mechanical: 'in the mechanical book: traded if it arms after this decision, unless you pass it' } : {}),
@@ -383,7 +383,7 @@ export class StudyEngine {
     });
     const offBook = Object.fromEntries(Object.entries(job.orders).map(([decision, order]) => {
       const price = (value: number) => String(value / scale);
-      const request: MeasureRequest = { when: 'true', then: null, side: order!.side, stop: price(order!.stop), target: order!.target === null ? null : price(order!.target), cost: job.orderCost };
+      const request: MeasureRequest = { when: 'true', then: null, side: order!.side, stop: price(order!.stop), target: order!.target === null ? null : price(order!.target), cost: job.orderCost, holdDays: 0 };
       const trade = simulate(tape, new Map([[day, decisionBar(day, decision as ScreenDecision)!]]), request, scopes.known).trades[0];
       return [decision, trade ? trade.r : null];
     }));

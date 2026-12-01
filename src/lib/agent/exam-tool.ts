@@ -34,7 +34,7 @@ export function setupsOf(book: StudyBook): ExamBookSetup[] {
   return book.setups.filter((setup) => setup.state === 'candidate').map((setup) => ({
     name: setup.name,
     description: setup.description,
-    request: { when: setup.when, then: setup.then, side: setup.side, stop: setup.stop, target: setup.target, cost: setup.cost },
+    request: { when: setup.when, then: setup.then, side: setup.side, stop: setup.stop, target: setup.target, cost: setup.cost, holdDays: setup.holdDays },
     evidence: evidenceLine(setup),
     modifiers: setup.modifiers.map((modifier) => modifier.condition),
     isMechanical: isMechanical(setup),

@@ -31,7 +31,9 @@ function parseLedger(value: unknown): Ledger {
 // Books and screen logs are written by this app only, so a file that is not one is refused rather than repaired.
 function parseBook(value: unknown): StudyBook {
   if (!isRecord(value) || typeof value.server !== 'string' || typeof value.symbol !== 'string' || !isTimeframe(value.timeframe) || !Array.isArray(value.notes) || !Array.isArray(value.setups)) throw new Error('not a study book');
-  return { ...value, exams: Array.isArray(value.exams) ? value.exams : [], isWatched: value.isWatched === true, version: Number.isInteger(value.version) ? value.version : 1 } as unknown as StudyBook;
+  // Setups written before trades could be held over days are day trades.
+  const setups = value.setups.map((setup: unknown) => (isRecord(setup) ? { ...setup, holdDays: Number.isInteger(setup.holdDays) ? setup.holdDays : 0 } : setup));
+  return { ...value, setups, exams: Array.isArray(value.exams) ? value.exams : [], isWatched: value.isWatched === true, version: Number.isInteger(value.version) ? value.version : 1 } as unknown as StudyBook;
 }
 
 interface Locks {

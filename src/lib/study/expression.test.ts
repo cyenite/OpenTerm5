@@ -477,8 +477,8 @@ test('arithmetic and unary minus need numbers', () => {
 
 test('an unknown function lists the functions', () => {
   assert.equal(
-    failure('sma(close, 3)'),
-    'Unknown function "sma" at 1. Functions: abs, min, max, highest, lowest, crossesAbove, crossesBelow.',
+    failure('wma(close, 3)'),
+    'Unknown function "wma" at 1. Functions: abs, min, max, highest, lowest, crossesAbove, crossesBelow, sweptAbove, sweptBelow, touches, sma, ema, rsi, stdev.',
   );
   assert.match(failure('close > 1 and Abs(close) > 1'), /^Unknown function "Abs" at 15\./);
   assert.match(failure('crossesabove(close, open)'), /^Unknown function "crossesabove" at 1\./);
@@ -541,4 +541,35 @@ test('a ten node expression evaluates over 100000 bars well within the time budg
   context.diagnostic(`evaluated ${bars} bars in ${elapsed.toFixed(2)} ms`);
   assert.ok(hits > 0 && hits < bars);
   assert.ok(elapsed < 500, `took ${elapsed} ms`);
+});
+
+test('indicators read any number over n bars, filled in bar order', () => {
+  const close = [1, 2, 3, 4, 5, 6];
+  assert.deepEqual([0, 1, 2, 3, 5].map(compileExpression('sma(close, 3)', scopeOf({ close })).evaluate), [NaN, NaN, 2, 3, 5]);
+  assert.equal(valueAt('sma(close - 1, 2)', 1, { close }), 0.5);
+  const ema = compileExpression('ema(close, 3)', scopeOf({ close }));
+  assert.equal(ema.evaluate(2), 2, 'seeded with the simple average of the first three');
+  assert.equal(ema.evaluate(3), 3, 'then half the new value and half the last: 0.5 * 4 + 0.5 * 2');
+  assert.equal(valueAt('stdev(close, 2)', 1, { close }), 0.5);
+  assert.equal(valueAt('rsi(close, 3)', 3, { close }), 100, 'only gains');
+  assert.equal(valueAt('rsi(close, 2)', 2, { close: [3, 2, 1] }), 0, 'only losses');
+});
+
+test('an indicator on a higher timeframe reads that timeframe\'s closed bars', () => {
+  const frame = { values: { close: reader([10, 20, 30]) }, latest: (index: number) => [-1, -1, 0, 0, 1, 2][index] ?? -1 };
+  const scope = { ...scopeOf({ close: [1, 1, 1, 1, 1, 1], high: [1], low: [1] }), frames: { h1: () => frame, m15: () => null } };
+  assert.deepEqual([0, 2, 3, 4, 5].map(compileExpression('sma(close, 2, h1)', scope).evaluate), [NaN, NaN, NaN, 15, 25]);
+  assert.match(failure('sma(close, 2, d1)', scope), /takes a timeframe as its third argument \(h1, m15\); found "d1"/);
+  assert.match(failure('sma(close, 2, m15)', scope), /"m15" at 15 is not above this market's own timeframe/);
+  assert.match(failure('sma(high, 2, h1)', scope), /On h1, "sma" reads one of close; "high" is not one/);
+  assert.match(failure('sma(close, 0)', scope), /whole number from 1 to 1000 as its length/);
+  assert.match(failure('ema(close)', scope), /takes 2 arguments and an optional timeframe/);
+});
+
+test('a sweep trades through a level and closes back; touches reaches a zone', () => {
+  const data = { high: [1.2, 1.2], low: [0.9, 1.05], close: [1.0, 1.1], level: [1.1, 1.1] };
+  assert.deepEqual([0, 1].map(compileExpression('sweptAbove(level)', scopeOf(data)).evaluate), [1, 0]);
+  assert.deepEqual([0, 1].map(compileExpression('sweptBelow(0.95)', scopeOf(data)).evaluate), [1, 0]);
+  assert.equal(valueAt('touches(1.3, 1.25)', 0, data), 0);
+  assert.equal(valueAt('touches(1.25, 1.15)', 0, data), 1, 'in either order');
 });

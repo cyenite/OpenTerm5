@@ -1,4 +1,5 @@
 import { terminal } from '../session';
+import { MAX_HOLD_DAYS } from '../../../shared/study';
 import type { MeasureRequest } from '../study/measure';
 import { MAX_MODIFIERS } from '../study/modifiers';
 import { isNameable, namedSymbols } from '../study/peers';
@@ -29,7 +30,14 @@ const optionalText = (value: unknown, name: string): string | null => {
   return typeof value === 'string' ? value : fail(`${name} must be text.`);
 };
 
-const questionOf = (timeframe: string, request: MeasureRequest) => JSON.stringify([timeframe, request.when, request.then, request.side, request.stop, request.target]);
+// A day trade's question keeps the form it had before trades could be held, so its earlier tests still count.
+const questionOf = (timeframe: string, request: MeasureRequest) => JSON.stringify([timeframe, request.when, request.then, request.side, request.stop, request.target, ...(request.holdDays ? [request.holdDays] : [])]);
+
+export function holdDaysOf(args: Args): number {
+  if (args.holdDays === undefined) return 0;
+  const days = args.holdDays;
+  return typeof days === 'number' && Number.isInteger(days) && days >= 0 && days <= MAX_HOLD_DAYS ? days : fail(`holdDays is a whole number of trading days a trade may be held after the day it enters, from 0 (a day trade, the default) to ${MAX_HOLD_DAYS}.`);
+}
 
 // The request, the series it names (other markets, and the major pairs when it asks for strength) and
 // where its tests are logged.
@@ -39,7 +47,7 @@ export async function measureJob(args: Args, extra: readonly string[]) {
   const when = optionalText(args.when, 'when') ?? fail('when is required: a condition known at the bar, such as "phase == london and low < asia.low".');
   const side = args.side === undefined ? null : args.side === 'long' || args.side === 'short' ? args.side : fail('side must be "long" or "short".');
   const { cost, note } = side ? await tradeCost(symbol, args.costPoints) : { cost: 0, note: '' };
-  const request: MeasureRequest = { when, then: optionalText(args.then, 'then'), side, stop: optionalText(args.stop, 'stop'), target: optionalText(args.target, 'target'), cost };
+  const request: MeasureRequest = { when, then: optionalText(args.then, 'then'), side, stop: optionalText(args.stop, 'stop'), target: optionalText(args.target, 'target'), cost, holdDays: holdDaysOf(args) };
   const { server, ref, refs } = await archivedRef(symbol, timeframe);
   const sources = [request.when, request.then, request.stop, request.target, ...extra];
   const named = namedSymbols(sources, refs.filter((candidate) => candidate.symbol !== symbol && isNameable(candidate.symbol)).map((candidate) => candidate.symbol));
@@ -49,7 +57,7 @@ export async function measureJob(args: Args, extra: readonly string[]) {
 }
 
 // study_measure: how often a condition happens on the archived history, what follows it and how a
-// day trade on it would have done.
+// trade on it would have done.
 export async function studyMeasureTool(args: Args) {
   const { symbol, timeframe, server, note, request, job } = await measureJob(args, []);
   return { symbol, timeframe, server, ...(await runStudy({ kind: 'measure', ...job })), ...(request.side ? { cost: note } : {}) };
@@ -86,7 +94,7 @@ export async function studyPoolTool(args: Args) {
   const timeframe = studyTimeframe(args);
   const when = optionalText(args.when, 'when') ?? fail('when is required.');
   const side = args.side === undefined ? null : args.side === 'long' || args.side === 'short' ? args.side : fail('side must be "long" or "short".');
-  const request: MeasureRequest = { when, then: optionalText(args.then, 'then'), side, stop: optionalText(args.stop, 'stop'), target: optionalText(args.target, 'target'), cost: 0 };
+  const request: MeasureRequest = { when, then: optionalText(args.then, 'then'), side, stop: optionalText(args.stop, 'stop'), target: optionalText(args.target, 'target'), cost: 0, holdDays: holdDaysOf(args) };
   const items = [];
   for (const symbol of symbols) {
     const { server, ref } = await archivedRef(symbol, timeframe);

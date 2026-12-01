@@ -35,7 +35,7 @@ test('books are saved per symbol and timeframe, listed newest first and counted'
     const store = open();
     assert.equal(await store.handle('study.book', { symbol: 'EURUSD', timeframe: 'M5' }), null);
     const evidence = { metric: 'rate', days: 300, events: 100, tests: 5, value: 0.7, low: 0.6, high: 0.8, p: 0.001, q: 0.01, agreeing: 3, periods: 3, measuredAt: 3, text: 'measured' } as const;
-    const setup = { name: 'Sweep', description: 'd', when: 'w', then: 't', side: null, stop: null, target: null, cost: 0, state: 'candidate', retiredBecause: null, addedAt: 3, updatedAt: 3, evidence, modifiers: [] } as const;
+    const setup = { name: 'Sweep', description: 'd', when: 'w', then: 't', side: null, stop: null, target: null, cost: 0, holdDays: 0, state: 'candidate', retiredBecause: null, addedAt: 3, updatedAt: 3, evidence, modifiers: [] } as const;
     await store.handle('study.saveBook', { book: book({ updatedAt: 5, setups: [setup, { ...setup, name: 'Weak', evidence: { ...evidence, q: 0.4 } }, { ...setup, name: 'Old', state: 'retired' }] }) });
     await store.handle('study.saveBook', { book: book({ symbol: 'GBPUSD', updatedAt: 9 }) });
     const listed = await store.handle('study.markets', {}) as { symbol: string; setups: number; discoveries: number }[];
@@ -89,7 +89,7 @@ test('a re-study keeps the old version, retires what drifted and rolls the exam 
   await withStore(async (open, _server, dir) => {
     const store = open();
     const evidence = { metric: 'rate', days: 300, events: 100, tests: 5, value: 0.7, low: 0.6, high: 0.8, p: 0.001, q: 0.01, agreeing: 3, periods: 3, measuredAt: 3, text: 'measured' } as const;
-    const setup = { name: 'Sweep', description: 'd', when: 'w', then: 't', side: null, stop: null, target: null, cost: 0, state: 'candidate', retiredBecause: null, addedAt: 3, updatedAt: 3, evidence, modifiers: [] } as const;
+    const setup = { name: 'Sweep', description: 'd', when: 'w', then: 't', side: null, stop: null, target: null, cost: 0, holdDays: 0, state: 'candidate', retiredBecause: null, addedAt: 3, updatedAt: 3, evidence, modifiers: [] } as const;
     const exam = { ranAt: 1, examFrom: 20400, firstDay: null, lastDay: null, bookUpdatedAt: 2, setups: [], portfolio: null };
     await store.handle('study.saveBook', { book: book({ setups: [setup, { ...setup, name: 'Break' }], exams: [exam] }) });
     await store.handle('study.exam', { symbol: 'EURUSD', examFrom: 20400 });

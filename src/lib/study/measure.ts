@@ -2,8 +2,9 @@ import type { Bar } from '@meridian/charts';
 import { researchStats, systemQuality } from '../agent/backtest-research';
 import { simulateSignals, type SignalTrade } from '../agent/signal-backtest';
 import { compileExpression, ExpressionError, type CompiledExpression, type ExpressionScope, type Reader } from './expression';
+import { frameOf, frameTimeframes, levelsOf, type TapeLevels } from './levels';
 import { tapePhases, type Tape, type TapeOutcomes, type TradingDay } from './model';
-import type { SetupEvidence } from '../../../shared/study';
+import { exitWords, MAX_HOLD_DAYS, type SetupEvidence } from '../../../shared/study';
 import { binomialTwoSided, oneSampleT, type TTest } from './statistics';
 
 const Z = 1.96;
@@ -18,8 +19,15 @@ export const weekdayNames = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as
 export const outcomeNames = ['up30', 'down30', 'up60', 'down60', 'up120', 'down120', 'upToClose', 'downToClose', 'closeChange', 'final.high', 'final.low', 'final.close', 'newYork.high', 'newYork.low'] as const;
 
 const seriesNames = ['open', 'high', 'low', 'close', 'volume', 'range', 'body', 'atr'] as const;
+// Saty ATR levels as fractions of the ATR from the last close: the trigger, the golden gate and the full ATR.
+const satyLevels = [
+  { key: 'trigger', ratio: 0.236 },
+  { key: 'golden', ratio: 0.618 },
+  { key: 'full', ratio: 1 },
+] as const;
+const satyNames = ['saty.close', 'saty.atr', 'saty.week.close', 'saty.week.atr', ...satyLevels.flatMap((level) => [`saty.${level.key}Up`, `saty.${level.key}Down`])];
 // Names that hold one value for the whole day, so `then` can also be read on every day as a baseline.
-const dayLevelNames = new Set(['weekday', 'dayAtr', 'day.open', 'asia.high', 'asia.low', 'london.high', 'london.low', 'prev.high', 'prev.low', 'prev.close', 'prevWeek.high', 'prevWeek.low', 'final.high', 'final.low', 'final.close', 'newYork.high', 'newYork.low']);
+const dayLevelNames = new Set(['weekday', 'dayAtr', 'day.open', 'asia.high', 'asia.low', 'london.high', 'london.low', 'prev.high', 'prev.low', 'prev.close', 'prevWeek.high', 'prevWeek.low', 'final.high', 'final.low', 'final.close', 'newYork.high', 'newYork.low', ...satyNames]);
 
 export class MeasureError extends Error {}
 
@@ -31,6 +39,8 @@ export interface MeasureRequest {
   readonly target: string | null;
   // Spread and commission in price, charged once per trade.
   readonly cost: number;
+  // Trading days a trade may be held after the day it enters: 0 is a day trade, out by that day's last bar.
+  readonly holdDays: number;
 }
 
 export interface Rate {
@@ -62,6 +72,8 @@ export interface TradeSummary {
   readonly sqn: number | null;
   readonly count: number;
   readonly skipped: number;
+  // Events that came while a trade held over days was still open.
+  readonly overlapping: number;
   readonly winRate: number | null;
   readonly medianR: number | null;
   readonly averageR: number | null;
@@ -108,8 +120,20 @@ function dayReader(tape: Tape, field: (day: TradingDay) => number): Reader {
   };
 }
 
+// Columns of the tape's levels, worked out the first time a condition reads one.
+function levelReader(tape: Tape, pick: (levels: TapeLevels) => Float64Array): Reader {
+  let column: Float64Array | null = null;
+  return (index) => {
+    column ??= pick(levelsOf(tape));
+    return index >= 0 && index < column.length ? column[index] : Number.NaN;
+  };
+}
+
 // What a trader knows at the bar.
 export function knownScope(tape: Tape): ExpressionScope {
+  const level = (pick: (levels: TapeLevels) => Float64Array) => levelReader(tape, pick);
+  const satyClose = level((levels) => levels.satyClose);
+  const satyAtr = level((levels) => levels.satyAtr);
   const low = at(tape.low);
   const open = at(tape.open);
   const high = at(tape.high);
@@ -141,9 +165,23 @@ export function knownScope(tape: Tape): ExpressionScope {
     'prev.close': dayReader(tape, (day) => day.previousClose),
     'prevWeek.high': dayReader(tape, (day) => day.previousWeekHigh),
     'prevWeek.low': dayReader(tape, (day) => day.previousWeekLow),
+    vwap: level((levels) => levels.vwap),
+    'vwap.sd': level((levels) => levels.vwapSd),
+    'vwap.week': level((levels) => levels.vwapWeek),
+    'vwap.london': level((levels) => levels.vwapLondon),
+    'vwap.newYork': level((levels) => levels.vwapNewYork),
+    'saty.close': satyClose,
+    'saty.atr': satyAtr,
+    'saty.week.close': level((levels) => levels.satyWeekClose),
+    'saty.week.atr': level((levels) => levels.satyWeekAtr),
   };
+  for (const { key, ratio } of satyLevels) {
+    values[`saty.${key}Up`] = (index) => satyClose(index) + ratio * satyAtr(index);
+    values[`saty.${key}Down`] = (index) => satyClose(index) - ratio * satyAtr(index);
+  }
   const constants = Object.fromEntries([...tapePhases.map((phase, index) => [phase.key, index]), ...weekdayNames.map((name, index) => [name, index])]);
-  return { values, series: new Set(seriesNames), constants };
+  const frames = Object.fromEntries(frameTimeframes.map((timeframe) => [timeframe.key, () => frameOf(tape, timeframe.key)]));
+  return { values, series: new Set(seriesNames), constants, frames };
 }
 
 // Adds what is known only afterwards, for `then`.
@@ -217,7 +255,8 @@ export function foldsOf(days: readonly TradingDay[]): TradingDay[][] {
 }
 
 // Events are the first bar of each complete day (with a 14-day average range) where `when` holds.
-// `then` is read at that bar; a trade enters at the next bar's open and leaves by the day's last bar.
+// `then` is read at that bar; a trade enters at the next bar's open and leaves by the last bar of the
+// day, or of the day `holdDays` trading days on.
 export interface MeasureScopes {
   readonly known: ExpressionScope;
   readonly outcome: ExpressionScope;
@@ -314,50 +353,64 @@ function barsOf(tape: Tape): Bar[] {
 export interface Simulated {
   readonly trades: readonly SignalTrade[];
   readonly skipped: number;
+  readonly overlapping: number;
   readonly dayOf: (trade: SignalTrade) => number;
 }
 
 export function simulate(tape: Tape, eventOf: ReadonlyMap<TradingDay, number>, request: MeasureRequest, known: ExpressionScope): Simulated {
   if (!request.stop) throw new MeasureError('A trade needs a stop: a price known at the bar, such as "asia.low - 0.1 * dayAtr".');
+  if (!Number.isInteger(request.holdDays) || request.holdDays < 0 || request.holdDays > MAX_HOLD_DAYS) throw new MeasureError(`holdDays is a whole number of trading days from 0 (a day trade) to ${MAX_HOLD_DAYS}.`);
   const stop = compileKnown('stop', request.stop, known);
   const rMultiple = request.target ? R_TARGET.exec(request.target) : null;
   const target = request.target && !rMultiple ? compileKnown('target', request.target, known) : null;
   if (stop.type !== 'number' || target?.type === 'boolean') throw new MeasureError('stop and target are prices, such as "asia.low" or "close + 2 * atr", or a target such as "2R".');
-  const longs = new Array<boolean>(tape.length).fill(false);
-  const exits = new Array<boolean>(tape.length).fill(false);
-  const stops = new Array<number | null>(tape.length).fill(null);
-  const targets = new Array<number | null>(tape.length).fill(null);
+  const bars = barsOf(tape);
+  const isLong = request.side === 'long';
+  const rules = { stop: null, cost: request.cost, maxBars: null, targetR: rMultiple ? Number(rMultiple[1]) : null, direction: request.side!, isExitOnOpposite: false };
+  const trades: SignalTrade[] = [];
   const dayAtOpen = new Map<number, number>();
   let skipped = 0;
-  for (const day of tape.days) exits[Math.max(day.first, day.last - 1)] = true;
-  for (const [day, index] of eventOf) {
-    // The entry bar and the bar the trade leaves on must both be in the day, so nothing is held overnight.
-    if (index > day.last - 2) {
+  let overlapping = 0;
+  // One trade at a time: an event while the last trade is still open is passed over, as a trader holding one would.
+  let free = 0;
+  for (const [day, index] of [...eventOf].sort((left, right) => left[1] - right[1])) {
+    const last = tape.days[tape.day[index] + request.holdDays];
+    // The entry bar and the bar the trade leaves on must both come before the last day's final bar.
+    if (!last || index > last.last - 2) {
       skipped++;
+      continue;
+    }
+    if (index < free) {
+      overlapping++;
       continue;
     }
     const stopPrice = stop.evaluate(index);
     const targetPrice = target ? target.evaluate(index) : Number.NaN;
     const entry = tape.open[index + 1];
-    const isWrongSide = request.side === 'long' ? !(stopPrice < entry) : !(stopPrice > entry);
+    const isWrongSide = isLong ? !(stopPrice < entry) : !(stopPrice > entry);
     if (Number.isNaN(stopPrice) || isWrongSide) {
       skipped++;
       continue;
     }
-    longs[index] = true;
-    dayAtOpen.set(tape.time[index + 1] * 1000, day.day);
-    stops[index] = stopPrice;
-    targets[index] = Number.isNaN(targetPrice) ? null : targetPrice;
+    const exit = last.last - 1;
+    const signal = [true];
+    const exits = new Array<boolean>(exit - index + 1).fill(false);
+    exits[exit - index] = true;
+    const levels = { stops: [stopPrice], targets: [Number.isNaN(targetPrice) ? null : targetPrice], exits };
+    const [trade] = simulateSignals(bars.slice(index, exit + 2), isLong ? signal : [], isLong ? [] : signal, rules, levels);
+    if (!trade) {
+      skipped++;
+      continue;
+    }
+    trades.push(trade);
+    dayAtOpen.set(trade.openTime, day.day);
+    free = index + trade.barsHeld;
   }
-  const bars = barsOf(tape);
-  const isLong = request.side === 'long';
-  const rules = { stop: null, cost: request.cost, maxBars: null, targetR: rMultiple ? Number(rMultiple[1]) : null, direction: request.side!, isExitOnOpposite: false };
-  const trades = simulateSignals(bars, isLong ? longs : [], isLong ? [] : longs, rules, { stops, targets, exits });
-  return { trades, skipped, dayOf: (trade) => dayAtOpen.get(trade.openTime) ?? Number.NaN };
+  return { trades, skipped, overlapping, dayOf: (trade) => dayAtOpen.get(trade.openTime) ?? Number.NaN };
 }
 
 function tradesOf(tape: Tape, sample: readonly TradingDay[], eventOf: ReadonlyMap<TradingDay, number>, request: MeasureRequest, known: ExpressionScope): TradeSummary {
-  const { trades, skipped, dayOf } = simulate(tape, eventOf, request, known);
+  const { trades, skipped, overlapping, dayOf } = simulate(tape, eventOf, request, known);
   const stats = researchStats(trades);
   const reasons: Record<string, number> = {};
   for (const trade of trades) reasons[trade.reason] = (reasons[trade.reason] ?? 0) + 1;
@@ -373,6 +426,7 @@ function tradesOf(tape: Tape, sample: readonly TradingDay[], eventOf: ReadonlyMa
     sqn: systemQuality(trades.map((trade) => trade.r)),
     count: trades.length,
     skipped,
+    overlapping,
     winRate: stats.winRate === null ? null : stats.winRate / 100,
     medianR: stats.medianR,
     averageR: stats.averageR,
@@ -454,7 +508,7 @@ export function describeMeasurement(measurement: Measurement, request: MeasureRe
   const trades = measurement.trades;
   if (trades) {
     const reasons = Object.entries(trades.reasons).map(([reason, count]) => `${reason} ${count}`).join(', ');
-    lines.push(`Trade ${request.side}, entry next bar's open, stop "${request.stop}"${request.target ? `, target "${request.target}"` : ''}, out by the day's last bar, cost ${request.cost} in price per trade: ${trades.count} trades${trades.skipped ? ` (${trades.skipped} ${trades.skipped === 1 ? 'event' : 'events'} skipped: stop on the wrong side, unknown, or too late in the day)` : ''}; win ${percent(trades.winRate ?? Number.NaN)}, average ${signedR(trades.averageR)}${trades.test ? ` (95% ${signedR(trades.test.low)} to ${signedR(trades.test.high)})` : ''}, median ${signedR(trades.medianR)}, profit factor ${fixed(trades.profitFactor)}, SQN ${fixed(trades.sqn)}; exits ${reasons || 'none'}${significance(trades.test?.p ?? null, standing.tradeQ, 'zero')}`);
+    lines.push(`Trade ${request.side}, entry next bar's open, stop "${request.stop}"${request.target ? `, target "${request.target}"` : ''}, ${exitWords(request.holdDays)}, cost ${request.cost} in price per trade: ${trades.count} trades${trades.skipped ? ` (${trades.skipped} ${trades.skipped === 1 ? 'event' : 'events'} skipped: stop on the wrong side, unknown, or too late in the day${request.holdDays ? ' or the archive' : ''})` : ''}${trades.overlapping ? ` (${trades.overlapping} more came while a trade was still open)` : ''}; win ${percent(trades.winRate ?? Number.NaN)}, average ${signedR(trades.averageR)}${trades.test ? ` (95% ${signedR(trades.test.low)} to ${signedR(trades.test.high)})` : ''}, median ${signedR(trades.medianR)}, profit factor ${fixed(trades.profitFactor)}, SQN ${fixed(trades.sqn)}; exits ${reasons || 'none'}${significance(trades.test?.p ?? null, standing.tradeQ, 'zero')}`);
     const consistency = agreement(trades.folds.map((fold) => fold.value), 0, trades.averageR ?? Number.NaN, 'positive', 'negative');
     lines.push(`  by period: ${trades.folds.map((fold) => `${date(fold.firstDay)} to ${date(fold.lastDay)} ${signedR(fold.value)} (${fold.count})`).join(', ')}${consistency}`);
   }

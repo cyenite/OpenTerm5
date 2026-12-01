@@ -57,7 +57,7 @@ test('the day helper agrees with the tape, and a window splits the days without 
   const tape = buildTape(walkRows(60), HOUR, (time) => time);
   for (const index of [0, 37, 500, 1001, tape.length - 1]) assert.equal(tradingDayOf(tape.utc[index]), tape.days[tape.day[index]].day);
   const outcomes = tapeOutcomes(tape);
-  const request = { when: 'phase == london', then: 'final.close > open', side: null, stop: null, target: null, cost: 0 };
+  const request = { when: 'phase == london', then: 'final.close > open', side: null, stop: null, target: null, cost: 0, holdDays: 0 };
   const cut = tape.days[30].day;
   const all = measure(tape, outcomes, request);
   const before = measure(tape, outcomes, request, undefined, { until: cut });

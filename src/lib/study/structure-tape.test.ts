@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { structureFlags, traceStructure } from '../agent/structure';
+import { structureFlags, traceGaps, traceStructure } from '../agent/structure';
 import { knownScope, measure, outcomeScope, type MeasureRequest } from './measure';
 import { buildTape, tapeOutcomes } from './tape';
 import { namedStructure, withStructure } from './structure-tape';
@@ -94,8 +94,47 @@ test('conditions can measure on structure like any other name', () => {
   const { tape, outcomes } = wanderingTape(300, 20);
   const keys = namedStructure(['minor.choch == down and h1.minor.trend == up']);
   const scopes = { known: withStructure(tape, knownScope(tape), keys), outcome: withStructure(tape, outcomeScope(tape, outcomes), keys) };
-  const request: MeasureRequest = { when: 'minor.choch == down and h1.minor.trend == up', then: 'closeChange < 0', side: null, stop: null, target: null, cost: 0 };
+  const request: MeasureRequest = { when: 'minor.choch == down and h1.minor.trend == up', then: 'closeChange < 0', side: null, stop: null, target: null, cost: 0, holdDays: 0 };
   const result = measure(tape, outcomes, request, scopes);
   assert.ok(result.events.n > 0);
   assert.ok(result.events.hits <= result.events.n);
+});
+
+test('fair value gaps are named per timeframe like the degrees', () => {
+  assert.deepEqual(namedStructure(['h1.fvg.bull == 1 and close < fvg.bullTop and GBPUSD.m15.fvg.bear == 1']), [
+    { timeframe: 'h1', degree: null },
+    { timeframe: null, degree: null },
+    { timeframe: 'm15', degree: null },
+  ]);
+  const { tape } = wanderingTape();
+  const gaps = traceGaps(barsOf(tape));
+  const scope = withStructure(tape, knownScope(tape), [{ timeframe: null, degree: null }]);
+  let formed = 0;
+  for (let index = 0; index < tape.length; index++) {
+    assert.equal(scope.values['fvg.bull'](index), gaps.bull[index]);
+    assert.ok(Object.is(scope.values['fvg.bearBottom'](index), gaps.bearBottom[index]));
+    formed += gaps.bull[index];
+  }
+  assert.ok(formed > 3, 'the wander leaves gaps');
+});
+
+test('Fibonacci levels and the retracement are read off the latest leg', () => {
+  const { tape } = wanderingTape();
+  const trace = traceStructure(barsOf(tape), 1);
+  const scope = withStructure(tape, knownScope(tape), [{ timeframe: null, degree: 'minor' }]);
+  let checked = 0;
+  for (let index = 0; index < tape.length; index += 37) {
+    const direction = trace.legDirection[index];
+    if (!direction) continue;
+    const high = trace.swingHigh[index];
+    const low = trace.swingLow[index];
+    const size = high - low;
+    const near = (name: string, expected: number) => assert.ok(Math.abs(scope.values[name](index) - expected) < 1e-12, `${name} at ${index}`);
+    near('minor.leg', direction);
+    near('minor.fib618', direction > 0 ? high - 0.618 * size : low + 0.618 * size);
+    near('minor.ext1272', direction > 0 ? low + 1.272 * size : high - 1.272 * size);
+    near('minor.retrace', direction > 0 ? (high - tape.close[index]) / size : (tape.close[index] - low) / size);
+    checked++;
+  }
+  assert.ok(checked > 20);
 });

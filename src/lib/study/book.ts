@@ -1,4 +1,4 @@
-import { bookSections, setupStates, type StudyBook } from '../../../shared/study';
+import { bookSections, exitWords, setupStates, type StudyBook } from '../../../shared/study';
 
 const date = (time: number) => new Date(time).toISOString().slice(0, 10);
 const qText = (q: number | null) => (q === null ? 'no q' : `q ${q.toFixed(3)}${q <= 0.1 ? ', a discovery' : ''}`);
@@ -16,7 +16,7 @@ export function describeBook(book: StudyBook): string {
     if (!setups.length) continue;
     lines.push(`${state.label} setups:`);
     for (const setup of setups) {
-      const trade = setup.side ? `; ${setup.side}, stop "${setup.stop}"${setup.target ? `, target "${setup.target}"` : ''}` : '';
+      const trade = setup.side ? `; ${setup.side}, stop "${setup.stop}"${setup.target ? `, target "${setup.target}"` : ''}, ${exitWords(setup.holdDays)}` : '';
       lines.push(`  ${setup.name}: ${setup.description}${setup.retiredBecause ? ` (retired: ${setup.retiredBecause})` : ''}`);
       lines.push(`    when "${setup.when}"${setup.then ? `; then "${setup.then}"` : ''}${trade}`);
       lines.push(`    measured ${date(setup.evidence.measuredAt)} over ${setup.evidence.days} days (${setup.evidence.events} events): ${qText(setup.evidence.q)} among ${setup.evidence.tests} tests; ${setup.evidence.agreeing} of ${setup.evidence.periods} periods agree`);

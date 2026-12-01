@@ -19,7 +19,7 @@ export async function runBookExam(symbol: string, timeframe: ArchiveTimeframe): 
   const lock = await terminal.request('study.exam', { symbol }) ?? fail(`${symbol} has never been studied, so it has no exam window.`);
   const setups: ExamSetupInput[] = book.setups.filter((setup) => setup.state === 'candidate' && (setup.then || setup.side)).map((setup) => ({
     name: setup.name,
-    request: { when: setup.when, then: setup.then, side: setup.side, stop: setup.stop, target: setup.target, cost: setup.cost },
+    request: { when: setup.when, then: setup.then, side: setup.side, stop: setup.stop, target: setup.target, cost: setup.cost, holdDays: setup.holdDays },
     isTraded: !!setup.side && setup.evidence.q !== null && setup.evidence.q <= DISCOVERY_Q,
   }));
   if (!setups.length) fail('The book has no candidate setup that claims an outcome or a trade, so there is nothing to examine.');

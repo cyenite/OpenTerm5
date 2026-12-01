@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Bar } from '@meridian/charts';
-import { atrSeries, fairValueGaps, findPivots, liquidityPools, momentumRead, orderBlockAt, readStructure, structureDegrees, structureFlags, traceStructure, type Leg } from './structure';
+import { atrSeries, fairValueGaps, findPivots, liquidityPools, momentumRead, orderBlockAt, readStructure, structureDegrees, structureFlags, traceGaps, traceStructure, type Leg } from './structure';
 
 const HOUR = 3_600_000;
 const WICK = 0.0005;
@@ -183,4 +183,72 @@ test('a year of five-minute bars traces in well under a few seconds', () => {
   const started = performance.now();
   traceStructure(bars, 1);
   assert.ok(performance.now() - started < 5000);
+});
+
+function wander(count: number, seed = 11): Bar[] {
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const bars: Bar[] = [];
+  let price = 1.1;
+  for (let index = 0; index < count; index++) {
+    const open = price;
+    price += (random() - 0.5) * 0.004 + Math.sin(index / 40) * 0.0008;
+    bars.push({ time: (index + 1) * HOUR, open, close: price, high: Math.max(open, price) + random() * 0.001, low: Math.min(open, price) - random() * 0.001 });
+  }
+  return bars;
+}
+
+test('a break\'s order block is the demand or supply zone until a close beyond its far side', () => {
+  const bars = wander(600);
+  const trace = traceStructure(bars, 1);
+  const reading = degree(bars, 'minor');
+  let zones = 0;
+  for (const event of reading.events) {
+    if (!event.orderBlock || event.kind === 'sweep') continue;
+    const index = bars.findIndex((candidate) => candidate.time === event.time);
+    const [top, bottom] = event.direction === 'up' ? [trace.demandTop[index], trace.demandBottom[index]] : [trace.supplyTop[index], trace.supplyBottom[index]];
+    if (Number.isNaN(top)) continue;
+    zones++;
+    assert.equal(top, event.orderBlock.high);
+    assert.equal(bottom, event.orderBlock.low);
+  }
+  assert.ok(zones > 3, 'the wander breaks with order blocks several times');
+  bars.forEach((bar, index) => {
+    // A zone closed through shows on that bar and is gone from the next, unless a new break replaced it.
+    const isNewDemand = trace.flags[index + 1] & (structureFlags.bosUp | structureFlags.chochUp);
+    const isNewSupply = trace.flags[index + 1] & (structureFlags.bosDown | structureFlags.chochDown);
+    if (bar.close < trace.demandBottom[index] && !isNewDemand) assert.ok(Number.isNaN(trace.demandBottom[index + 1]), `demand closed through at ${index}`);
+    if (bar.close > trace.supplyTop[index] && !isNewSupply) assert.ok(Number.isNaN(trace.supplyTop[index + 1]), `supply closed through at ${index}`);
+  });
+});
+
+test('the leg points from the older swing to the newer', () => {
+  const trace = traceStructure(walk([1.0, 1.1, 1.05, 1.15, 1.1]), 1);
+  const last = trace.legDirection.length - 1;
+  assert.equal(trace.legDirection[last], 1, 'the last confirmed swings are the low at 1.05 and the high at 1.15');
+  assert.equal(trace.swingHigh[last].toFixed(4), (1.15 + WICK).toFixed(4));
+  assert.equal(trace.swingLow[last].toFixed(4), (1.05 - WICK).toFixed(4));
+  assert.equal(trace.legDirection[0], 0);
+});
+
+test('equal highs rest as liquidity above until price trades through them', () => {
+  const bars = walk([1.0, 1.1, 1.05, 1.1, 1.05, 1.2]);
+  const trace = traceStructure(bars, 1);
+  const top = 1.1 + WICK;
+  const resting = Array.from(trace.poolAbove).findIndex((price) => Math.abs(price - top) < 1e-9);
+  assert.ok(resting > 30, 'the pool shows once the second high is confirmed');
+  const through = bars.findIndex((bar, index) => index > resting && bar.high > top);
+  assert.ok(Math.abs(trace.poolAbove[through] - top) < 1e-9, 'still there on the bar that trades through, so a sweep of it can be seen');
+  assert.ok(Number.isNaN(trace.poolAbove[through + 1]), 'gone from the next bar');
+});
+
+test('a fair value gap forms on its third candle and lasts until traded through', () => {
+  const bars = [bar(1, 1.0, 1.001, 0.999, 1.0), bar(2, 1.0, 1.001, 0.999, 1.0), bar(3, 1.0, 1.001, 0.999, 1.0), bar(4, 1.0, 1.02, 0.999, 1.019), bar(5, 1.019, 1.03, 1.01, 1.025), bar(6, 1.025, 1.026, 1.011, 1.015), bar(7, 1.015, 1.016, 0.995, 0.997), bar(8, 0.997, 1.012, 0.996, 1.0)];
+  const gaps = traceGaps(bars);
+  assert.deepEqual(Array.from(gaps.bull), [0, 0, 0, 0, 1, 0, 0, 0]);
+  assert.equal(gaps.bullBottom[4], 1.001);
+  assert.equal(gaps.bullTop[4], 1.01);
+  assert.equal(gaps.bullTop[5], 1.01, 'a bar into the gap leaves it');
+  assert.equal(gaps.bullTop[6], 1.01, 'the bar through its bottom still sees it');
+  assert.ok(Number.isNaN(gaps.bullTop[7]), 'and it is filled from the next');
+  assert.ok(Array.from(gaps.bear).every((flag) => flag === 0));
 });

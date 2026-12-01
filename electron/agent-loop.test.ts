@@ -60,6 +60,17 @@ test('unknown tools, malformed arguments and failing tools all answer the model 
   assert.deepEqual(answers, ['Error: there is no tool named send_order.', 'Error: the arguments were not a valid JSON object.', 'Error: No chart is open.']);
 });
 
+test('a session limited to some tools refuses any other, even when the model calls it', async () => {
+  const calls: AgentToolCall[] = [];
+  const limited = new AgentSession({ tools: ['study_day'], emit: () => undefined, callTool: async (made) => { calls.push(made); return { ok: true }; } });
+  const seen: ChatMessage[][] = [];
+  await limited.send('Study a day', null, chatOnly([answer('', [call('c1', 'read_chart'), call('c2', 'study_day')]), answer('Done.')], seen));
+  assert.deepEqual(calls.map((made) => made.name), ['study_day'], 'read_chart never ran');
+  const answered = seen[1].filter((message) => message.role === 'tool').map((message) => message.content);
+  assert.match(String(answered[0]), /there is no tool named read_chart/);
+  assert.equal(reply(limited.view()).tools[0].state, 'failed');
+});
+
 test('a provider error ends the turn and is shown', async () => {
   const { instance } = session();
   await instance.send('Go', null, { kind: 'chat', chat: async () => { throw new Error('The account is out of credits.'); } });

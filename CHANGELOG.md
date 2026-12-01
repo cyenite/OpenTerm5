@@ -36,6 +36,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   chart, measures how price behaves around the indicator, backtests rules that use the
   indicator's own levels for stops, targets and end-of-session exits, and writes a full-time
   trader's plan with the evidence behind each rule.
+- **The study reads indicators and price action, and tests swing trades.** The AI agent can measure
+  setups built on moving averages, RSI and standard deviation (on the chart's timeframe or on 15
+  minute, hourly, 4 hour or daily bars), VWAP for the day, week, London and New York with bands,
+  and Saty ATR levels; on order blocks as supply and demand zones, fair value gaps, the latest
+  swing with its Fibonacci retracements and extensions, equal highs and lows as resting liquidity,
+  and sweeps of any level. Trades can be held for up to 20 trading days as swing trades, not only
+  closed by the end of the day.
 - **Study page** (<kbd>Ctrl</kbd>+<kbd>6</kbd>). See which markets' history is kept on this computer
   and how far back it goes, download more by name and timeframe, and read what the AI agent has
   learned about each market: its character, and the setups that held up, each with the

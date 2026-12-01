@@ -290,6 +290,8 @@ interface BarState {
   readonly high: Pivot | null;
   readonly low: Pivot | null;
   readonly invalidation: PriceMark | null;
+  // The order blocks of the breaks the bar closed with.
+  readonly breaks: readonly { readonly direction: Direction; readonly zone: Zone }[];
 }
 
 function structureEvents(bars: readonly Bar[], atrs: readonly number[], pivots: readonly Pivot[], onBar?: (index: number, state: BarState) => void) {
@@ -300,16 +302,20 @@ function structureEvents(bars: readonly Bar[], atrs: readonly number[], pivots: 
   let low: WatchedSwing | null = null;
   let next = 0;
   let flags = 0;
+  let breaks: { direction: Direction; zone: Zone }[] = [];
   const event = (kind: StructureEventKind, direction: Direction, index: number, swing: Pivot, origin: number | null) => {
     flags |= kind === 'bos' ? (direction === 'up' ? structureFlags.bosUp : structureFlags.bosDown) : kind === 'choch' ? (direction === 'up' ? structureFlags.chochUp : structureFlags.chochDown) : direction === 'up' ? structureFlags.sweepUp : structureFlags.sweepDown;
     const bar = bars[index];
     const before = bars[index - 1];
     const after = bars[index + 1];
     const hasGap = !!before && !!after && (direction === 'up' ? after.low > before.high : after.high < before.low);
-    events.push({ kind, direction, time: bar.time, swingTime: swing.time, level: swing.price, displacementAtr: (bar.high - bar.low) / atrs[index], hasGap, orderBlock: origin === null ? null : orderBlockAt(bars, origin, direction) });
+    const orderBlock = origin === null ? null : orderBlockAt(bars, origin, direction);
+    if (orderBlock) breaks.push({ direction, zone: orderBlock });
+    events.push({ kind, direction, time: bar.time, swingTime: swing.time, level: swing.price, displacementAtr: (bar.high - bar.low) / atrs[index], hasGap, orderBlock });
   };
   for (let index = 0; index < bars.length; index++) {
     flags = 0;
+    breaks = [];
     while (next < pivots.length && pivots[next].confirmedAt < index) {
       const pivot = pivots[next++];
       if (pivot.kind === 'high') high = { pivot, isBroken: false, isSwept: false };
@@ -342,7 +348,7 @@ function structureEvents(bars: readonly Bar[], atrs: readonly number[], pivots: 
         low.isSwept = true;
       }
     }
-    onBar?.(index, { flags, trend, high: high?.pivot ?? null, low: low?.pivot ?? null, invalidation });
+    onBar?.(index, { flags, trend, high: high?.pivot ?? null, low: low?.pivot ?? null, invalidation, breaks });
   }
   const ahead = trend === 'up' ? high : trend === 'down' ? low : null;
   let continuation: PriceMark | null = null;
@@ -364,26 +370,128 @@ export interface StructureTrace {
   readonly swingHigh: Float64Array;
   readonly swingLow: Float64Array;
   readonly invalidation: Float64Array;
+  // The latest order block of a break up (demand) and of a break down (supply). Zones, gaps and pools
+  // last through the bar that ends them, so a condition can see the bar that breaks or sweeps one.
+  readonly demandTop: Float64Array;
+  readonly demandBottom: Float64Array;
+  readonly supplyTop: Float64Array;
+  readonly supplyBottom: Float64Array;
+  // The latest finished leg runs between swingLow and swingHigh: 1 when it rose to the high, -1 when
+  // it fell to the low, 0 before there are both.
+  readonly legDirection: Int8Array;
+  // The nearest equal highs above and equal lows below that nothing has traded through yet.
+  readonly poolAbove: Float64Array;
+  readonly poolBelow: Float64Array;
 }
+
+const filled = (length: number) => new Float64Array(length).fill(Number.NaN);
 
 // The structure at every bar as a reading taken at that bar would see it, for measuring conditions
 // bar by bar: the same walk as readStructure, which only knows swings confirmed before each bar.
 export function traceStructure(bars: readonly Bar[], reversalAtr: number): StructureTrace {
   const atrs = atrSeries(bars);
+  const size = bars.length;
   const trace = {
-    trend: new Int8Array(bars.length),
-    flags: new Uint8Array(bars.length),
-    swingHigh: new Float64Array(bars.length).fill(Number.NaN),
-    swingLow: new Float64Array(bars.length).fill(Number.NaN),
-    invalidation: new Float64Array(bars.length).fill(Number.NaN),
+    trend: new Int8Array(size),
+    flags: new Uint8Array(size),
+    swingHigh: filled(size),
+    swingLow: filled(size),
+    invalidation: filled(size),
+    demandTop: filled(size),
+    demandBottom: filled(size),
+    supplyTop: filled(size),
+    supplyBottom: filled(size),
+    legDirection: new Int8Array(size),
+    poolAbove: filled(size),
+    poolBelow: filled(size),
   };
-  structureEvents(bars, atrs, findPivots(bars, atrs, reversalAtr), (index, state) => {
+  const pivots = findPivots(bars, atrs, reversalAtr);
+  let demand: Zone | null = null;
+  let supply: Zone | null = null;
+  // Swings nothing has traded through, and the equal highs and lows among them.
+  let highs: Pivot[] = [];
+  let lows: Pivot[] = [];
+  let buySide: number[] = [];
+  let sellSide: number[] = [];
+  let next = 0;
+  structureEvents(bars, atrs, pivots, (index, state) => {
+    const bar = bars[index];
     trace.trend[index] = state.trend === 'up' ? 1 : state.trend === 'down' ? -1 : 0;
     trace.flags[index] = state.flags;
     trace.swingHigh[index] = state.high?.price ?? Number.NaN;
     trace.swingLow[index] = state.low?.price ?? Number.NaN;
     trace.invalidation[index] = state.invalidation?.price ?? Number.NaN;
+    for (const made of state.breaks) {
+      if (made.direction === 'up') demand = made.zone;
+      else supply = made.zone;
+    }
+    trace.demandTop[index] = demand?.high ?? Number.NaN;
+    trace.demandBottom[index] = demand?.low ?? Number.NaN;
+    trace.supplyTop[index] = supply?.high ?? Number.NaN;
+    trace.supplyBottom[index] = supply?.low ?? Number.NaN;
+    if (demand && bar.close < demand.low) demand = null;
+    if (supply && bar.close > supply.high) supply = null;
+    if (state.high && state.low) trace.legDirection[index] = state.high.index > state.low.index ? 1 : -1;
+    while (next < pivots.length && pivots[next].confirmedAt < index) {
+      const pivot = pivots[next++];
+      const tolerance = POOL_ATR * atrs[pivot.index];
+      const isHigh = pivot.kind === 'high';
+      const equal = (isHigh ? highs : lows).find((other) => Math.abs(other.price - pivot.price) <= tolerance);
+      if (equal) (isHigh ? buySide : sellSide).push(isHigh ? Math.max(equal.price, pivot.price) : Math.min(equal.price, pivot.price));
+      if (isHigh) highs.push(pivot);
+      else lows.push(pivot);
+    }
+    trace.poolAbove[index] = buySide.length ? Math.min(...buySide) : Number.NaN;
+    trace.poolBelow[index] = sellSide.length ? Math.max(...sellSide) : Number.NaN;
+    highs = highs.filter((pivot) => bar.high <= pivot.price);
+    lows = lows.filter((pivot) => bar.low >= pivot.price);
+    buySide = buySide.filter((price) => bar.high <= price);
+    sellSide = sellSide.filter((price) => bar.low >= price);
   });
+  return trace;
+}
+
+export interface GapTrace {
+  // 1 on the bar a fair value gap up (bull) or down (bear) completed, otherwise 0.
+  readonly bull: Uint8Array;
+  readonly bear: Uint8Array;
+  // The latest gap of each kind that price had not traded all the way back through before the bar.
+  readonly bullTop: Float64Array;
+  readonly bullBottom: Float64Array;
+  readonly bearTop: Float64Array;
+  readonly bearBottom: Float64Array;
+}
+
+// Fair value gaps as they form and fill, bar by bar: the gap between the first and third candles of
+// three, at least GAP_MIN_ATR wide, through the bar that trades through its far side.
+export function traceGaps(bars: readonly Bar[]): GapTrace {
+  const atrs = atrSeries(bars);
+  const size = bars.length;
+  const trace = { bull: new Uint8Array(size), bear: new Uint8Array(size), bullTop: filled(size), bullBottom: filled(size), bearTop: filled(size), bearBottom: filled(size) };
+  let bulls: { top: number; bottom: number }[] = [];
+  let bears: { top: number; bottom: number }[] = [];
+  for (let index = 0; index < size; index++) {
+    const bar = bars[index];
+    if (index >= 2) {
+      const first = bars[index - 2];
+      const minimum = GAP_MIN_ATR * atrs[index - 1];
+      if (bar.low > first.high && bar.low - first.high >= minimum) {
+        bulls.push({ top: bar.low, bottom: first.high });
+        trace.bull[index] = 1;
+      } else if (bar.high < first.low && first.low - bar.high >= minimum) {
+        bears.push({ top: first.low, bottom: bar.high });
+        trace.bear[index] = 1;
+      }
+    }
+    const bull = bulls.at(-1);
+    const bear = bears.at(-1);
+    trace.bullTop[index] = bull?.top ?? Number.NaN;
+    trace.bullBottom[index] = bull?.bottom ?? Number.NaN;
+    trace.bearTop[index] = bear?.top ?? Number.NaN;
+    trace.bearBottom[index] = bear?.bottom ?? Number.NaN;
+    bulls = bulls.filter((gap) => bar.low > gap.bottom);
+    bears = bears.filter((gap) => bar.high < gap.top);
+  }
   return trace;
 }
 

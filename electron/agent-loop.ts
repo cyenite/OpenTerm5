@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { agentInstructions, agentTools, isAgentToolName, resultImage, type AgentConversation, type AgentImage, type AgentReply, type AgentToolCall, type AgentToolUse, type AgentUsage } from '../shared/agent';
+import { agentInstructions, agentTools, isAgentToolName, resultImage, type AgentConversation, type AgentImage, type AgentReply, type AgentToolCall, type AgentToolName, type AgentToolUse, type AgentUsage } from '../shared/agent';
 import type { ChatMessage, ChatResult, ChatToolCall, ChatUsage } from './agent-chat';
 
 // High enough for a walk-forward backtest, where every step and order is a tool call.
@@ -42,6 +42,9 @@ export type TurnDriver = { readonly kind: 'chat'; readonly chat: ChatTurn } | { 
 export interface AgentSessionDeps {
   // The system prompt; the panel's when not given.
   readonly instructions?: string;
+  // The only tools this session runs, when not all of them: a call to any other is refused here,
+  // whatever the model asks for, not only left out of the list it was offered.
+  readonly tools?: readonly AgentToolName[];
   readonly now?: () => number;
   readonly onTurnEnd?: () => void;
   // For tests: how long Stop waits for the agent, and how long a silent turn may last.
@@ -352,7 +355,7 @@ export class AgentSession {
       if (signal.aborted) {
         content = 'Not run: the user stopped the agent.';
         fail('Stopped.');
-      } else if (!isAgentToolName(call.function.name)) {
+      } else if (!isAgentToolName(call.function.name) || (this.deps.tools && !this.deps.tools.includes(call.function.name))) {
         content = `Error: there is no tool named ${call.function.name}.`;
         fail('Unknown tool.');
       } else if (!args) {

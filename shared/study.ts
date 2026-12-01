@@ -54,6 +54,11 @@ export interface BookModifier {
   readonly text: string;
 }
 
+export const MAX_HOLD_DAYS = 20;
+
+// How a trade leaves, in the words every reading of a setup uses.
+export const exitWords = (holdDays: number) => (holdDays ? `held up to ${holdDays} trading ${holdDays === 1 ? 'day' : 'days'} after entry, out by that day's last bar` : "out by the day's last bar");
+
 export interface BookSetup {
   readonly name: string;
   readonly description: string;
@@ -64,6 +69,8 @@ export interface BookSetup {
   readonly target: string | null;
   // Spread and commission per trade, in price, as measured; the exam trades with the same.
   readonly cost: number;
+  // Trading days a trade may be held after the day it enters; 0 is a day trade.
+  readonly holdDays: number;
   readonly state: SetupState;
   // Why the app retired it, in words the agent may read (no live numbers).
   readonly retiredBecause: string | null;

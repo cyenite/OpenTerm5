@@ -61,7 +61,7 @@ test('a condition can ask whether another market confirmed a sweep, and cannot s
   const peer = market({ price: dip((day) => day % 4 === 0) });
   const peers = [{ symbol: 'GBPUSD', ...peer }];
   const scopes = { known: withPeers(base.tape, knownScope(base.tape), peers, false), outcome: withPeers(base.tape, outcomeScope(base.tape, base.outcomes), peers, true) };
-  const request = (when: string): MeasureRequest => ({ when, then: null, side: null, stop: null, target: null, cost: 0 });
+  const request = (when: string): MeasureRequest => ({ when, then: null, side: null, stop: null, target: null, cost: 0, holdDays: 0 });
   const swept = measure(base.tape, base.outcomes, request('phase == london and low < asia.low'), scopes);
   const divergent = measure(base.tape, base.outcomes, request('phase == london and low < asia.low and GBPUSD.day.low >= GBPUSD.asia.low'), scopes);
   assert.equal(swept.events.hits, 3, 'even days among the six sampled days 14 to 19');

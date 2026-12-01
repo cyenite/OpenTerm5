@@ -52,7 +52,7 @@ export async function bookSetupTool(args: Args) {
   const existing = await terminal.request('study.book', { symbol, timeframe });
   const book = existing ?? newBook(server, symbol, timeframe, now);
   const previous = book.setups.find((setup) => setup.name.toLowerCase() === name.toLowerCase());
-  const setup: BookSetup = { name, description, when: request.when, then: request.then, side: request.side, stop: request.stop, target: request.target, cost: request.cost, state, retiredBecause: null, addedAt: previous?.addedAt ?? now, updatedAt: now, evidence, modifiers: bookModifiers };
+  const setup: BookSetup = { name, description, when: request.when, then: request.then, side: request.side, stop: request.stop, target: request.target, cost: request.cost, holdDays: request.holdDays, state, retiredBecause: null, addedAt: previous?.addedAt ?? now, updatedAt: now, evidence, modifiers: bookModifiers };
   const saved = await save({ ...book, updatedAt: now, setups: [...book.setups.filter((candidate) => candidate !== previous), setup] });
   return { symbol, timeframe, setup: name, q: evidence.q, measured: measured.result, ...(bookModifiers.length ? { modifiers: bookModifiers.map((modifier) => modifier.text).join('\n') } : {}), setups: saved.setups.length };
 }

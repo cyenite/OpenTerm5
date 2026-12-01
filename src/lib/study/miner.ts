@@ -18,6 +18,9 @@ const numericFeatures = [
   'nyTime',
   'minor.sinceChoch',
   'h1.minor.sinceBos',
+  '(close - vwap) / dayAtr',
+  '(close - ema(close, 50, h1)) / dayAtr',
+  'rsi(close, 14)',
 ];
 
 const categoricalFeatures = ['weekday', 'prev.shape', 'minor.trend', 'major.trend', 'h1.minor.trend', 'h1.major.trend', 'h4.major.trend'];

@@ -339,7 +339,7 @@ export class StudyHost {
     const holder: { session?: AgentSession } = {};
     const driver = await this.deps.driver((call, run) => (holder.session ? holder.session.trackTool(call, run) : run()), tools);
     this.isCli = driver.driver.kind === 'cli';
-    holder.session = new AgentSession({ instructions: studyInstructions, callTool: this.deps.callTool, emit: (conversation) => this.follow(conversation) });
+    holder.session = new AgentSession({ instructions: studyInstructions, tools, callTool: this.deps.callTool, emit: (conversation) => this.follow(conversation) });
     this.session = { key, session: holder.session, driver };
     return this.session;
   }
