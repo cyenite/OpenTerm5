@@ -112,12 +112,16 @@ async function writeRows(file: string, rows: Float64Array): Promise<void> {
   await fs.rename(temporary, file);
 }
 
-// The MT5 server the window is signed in to: the archive and the study keep their files per server.
-export async function mt5Server(request: BarArchiveDeps['request']): Promise<string> {
+// Platforms whose history the archive keeps: forex brokers' bars, read through the window's link.
+const archivedModes = new Set(['mt5-web', 'ctrader']);
+
+// The server the window is signed in to: the archive and the study keep their files per server. A
+// cTrader account's server names its broker and environment ("IC Markets cTrader Demo").
+export async function archiveServer(request: BarArchiveDeps['request']): Promise<string> {
   const status = await request('terminal.status', {});
-  if (status.mode !== 'mt5-web') throw new Error('The bar archive reads MetaTrader 5 history; sign in to an MT5 account');
+  if (!archivedModes.has(status.mode)) throw new Error('The bar archive reads MetaTrader 5 or cTrader history; sign in to one of those accounts');
   const account = await request('account.info', {});
-  if (!account) throw new Error('Sign in to an MT5 account first');
+  if (!account) throw new Error('Sign in to an MT5 or cTrader account first');
   return account.server;
 }
 
@@ -372,7 +376,7 @@ export class BarArchive {
   }
 
   private server(): Promise<string> {
-    return mt5Server(this.deps.request);
+    return archiveServer(this.deps.request);
   }
 
   private manifest(server: string): Promise<{ store: JsonStore<Manifest>; manifest: Manifest }> {

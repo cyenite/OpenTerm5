@@ -163,6 +163,21 @@ test('the probe finds the first bar to within a day without downloading', async 
   });
 });
 
+test('a cTrader account archives under its own server, like an MT5 one', async () => {
+  await withArchive(weekdayBars(START, 30), async (archive, { broker, dir }) => {
+    broker.mode = 'ctrader';
+    broker.server = 'IC Markets cTrader Demo';
+    await archive.download({ symbols: ['EURUSD'], from: START });
+    await settled(archive);
+    const status = await archive.status();
+    assert.equal(status.server, 'IC Markets cTrader Demo');
+    assert.deepEqual(status.series.map((item) => [item.symbol, item.timeframe, item.bars]), [['EURUSD', 'M5', weekdayBars(START, 30).length - 1]]);
+    const rows = await archive.rows('EURUSD', 'M5');
+    assert.equal(rows.server, 'IC Markets cTrader Demo');
+    await fs.access(path.join(dir, 'IC%20Markets%20cTrader%20Demo', 'EURUSD', 'M5.bin'));
+  });
+});
+
 test('downloads are refused for exchange accounts, bad requests and while one runs', async () => {
   await withArchive(weekdayBars(START, 60), async (archive, { broker }) => {
     await assert.rejects(archive.handle('archive.download', { symbols: [] }), /between 1 and 100 symbols/);

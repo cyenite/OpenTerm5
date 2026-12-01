@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import type { Account, ExchangeCredentials, JournalEntry, LinkState, Platform, TerminalEvent, TerminalMethod, TerminalMethods, Tick, TradeRequest, TradeSnapshot } from '../shared/protocol';
+import type { Account, CTraderCredentials, ExchangeCredentials, JournalEntry, LinkState, Platform, TerminalEvent, TerminalMethod, TerminalMethods, Tick, TradeRequest, TradeSnapshot } from '../shared/protocol';
 import type { CopierLinkState } from '../shared/automation';
 import { canTradeSymbol, feedSymbol } from '../shared/feeds';
 
@@ -18,7 +18,8 @@ export interface TradingLink extends EventEmitter {
 
 export type SessionCredentials =
   | { platform: 'mt5'; login: number; password: string; endpoint: string }
-  | ExchangeCredentials;
+  | ExchangeCredentials
+  | CTraderCredentials;
 
 const DEFAULT_POLL = 2_000;
 

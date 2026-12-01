@@ -9,6 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **cTrader accounts.** Sign in to cTrader demo or live accounts with your own Open API
+  application (from openapi.ctrader.com) through cTrader ID: charts with live quotes and bars,
+  Market Watch, market and pending orders with stop loss and take profit, closing, history, and
+  the bar archive, which can now keep years of intraday bars from a cTrader account (the MT5 web
+  feed stops at about 100,000 bars). The sign-in stays on your computer and can be saved securely.
 - **AI Agent panel.** Ask an AI model about the chart beside it (<kbd>Ctrl</kbd>+<kbd>I</kbd>, the
   AI Agent button at the end of the chart toolbar, or View > AI Agent). It reads the bars, finds
   support and resistance, swings and session ranges, adds indicators and draws its analysis on the
