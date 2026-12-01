@@ -1,7 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { agentInstructions, agentTools, agentToolTier, isAgentToolName, type AgentToolCall } from '../shared/agent';
+import { agentInstructions, agentTools, agentToolTier, isAgentToolName, resultImage, type AgentToolCall, type AgentToolName } from '../shared/agent';
 
 export const agentMcpDefaultPort = 47615;
 export const agentMcpPath = '/mcp';
@@ -56,6 +56,8 @@ export interface AgentMcpDeps {
   readonly token: string;
   readonly version: string;
   readonly call: (call: AgentToolCall) => Promise<unknown>;
+  // The tools offered, when not all of them (a study run's session).
+  readonly tools?: readonly AgentToolName[];
 }
 
 // A Model Context Protocol server over Streamable HTTP, answering each POST with plain JSON (no
@@ -105,7 +107,7 @@ export class AgentMcpServer {
     if (method.startsWith('notifications/')) return null;
     if (method === 'ping') return {};
     if (method === 'initialize') return this.initialize(params);
-    if (method === 'tools/list') return { tools: agentTools.map((tool) => ({ name: tool.name, title: tool.title, description: tool.description, inputSchema: tool.inputSchema, annotations: { title: tool.title, readOnlyHint: agentToolTier(tool.name).isReadOnly, openWorldHint: false } })) };
+    if (method === 'tools/list') return { tools: agentTools.filter((tool) => this.isOffered(tool.name)).map((tool) => ({ name: tool.name, title: tool.title, description: tool.description, inputSchema: tool.inputSchema, annotations: { title: tool.title, readOnlyHint: agentToolTier(tool.name).isReadOnly, openWorldHint: false } })) };
     if (method === 'tools/call') return this.callTool(params);
     throw new RpcError(rpcErrors.methodNotFound, `Method ${method} is not supported.`);
   }
@@ -116,12 +118,18 @@ export class AgentMcpServer {
     return { protocolVersion, capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'openterm5', title: 'OpenTerm5', version: this.deps.version }, instructions: agentInstructions };
   }
 
+  private isOffered(name: AgentToolName): boolean {
+    return !this.deps.tools || this.deps.tools.includes(name);
+  }
+
   private async callTool(params: unknown) {
-    if (!isObject(params) || !isAgentToolName(params.name)) throw new RpcError(rpcErrors.invalidParams, `Unknown tool ${isObject(params) ? String(params.name) : ''}.`.trim());
+    if (!isObject(params) || !isAgentToolName(params.name) || !this.isOffered(params.name)) throw new RpcError(rpcErrors.invalidParams, `Unknown tool ${isObject(params) ? String(params.name) : ''}.`.trim());
     const args = params.arguments ?? {};
     if (!isObject(args)) throw new RpcError(rpcErrors.invalidParams, 'Tool arguments must be an object.');
     try {
       const result = await this.deps.call({ name: params.name, args });
+      const picture = resultImage(result);
+      if (picture) return { content: [{ type: 'image', data: picture.image.data, mimeType: picture.image.mimeType }, { type: 'text', text: JSON.stringify(picture.rest) }] };
       return { content: [{ type: 'text', text: JSON.stringify(result) }] };
     } catch (error) {
       return { content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }], isError: true };

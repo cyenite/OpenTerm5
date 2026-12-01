@@ -242,7 +242,7 @@ export class BinanceLink extends EventEmitter {
       }
       case 'symbols.quote': return this.quote(values.symbol);
       case 'symbols.valuation': return this.valuation(values.symbol);
-      case 'rates.get': return this.rates(values.symbol, values.timeframe, values.count);
+      case 'rates.get': return this.rates(values.symbol, values.timeframe, values.count, values.to);
       case 'rates.subscribe': {
         this.spec(values.symbol);
         const key = `${values.symbol}:${values.timeframe}`;
@@ -670,14 +670,17 @@ export class BinanceLink extends EventEmitter {
     return { via: [], rate: 1, calcMode: 0, moneyPerUnit: spec.contractSize, profitCurrency: spec.currencyProfit, accountCurrency: this.identity?.currency ?? 'USDT', ...(takerFeeRate ? { takerFeeRate } : {}) };
   }
 
-  private async rates(symbol: string, timeframe: Timeframe, count: number): Promise<Bar[]> {
+  private async rates(symbol: string, timeframe: Timeframe, count: number, to?: number): Promise<Bar[]> {
     if (!Number.isSafeInteger(count) || count < 1 || count > 5000) throw new Error('Chart bar count must be between 1 and 5000');
+    if (to !== undefined && (!Number.isSafeInteger(to) || to <= 0)) throw new Error('Chart history end must be a positive whole number of seconds');
     this.spec(symbol);
     const plan = klinePlan(timeframe);
     const ratio = Math.round(plan.seconds / plan.sourceSeconds);
     const needed = Math.min(20_000, (count + 1) * ratio);
     const rows: Bar[] = [];
-    let endTime: number | undefined;
+    // An aggregated bucket that straddles `to` would be partial, so it is left out.
+    const before = to === undefined ? Number.POSITIVE_INFINITY : plan.isAggregated ? Math.floor(to / plan.seconds) * plan.seconds : to;
+    let endTime = to === undefined ? undefined : before * 1000 - 1;
     while (rows.length < needed) {
       const limit = Math.min(MAX_KLINE_PAGE, needed - rows.length);
       const page = await this.api().get<unknown[][]>('/fapi/v1/klines', { symbol, interval: plan.interval, limit, endTime });
@@ -687,8 +690,8 @@ export class BinanceLink extends EventEmitter {
       endTime = Math.min(...bars.map((bar) => bar.time)) * 1000 - 1;
     }
     const ordered = [...new Map(rows.map((bar) => [bar.time, bar])).values()].sort((left, right) => left.time - right.time);
-    const bars = plan.isAggregated ? aggregateBars(ordered, plan.seconds) : ordered;
-    const feed = this.charts.get(`${symbol}:${timeframe}`);
+    const bars = (plan.isAggregated ? aggregateBars(ordered, plan.seconds) : ordered).filter((bar) => bar.time < before);
+    const feed = to === undefined ? this.charts.get(`${symbol}:${timeframe}`) : undefined;
     if (feed && plan.isAggregated) {
       const last = bars.at(-1);
       for (const source of ordered) if (last && source.time >= last.time && !feed.sources.has(source.time)) feed.sources.set(source.time, source);

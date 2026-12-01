@@ -914,6 +914,12 @@ export class MeridianChart {
     return this.replay?.time ?? null;
   }
 
+  // True while a replay is fetching the bars that build a still-forming bar, so a host reading
+  // bars() right after setReplay can wait for them.
+  isReplayLoading(): boolean {
+    return this.replay?.isDetailLoading ?? false;
+  }
+
   // The earliest replay time: the end of the first loaded bar.
   earliestReplayTime(): number | null {
     const bars = this.replay?.bars ?? this.barList;
@@ -1075,6 +1081,14 @@ export class MeridianChart {
 
   indicators(): MeridianIndicator[] {
     return this.studies.map((study) => ({ id: study.id, type: study.definition.type, title: study.definition.title, inputs: { ...study.inputs } }));
+  }
+
+  // A study's latest plots: values[i] belongs to bars()[i] for the first `bars` bars. A study the
+  // host computes may lag the newest bars until its next result arrives.
+  indicatorOutput(id: string): { bars: number; plots: { title: string; values: readonly (number | null)[] }[] } | null {
+    const study = this.studies.find((candidate) => candidate.id === id);
+    if (!study?.output) return null;
+    return { bars: study.definition.computeAsync ? study.outputBars : this.barList.length, plots: study.output.plots.map((plot) => ({ title: plot.title, values: plot.values })) };
   }
 
   addIndicator(type: string, inputs?: Record<string, InputValue>): MeridianIndicator | null {

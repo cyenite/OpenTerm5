@@ -70,6 +70,7 @@ export const pages = [
   { key: 'signals', label: 'Signals', shortcut: 'Ctrl+3' },
   { key: 'automation', label: 'Automation', shortcut: 'Ctrl+4' },
   { key: 'journaling', label: 'Journaling', shortcut: 'Ctrl+5' },
+  { key: 'study', label: 'Study', shortcut: 'Ctrl+6' },
 ] as const;
 
 export type Page = (typeof pages)[number]['key'];

@@ -67,6 +67,13 @@ test('tools/call passes the arguments through and returns the result as JSON tex
   assert.deepEqual(body.result, { content: [{ type: 'text', text: '{"symbol":"EURUSD"}' }] });
 });
 
+test('a screenshot comes back as MCP image content beside its data', async () => {
+  const server = new AgentMcpServer({ token, version: '1', call: async () => ({ chart: { symbol: 'EURUSD' }, width: 2, image: { mimeType: 'image/png', data: 'iVBOR' } }) });
+  const reply = await server.handle({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'chart_screenshot' } });
+  assert.ok(reply && 'result' in reply);
+  assert.deepEqual(reply.result, { content: [{ type: 'image', data: 'iVBOR', mimeType: 'image/png' }, { type: 'text', text: '{"chart":{"symbol":"EURUSD"},"width":2}' }] });
+});
+
 test('a failing tool is a tool error the model can read, not a protocol error', async () => {
   const server = new AgentMcpServer({ token, version: '1', call: async () => { throw new Error('No chart is open.'); } });
   const reply = await server.handle({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'chart_state' } });
@@ -122,4 +129,50 @@ test('a damaged token file is replaced', async (t) => {
   const file = path.join(dir, 'agent-mcp.json');
   await fs.writeFile(file, '{broken');
   assert.ok((await loadAgentMcpConfig(file)).token.length >= 32);
+});
+
+// Gemini-based agents (Antigravity, Gemini CLI) drop a tool whose schema uses these, which left
+// drawing and backtesting unavailable to them.
+test('every tool schema is plain enough for Gemini: no anyOf, oneOf, allOf or typed additionalProperties', () => {
+  const problems: string[] = [];
+  const walk = (node: unknown, where: string) => {
+    if (Array.isArray(node)) return node.forEach((item, index) => walk(item, `${where}[${index}]`));
+    if (!node || typeof node !== 'object') return;
+    for (const [key, value] of Object.entries(node)) {
+      if (key === 'anyOf' || key === 'oneOf' || key === 'allOf') problems.push(`${where}.${key}`);
+      if (key === 'additionalProperties' && typeof value !== 'boolean') problems.push(`${where}.additionalProperties`);
+      if (key === 'type' && Array.isArray(value)) problems.push(`${where}.type`);
+      walk(value, `${where}.${key}`);
+    }
+  };
+  for (const tool of agentTools) walk(tool.inputSchema, tool.name);
+  assert.deepEqual(problems, []);
+});
+
+// Antigravity hides a tool from its model, then refuses it as "not enabled", when its description
+// or its input schema runs long. Measured with agy: descriptions of 403 and more characters were
+// hidden and 329 shown; schemas of 827 and more characters of JSON hidden and 787 shown. Every
+// keyword counts (minItems, nested additionalProperties), so these limits leave some room.
+//
+// The two limits are one: Antigravity caches each tool as JSON (~/.gemini/antigravity-cli/mcp/<server>/)
+// and hid study_measure at 1000 bytes while showing backtest_start at 987, the largest seen working,
+// which is the limit here. Go writes <, > and & as \u003c and the like, six bytes each, so the size
+// is counted the same way.
+test('every tool is small enough for Antigravity to show its model', () => {
+  const cached = (tool: (typeof agentTools)[number]) => JSON.stringify({ name: tool.name, description: tool.description, parameters: tool.inputSchema }).replace(/[<>&]/g, '\\u0000').length;
+  const tooBig = agentTools
+    .map((tool) => ({ name: tool.name, description: tool.description.length, schema: JSON.stringify(tool.inputSchema).length, cached: cached(tool) }))
+    .filter((tool) => tool.description > 330 || tool.schema > 760 || tool.cached > 987);
+  assert.deepEqual(tooBig, []);
+});
+
+test('a study session\'s server offers its tools only and refuses the rest', async () => {
+  const calls: string[] = [];
+  const server = new AgentMcpServer({ token, version: '1', tools: ['study_day', 'book_read'], call: async (made) => { calls.push(made.name); return { ok: true }; } });
+  const listed = await server.handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) as { result: { tools: { name: string }[] } };
+  assert.deepEqual(new Set(listed.result.tools.map((tool) => tool.name)), new Set(['study_day', 'book_read']));
+  const refused = await server.handle({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'read_chart', arguments: {} } }) as { error?: { message: string } };
+  assert.match(refused.error!.message, /Unknown tool read_chart/);
+  await server.handle({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'study_day', arguments: {} } });
+  assert.deepEqual(calls, ['study_day']);
 });

@@ -60,19 +60,20 @@ test('models parse with prices per million, newest first, and router prices left
   const models = parseModels({
     data: [
       { id: 'openai/old', name: 'Old', created: 100, context_length: 8000, pricing: { prompt: '0.000001', completion: '0.000002' } },
-      { id: 'anthropic/claude-sonnet-9', name: 'Claude Sonnet 9', created: 300, context_length: 200000, pricing: { prompt: '0.000003', completion: '0.000015' } },
+      { id: 'anthropic/claude-sonnet-9', name: 'Claude Sonnet 9', created: 300, context_length: 200000, pricing: { prompt: '0.000003', completion: '0.000015' }, architecture: { input_modalities: ['text', 'image'] } },
       { id: 'openrouter/auto', name: 'Auto', created: 200, pricing: { prompt: '-1', completion: '-1' } },
       { name: 'no id' },
     ],
   });
   assert.deepEqual(models.map((model) => model.id), ['anthropic/claude-sonnet-9', 'openrouter/auto', 'openai/old']);
-  assert.deepEqual(models[0], { id: 'anthropic/claude-sonnet-9', name: 'Claude Sonnet 9', contextLength: 200000, inputPrice: 3, outputPrice: 15 });
+  assert.deepEqual(models[0], { id: 'anthropic/claude-sonnet-9', name: 'Claude Sonnet 9', contextLength: 200000, inputPrice: 3, outputPrice: 15, hasVision: true });
+  assert.equal(models[2].hasVision, false);
   assert.equal(models[1].inputPrice, null);
-  assert.deepEqual(parseModels({ object: 'list', data: [{ id: 'llama3.1' }] }), [{ id: 'llama3.1', name: 'llama3.1', contextLength: null, inputPrice: null, outputPrice: null }]);
+  assert.deepEqual(parseModels({ object: 'list', data: [{ id: 'llama3.1' }] }), [{ id: 'llama3.1', name: 'llama3.1', contextLength: null, inputPrice: null, outputPrice: null, hasVision: false }]);
 });
 
 test('the preferred model is the newest Claude Sonnet, then any Claude, then the first', () => {
-  const model = (id: string) => ({ id, name: id, contextLength: null, inputPrice: null, outputPrice: null });
+  const model = (id: string) => ({ id, name: id, contextLength: null, inputPrice: null, outputPrice: null, hasVision: false });
   assert.equal(preferredModel([model('openai/x'), model('anthropic/claude-haiku-9'), model('anthropic/claude-sonnet-9')]), 'anthropic/claude-sonnet-9');
   assert.equal(preferredModel([model('openai/x'), model('anthropic/claude-opus-9')]), 'anthropic/claude-opus-9');
   assert.equal(preferredModel([model('llama3.1')]), 'llama3.1');

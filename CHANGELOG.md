@@ -12,9 +12,72 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **AI Agent panel.** Ask an AI model about the chart beside it (<kbd>Ctrl</kbd>+<kbd>I</kbd>, the
   AI Agent button at the end of the chart toolbar, or View > AI Agent). It reads the bars, finds
   support and resistance, swings and session ranges, adds indicators and draws its analysis on the
-  chart, where one undo takes a batch away. Connect with your own OpenRouter account (sign in from
-  the panel) or any local OpenAI-compatible server such as Ollama or LM Studio. It cannot trade, and
-  your account details are never sent.
+  chart, where one undo takes a batch away. It can also write Pine indicators (tested on the
+  chart's bars, its own errors fixed before anything is saved) and set price alerts. Connect with your own OpenRouter account (sign in from
+  the panel), any local OpenAI-compatible server such as Ollama or LM Studio, or an agent you
+  already use on this computer: Claude Code, Codex, or any Agent Client Protocol agent such as
+  OpenCode, each with its own sign-in. It cannot trade, and your account details are never sent.
+- **The AI agent backtests and researches strategies.** Give it your strategy points and it tests
+  the signals over all loaded history in seconds, walks forward bar by bar on a simulated account
+  with bar replay, and reports in R (expectancy, profit factor, SQN, drawdown, by side, weekday and
+  hour) with tested upgrades. Each step it takes is listed with its details, conversations are
+  saved and can be reopened, and the chart it works on shows what it is doing.
+- **The AI agent reads charts like a discretionary trader and forms its own view.** It reads any
+  timeframe without changing yours: market structure at two degrees (higher highs and lows, breaks
+  of structure, changes of character, liquidity sweeps), momentum, candles, volatility, ranges, key
+  levels, equal highs and lows, fair value gaps and volume. It weighs them top-down and commits to
+  a bias with a confidence, the levels that matter, the scenarios it favours and where each is
+  wrong. Ask it to mark structure over a period ("MSS and BOS for the past 2 months, top-down")
+  and it judges each break across timeframes and marks the ones that matter, with liquidity sweeps,
+  order blocks and SMT divergence against a related market. Screenshots can frame any timeframe
+  and number of bars and come smaller, so they cost less.
+- **The AI agent researches indicators and methods into a trading plan.** Paste a Pine indicator
+  and ask how to trade it: the agent finds the market under your broker's name, switches the
+  chart, measures how price behaves around the indicator, backtests rules that use the
+  indicator's own levels for stops, targets and end-of-session exits, and writes a full-time
+  trader's plan with the evidence behind each rule.
+- **Study page** (<kbd>Ctrl</kbd>+<kbd>6</kbd>). See which markets' history is kept on this computer
+  and how far back it goes, download more by name and timeframe, and read what the AI agent has
+  learned about each market: its character, and the setups that held up, each with the
+  measurement behind it, how sure it is after every test tried on that market, and the filters that
+  strengthen or weaken it. The agent only writes numbers the study measured itself.
+- **The exam.** Each market's last six months are locked away the first time the study touches it,
+  and nothing in the study ever reads them. Under a market's book, Run the exam measures every setup
+  again on those months and shows whether it held, and how the book's proven trade setups would have
+  traded there. The AI agent never sees the exam, so it cannot tune the book to pass it.
+- **Setups are watched for decay, and books can be re-studied.** Under Today, each setup shows how it
+  has done since it was written into the book, and is flagged as drifting when that record leans
+  clearly toward no edge. Re-study keeps the book as it stands as a numbered version, retires the
+  drifting setups, moves the exam to the last six months and has the AI agent measure the book
+  again; the page says when a re-study is due.
+- **Each studied market's book on today's bars.** The Study page shows which setups have armed
+  today and when, which of their conditions hold now, and an armed trade's entry, stop and target,
+  updated every minute. Turn on "Notify me when a setup arms" and, while the app runs, you get a
+  notice in the app and, if you choose, a message to Telegram, Discord or Slack (Study setups arming
+  in your notification targets). The AI agent reads the same view before giving a view on a market
+  it has studied.
+- **The AI agent takes the exam itself.** Day by day on the locked months, it sees each market blind
+  with its book as it stands at the London and New York opens, and decides which of the book's
+  trades to take or pass and whether to trade on its own read. The Study page shows whether its
+  judgement beat the book traded mechanically and passing at random as often, and how its forecasts
+  compared with simply knowing how often each outcome happens. Set how many exam days a study run
+  takes on the Study page.
+- **Study runs.** On the Study page, pick markets, days of screen time and a budget, and the AI
+  agent studies them unattended: each market's character, then day after day of screen time, then
+  it measures what it noticed on every archived day and writes the market's book from what held up.
+  You can watch what it is doing and what it has cost, pause, resume with a higher budget, or
+  cancel. A run never starts again by itself after the app closes, and the agent gets the study
+  tools only, never a live chart, so the most recent months stay unseen.
+- **The AI agent studies a market day by day without hindsight.** It works through 80 days drawn
+  from before the last six months, which stay untouched for testing what it learned. Most days are
+  blind: the market, the dates and the price level are hidden. At the London and New York opens it
+  commits to a plan and odds for where the day closes, then sees the day unfold and writes down what
+  pointed to it. The Study page shows how its forecasts scored against simply knowing how often each
+  outcome happens, and checks on days shown with their real dates that it is reading the charts
+  rather than remembering them.
+- **Backtests are marked as simulated everywhere** (top bar, charts, positions, status bar and
+  message log), and Backtest mode hides the live account, trading tools and activity indicators.
+  Backtest orders are never sent to the broker, journaled or copied.
 
 ### Fixed
 
@@ -25,6 +88,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   workspace tabs scroll.
 - The chart crosshair no longer stops at the newest bar: it carries on into the space to the right,
   with the future time on its label, and linked charts follow it there.
+- The window no longer slows down or freezes while prices move fast. Every price tick used to
+  re-save the whole workspace and re-check the menus, navigator and charts, so on a busy market the
+  window could fall behind the ticks, stop responding and keep using more memory.
+- Charts scroll much further back into history. Older bars used to stop loading after about 4,000
+  bars (two weeks of M5); each chart now loads back to 20,000 bars, page by page, on MetaTrader 5,
+  Bybit and Binance accounts, and the AI agent's reads and backtests reach as far.
 
 ## [1.2.1] - 2026-11-23
 

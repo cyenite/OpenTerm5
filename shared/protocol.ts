@@ -1,5 +1,7 @@
 import type { TradingViewAccount, TradingViewChanges, TradingViewChartSettingsScan, TradingViewDrawings, TradingViewDrawingTemplate, TradingViewPush, TradingViewScan, TradingViewScript, TradingViewScriptPage, TradingViewStreamStatus, TradingViewSymbol, TradingViewWatchedLayout } from './tradingview';
+import type { ArchiveDownload, ArchiveLive, ArchiveProbe, ArchiveRows, ArchiveStatus, ArchiveTimeframe } from './bar-archive';
 import type { FeedQuote, FeedSymbol } from './feeds';
+import type { ExamLock, ExamLog, LedgerEntry, ScreenLog, StudyBook, StudyMarketSummary, StudyRun, StudyRunStart } from './study';
 import type { Valuation } from './valuation';
 import type { ZoomStep } from './zoom';
 
@@ -397,7 +399,8 @@ export interface TerminalMethods {
   'symbols.list': [Record<string, never>, SymbolSpec[]];
   'symbols.select': [{ symbol: string; isEnabled: boolean }, boolean];
   'ticks.subscribe': [{ symbols: string[] }, (Tick | null)[]];
-  'rates.get': [{ symbol: string; timeframe: Timeframe; count: number }, Bar[]];
+  // `count` bars before `to` (bar time, exclusive), or the latest when it is missing.
+  'rates.get': [{ symbol: string; timeframe: Timeframe; count: number; to?: number }, Bar[]];
   'rates.subscribe': [{ symbol: string; timeframe: Timeframe }, boolean];
   'rates.unsubscribe': [{ symbol: string; timeframe: Timeframe }, boolean];
   'book.subscribe': [{ symbol: string }, Book];
@@ -417,12 +420,42 @@ export interface TerminalMethods {
   'feeds.bars': [{ symbol: string; timeframe: Timeframe; count: number; to?: number }, Bar[]];
   'feeds.subscribe': [{ symbol: string; timeframe: Timeframe }, boolean];
   'feeds.unsubscribe': [{ symbol: string; timeframe: Timeframe }, boolean];
+  // Years of the broker's bars kept on disk for research (electron/bar-archive.ts); MT5 accounts only.
+  'archive.status': [Record<string, never>, ArchiveStatus];
+  'archive.download': [ArchiveDownload, ArchiveStatus];
+  'archive.cancel': [Record<string, never>, boolean];
+  'archive.probe': [{ symbol: string; timeframe: ArchiveTimeframe }, ArchiveProbe];
+  'archive.rows': [{ symbol: string; timeframe: ArchiveTimeframe }, ArchiveRows];
+  'archive.live': [{ symbol: string; timeframe: ArchiveTimeframe }, ArchiveLive];
+  // The pair study's books, screen time and test ledger for the account's server (electron/study-store.ts).
+  'study.ledger': [Record<string, never>, LedgerEntry[]];
+  'study.record': [{ entries: LedgerEntry[] }, number];
+  'study.markets': [Record<string, never>, StudyMarketSummary[]];
+  'study.book': [{ symbol: string; timeframe: ArchiveTimeframe }, StudyBook | null];
+  'study.saveBook': [{ book: StudyBook }, StudyBook];
+  'study.screen': [{ symbol: string; timeframe: ArchiveTimeframe }, ScreenLog | null];
+  'study.saveScreen': [{ log: ScreenLog }, ScreenLog];
+  'study.examLog': [{ symbol: string; timeframe: ArchiveTimeframe }, ExamLog | null];
+  'study.saveExamLog': [{ log: ExamLog }, ExamLog];
+  // Keeps the book as a version, retires the setups named, rolls the exam window forward to `examFrom`.
+  'study.restudy': [{ symbol: string; timeframe: ArchiveTimeframe; examFrom: number; retire: { name: string; reason: string }[] }, StudyBook];
+  // A market's exam lock; with `examFrom`, locks it there unless it already is.
+  'study.exam': [{ symbol: string; examFrom?: number }, ExamLock | null];
+  // The study run for the account's server (electron/study-host.ts).
+  'study.run': [Record<string, never>, StudyRun | null];
+  'study.start': [StudyRunStart, StudyRun];
+  'study.pause': [Record<string, never>, StudyRun | null];
+  'study.resume': [{ budget?: number | null }, StudyRun | null];
+  'study.cancel': [Record<string, never>, StudyRun | null];
+  // Sends a study notification (a watched setup arming) to the notification targets that want it.
+  'study.notify': [{ title: string; message: string }, boolean];
 }
 
 export type TerminalMethod = keyof TerminalMethods;
 
 export interface TerminalEvents {
   accounts: AccountProfile[];
+  studyRun: StudyRun;
   accountChanged: { id: string | null };
   signIn: AccountSignIn | null;
   status: TerminalStatus;
@@ -430,6 +463,7 @@ export interface TerminalEvents {
   bar: { symbol: string; timeframe: Timeframe; bar: Bar };
   feedBar: { symbol: string; timeframe: Timeframe; bar: Bar };
   feedQuote: FeedQuote;
+  archive: ArchiveStatus;
   book: Book;
   tick: Tick;
   trade: TradeSnapshot;

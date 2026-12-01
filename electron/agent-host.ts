@@ -1,15 +1,20 @@
+import { randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import {
-  agentProvider, agentProviders, agentTools, isAgentProviderKey,
-  type AgentConversation, type AgentEvents, type AgentMethod, type AgentMethods, type AgentModel, type AgentProviderKey, type AgentSettings, type AgentToolCall, type AgentView,
+  agentCliProtocol, agentProvider, agentProviders, agentTools, isAgentProviderKey, studyToolNames,
+  type AgentCliProtocol, type AgentConversation, type AgentEvents, type AgentHistoryEntry, type AgentMethod, type AgentMethods, type AgentModel, type AgentProviderKey, type AgentSettings, type AgentToolCall, type AgentToolName, type AgentView,
 } from '../shared/agent';
 import type { PasswordCipher } from './account-registry';
 import { streamChat, type Fetch } from './agent-chat';
-import { AgentSession } from './agent-loop';
+import { AcpAgent, agentEnvironment, ClaudeCodeAgent, CodexAgent, findExecutable, splitCommand, type CliAgent, type CliAgentConfig, type StdioMcpServer } from './agent-cli';
+import { bridgeTokenVariable, bridgeUrlVariable } from './agent-mcp-stdio';
+import { AgentSession, panelInstructions, studyInstructions, type SavedConversation, type TurnDriver } from './agent-loop';
+import { AgentMcpServer, agentMcpPath } from './agent-mcp';
 import { fetchModels, preferredModel, signInWithOpenRouter } from './agent-openrouter';
 
 const MODELS_TTL_MS = 10 * 60_000;
+const HISTORY_LIMIT = 200;
 const attribution = { 'HTTP-Referer': 'https://github.com/cyenite/OpenTerm5', 'X-Title': 'OpenTerm5' };
 
 interface Stored {
@@ -18,20 +23,33 @@ interface Stored {
   readonly isEncrypted: boolean;
   readonly keys: Partial<Record<AgentProviderKey, string>>;
   readonly models: Partial<Record<AgentProviderKey, string>>;
+  readonly commands: Partial<Record<AgentProviderKey, string>>;
+}
+
+export interface StudyDriver {
+  readonly driver: TurnDriver;
+  readonly label: string;
+  readonly dispose: () => void;
 }
 
 export interface AgentHostDeps {
   readonly file: string;
   readonly fetch: Fetch;
   readonly cipher: PasswordCipher;
+  readonly workDir: string;
+  readonly version: string;
   readonly send: <E extends keyof AgentEvents>(event: E, data: AgentEvents[E]) => void;
   readonly journal: (message: string) => void;
   readonly callTool: (call: AgentToolCall) => Promise<unknown>;
   readonly openExternal: (url: string) => Promise<void> | void;
+  readonly environment?: () => Promise<NodeJS.ProcessEnv>;
+  // How to run the stdio bridge (agent-mcp-stdio.js): the app's own binary as Node.
+  readonly bridge?: { readonly command: string; readonly script: string; readonly env: Readonly<Record<string, string>> };
+  readonly createCliAgent?: (protocol: AgentCliProtocol, config: CliAgentConfig) => CliAgent;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
-const defaults: Stored = { provider: 'openrouter', baseUrl: agentProvider('custom').baseUrl, isEncrypted: false, keys: {}, models: {} };
+const defaults: Stored = { provider: 'openrouter', baseUrl: agentProvider('custom').baseUrl, isEncrypted: false, keys: {}, models: {}, commands: {} };
 
 function restore(value: unknown): Stored {
   if (!isObject(value)) return defaults;
@@ -42,7 +60,14 @@ function restore(value: unknown): Stored {
     isEncrypted: value.isEncrypted === true,
     keys: strings(value.keys),
     models: strings(value.models),
+    commands: strings(value.commands),
   };
+}
+
+function createCliAgent(protocol: AgentCliProtocol, config: CliAgentConfig): CliAgent {
+  if (protocol === 'claudeCode') return new ClaudeCodeAgent(config);
+  if (protocol === 'codex') return new CodexAgent(config);
+  return new AcpAgent(config);
 }
 
 export function checkBaseUrl(value: string): string {
@@ -74,37 +99,55 @@ export class AgentHost {
   private stored: Stored = defaults;
   private isSigningIn = false;
   private signInAbort: AbortController | null = null;
+  private cli: { key: string; agent: CliAgent } | null = null;
+  private resolved: { command: string; path: string | null } | null = null;
+  private toolServer: Promise<{ server: AgentMcpServer; url: string; token: string }> | null = null;
   private readonly session: AgentSession;
+  private ready: Promise<void> | null = null;
   private readonly modelCache = new Map<string, { models: AgentModel[]; time: number }>();
 
   constructor(private readonly deps: AgentHostDeps) {
-    this.session = new AgentSession({ callTool: deps.callTool, emit: (conversation) => deps.send('conversation', conversation) });
+    this.session = new AgentSession({ callTool: deps.callTool, emit: (conversation) => deps.send('conversation', conversation), onTurnEnd: () => void this.saveConversation() });
   }
 
-  async init(): Promise<void> {
+  // Safe to call more than once; every request waits for it, so the window may ask before it is done.
+  init(): Promise<void> {
+    this.ready ??= this.load();
+    return this.ready;
+  }
+
+  private async load(): Promise<void> {
     try {
       this.stored = restore(JSON.parse(await fs.readFile(this.deps.file, 'utf8')));
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') this.deps.journal('AI agent settings could not be read and were reset.');
     }
+    await this.resolveCommand().catch((error: Error) => this.deps.journal(`The agent's command could not be looked up: ${error.message}`));
   }
 
   shutdown(): void {
     this.session.stop();
     this.signInAbort?.abort();
+    this.cli?.agent.dispose();
+    this.cli = null;
+    void this.toolServer?.then(({ server }) => server.close());
+    this.toolServer = null;
   }
 
   view(): AgentView {
     const { provider } = this.stored;
+    const settings = this.settings();
     return {
-      settings: this.settings(),
+      settings,
       hasKey: !!this.stored.keys[provider],
       canEncrypt: this.deps.cipher.canEncrypt(),
       isSigningIn: this.isSigningIn,
+      commandPath: this.resolved?.command === settings.command ? this.resolved.path : null,
     };
   }
 
   async handle<M extends AgentMethod>(method: M, params: AgentMethods[M][0]): Promise<AgentMethods[M][1]> {
+    await this.init();
     const input = (isObject(params) ? params : {}) as Record<string, unknown>;
     switch (method) {
       case 'agent.view': return this.view() as AgentMethods[M][1];
@@ -116,27 +159,127 @@ export class AgentHost {
       case 'agent.models': return await this.models() as AgentMethods[M][1];
       case 'agent.send': return await this.send(typeof input.text === 'string' ? input.text : '', typeof input.chartId === 'string' ? input.chartId : undefined) as AgentMethods[M][1];
       case 'agent.stop': return this.session.stop() as AgentMethods[M][1];
-      case 'agent.reset': return this.session.reset() as AgentMethods[M][1];
+      case 'agent.reset': return this.reset() as AgentMethods[M][1];
+      case 'agent.history': return await this.history() as AgentMethods[M][1];
+      case 'agent.open': return await this.open(typeof input.id === 'string' ? input.id : '') as AgentMethods[M][1];
+      case 'agent.forget': return await this.forget(typeof input.id === 'string' ? input.id : '') as AgentMethods[M][1];
       default: throw new Error(`Unknown agent request ${String(method)}.`);
     }
   }
 
   private settings(): AgentSettings {
-    const { provider, baseUrl, models } = this.stored;
-    return { provider, model: models[provider] ?? '', baseUrl: provider === 'custom' ? baseUrl : agentProvider(provider).baseUrl };
+    const { provider, baseUrl, models, commands } = this.stored;
+    const info = agentProvider(provider);
+    return { provider, model: models[provider] ?? '', baseUrl: provider === 'custom' ? baseUrl : info.baseUrl, command: info.kind === 'cli' ? commands[provider] ?? info.command : '' };
   }
 
   private key(): string | null {
     return this.storedKey(this.stored.provider);
   }
 
+  // A new provider starts a new conversation: a CLI agent keeps its own context, which the next
+  // provider would not have.
   private async configure(input: Record<string, unknown>): Promise<AgentView> {
     if (input.provider !== undefined && !isAgentProviderKey(input.provider)) throw new Error('Unknown provider.');
     const provider = (input.provider as AgentProviderKey | undefined) ?? this.stored.provider;
     const baseUrl = typeof input.baseUrl === 'string' ? checkBaseUrl(input.baseUrl) : this.stored.baseUrl;
     const models = typeof input.model === 'string' ? { ...this.stored.models, [provider]: input.model.trim() } : this.stored.models;
-    await this.save({ ...this.stored, provider, baseUrl, models });
+    const commands = typeof input.command === 'string' ? { ...this.stored.commands, [provider]: input.command.trim() } : this.stored.commands;
+    if (typeof input.command === 'string' && !splitCommand(input.command).length) throw new Error('Enter the command that starts the agent.');
+    const isNewProvider = provider !== this.stored.provider;
+    await this.save({ ...this.stored, provider, baseUrl, models, commands });
+    if (isNewProvider && !this.session.view().isRunning) this.reset();
+    await this.resolveCommand();
     return this.view();
+  }
+
+  private reset(): AgentConversation {
+    this.cli?.agent.dispose();
+    this.cli = null;
+    return this.session.reset();
+  }
+
+  private historyDir(): string {
+    return path.join(path.dirname(this.deps.file), 'agent-conversations');
+  }
+
+  private conversationFile(id: string): string {
+    if (!/^[\w-]+$/.test(id)) throw new Error('That conversation does not exist.');
+    return path.join(this.historyDir(), `${id}.json`);
+  }
+
+  // The model names an API agent well enough; a CLI agent is named first, then its model.
+  private agentLabel(): string {
+    const { provider, model } = this.settings();
+    const info = agentProvider(provider);
+    if (!model) return info.label;
+    return info.kind === 'cli' ? `${info.label} · ${model}` : model;
+  }
+
+  // Saved after every turn, so a closed app loses at most the reply in progress.
+  private async saveConversation(): Promise<void> {
+    const saved = this.session.saved();
+    if (!saved.conversation.messages.length) return;
+    try {
+      await fs.mkdir(this.historyDir(), { recursive: true });
+      const record = { agent: this.agentLabel(), updatedAt: Date.now(), ...saved };
+      await fs.writeFile(this.conversationFile(saved.conversation.id), JSON.stringify(record), { mode: 0o600 });
+    } catch (error) {
+      this.deps.journal(`The conversation could not be saved: ${(error as Error).message}`);
+    }
+  }
+
+  private async history(): Promise<AgentHistoryEntry[]> {
+    let names: string[] = [];
+    try { names = (await fs.readdir(this.historyDir())).filter((name) => name.endsWith('.json')); } catch { return []; }
+    const entries = await Promise.all(names.map(async (name): Promise<AgentHistoryEntry | null> => {
+      try {
+        const record = JSON.parse(await fs.readFile(path.join(this.historyDir(), name), 'utf8')) as { agent?: unknown; updatedAt?: unknown; conversation?: AgentConversation };
+        const conversation = record.conversation;
+        if (!conversation || typeof conversation.id !== 'string' || !Array.isArray(conversation.messages)) return null;
+        return {
+          id: conversation.id,
+          title: conversation.title || conversation.messages.find((message) => message.role === 'user')?.text.slice(0, 80) || 'Conversation',
+          agent: typeof record.agent === 'string' ? record.agent : '',
+          updatedAt: typeof record.updatedAt === 'number' ? record.updatedAt : 0,
+          messageCount: conversation.messages.length,
+          cost: conversation.usage?.cost ?? null,
+        };
+      } catch {
+        return null;
+      }
+    }));
+    return entries.filter((entry): entry is AgentHistoryEntry => entry !== null).sort((left, right) => right.updatedAt - left.updatedAt).slice(0, HISTORY_LIMIT);
+  }
+
+  private async open(id: string): Promise<AgentConversation> {
+    if (this.session.view().isRunning) throw new Error('Stop the agent before opening another conversation.');
+    let saved: SavedConversation;
+    try {
+      saved = JSON.parse(await fs.readFile(this.conversationFile(id), 'utf8')) as SavedConversation;
+    } catch {
+      throw new Error('That conversation could not be read.');
+    }
+    if (!saved.conversation || !Array.isArray(saved.conversation.messages) || !Array.isArray(saved.history)) throw new Error('That conversation could not be read.');
+    this.cli?.agent.dispose();
+    this.cli = null;
+    return this.session.restore(saved);
+  }
+
+  private async forget(id: string): Promise<AgentHistoryEntry[]> {
+    await fs.rm(this.conversationFile(id), { force: true });
+    if (this.session.view().id === id && !this.session.view().isRunning) this.reset();
+    return this.history();
+  }
+
+  private async resolveCommand(): Promise<void> {
+    const { command } = this.settings();
+    if (!command) {
+      this.resolved = null;
+      return;
+    }
+    const env = await (this.deps.environment ?? agentEnvironment)();
+    this.resolved = { command, path: await findExecutable(splitCommand(command)[0] ?? '', env) };
   }
 
   // Keys stay encrypted with the system keyring when it is there; without one they are saved as
@@ -184,6 +327,7 @@ export class AgentHost {
 
   private async models(): Promise<AgentModel[]> {
     const { provider, baseUrl } = this.settings();
+    if (agentProvider(provider).kind === 'cli') return [];
     const cacheKey = `${provider}|${baseUrl}`;
     const cached = this.modelCache.get(cacheKey);
     if (cached && Date.now() - cached.time < MODELS_TTL_MS) return cached.models;
@@ -192,27 +336,119 @@ export class AgentHost {
     return models;
   }
 
-  private async send(text: string, chartId: string | undefined): Promise<AgentConversation> {
-    if (this.session.view().isRunning) throw new Error('The agent is still answering; stop it first.');
-    if (!text.trim()) throw new Error('Type a message first.');
+  // CLI agents reach the charts through MCP. This server is the app's own: loopback, a random port
+  // and a fresh token each run, never written down, and every call shows under the running reply.
+  private toolEndpoint(): Promise<{ url: string; token: string }> {
+    this.toolServer ??= (async () => {
+      const token = randomBytes(32).toString('base64url');
+      const server = new AgentMcpServer({ token, version: this.deps.version, call: (call) => this.session.trackTool(call, () => this.deps.callTool(call)) });
+      const port = await server.listen(0);
+      return { server, url: `http://127.0.0.1:${port}${agentMcpPath}`, token };
+    })().catch((error: Error) => {
+      this.toolServer = null;
+      throw new Error(`The chart tools could not be offered to the agent: ${error.message}`);
+    });
+    return this.toolServer;
+  }
+
+  private async cliDriver(protocol: AgentCliProtocol): Promise<TurnDriver> {
+    const { command, model, provider } = this.settings();
+    await this.resolveCommand();
+    const resolved = this.resolved?.path;
+    if (!resolved) throw new Error(`"${splitCommand(command)[0] ?? command}" was not found. Install ${agentProvider(provider).label}, or enter the full path to it in the agent settings.`);
+    const key = `${provider}|${command}|${model}`;
+    if (this.cli?.key !== key) {
+      this.cli?.agent.dispose();
+      await fs.mkdir(this.deps.workDir, { recursive: true });
+      const endpoint = await this.toolEndpoint();
+      const config: CliAgentConfig = {
+        cwd: this.deps.workDir,
+        mcp: { ...endpoint, ...(protocol === 'acp' ? { stdio: await this.stdioBridge(endpoint) } : {}) },
+        env: await (this.deps.environment ?? agentEnvironment)(),
+        model,
+        argv: [resolved, ...splitCommand(command).slice(1)],
+        instructions: panelInstructions,
+      };
+      this.cli = { key, agent: (this.deps.createCliAgent ?? createCliAgent)(protocol, config) };
+    }
+    return { kind: 'cli', run: this.cli.agent.run };
+  }
+
+  // The script lives in the app archive, which an outside process cannot read, so a copy is written
+  // to the agents' folder. The token travels in the environment, never on the command line.
+  private async stdioBridge(endpoint: { url: string; token: string }): Promise<StdioMcpServer | undefined> {
+    const bridge = this.deps.bridge;
+    if (!bridge) return undefined;
+    const dir = path.join(this.deps.workDir, '.openterm5');
+    const script = path.join(dir, 'mcp-bridge.cjs');
+    await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(script, await fs.readFile(bridge.script));
+    return { command: bridge.command, args: [script], env: { ...bridge.env, [bridgeUrlVariable]: endpoint.url, [bridgeTokenVariable]: endpoint.token } };
+  }
+
+  // A driver for one session of a study run, on the agent's current provider and model, offering
+  // `tools` only. A CLI agent gets its own process and its own MCP server, with calls shown through
+  // `track`.
+  async studyDriver(track: (call: AgentToolCall, run: () => Promise<unknown>) => Promise<unknown>, tools: readonly AgentToolName[] = studyToolNames): Promise<StudyDriver> {
+    await this.init();
+    const label = this.agentLabel();
+    const protocol = agentCliProtocol(this.stored.provider);
+    if (!protocol) return { driver: await this.chatDriver(tools), label, dispose: () => undefined };
+    const { command, model, provider } = this.settings();
+    await this.resolveCommand();
+    const resolved = this.resolved?.path;
+    if (!resolved) throw new Error(`"${splitCommand(command)[0] ?? command}" was not found. Install ${agentProvider(provider).label}, or enter the full path to it in the agent settings.`);
+    await fs.mkdir(this.deps.workDir, { recursive: true });
+    const token = randomBytes(32).toString('base64url');
+    const server = new AgentMcpServer({ token, version: this.deps.version, tools, call: (call) => track(call, () => this.deps.callTool(call)) });
+    const endpoint = { url: `http://127.0.0.1:${await server.listen(0)}${agentMcpPath}`, token };
+    const config: CliAgentConfig = {
+      cwd: this.deps.workDir,
+      mcp: { ...endpoint, ...(protocol === 'acp' ? { stdio: await this.stdioBridge(endpoint) } : {}) },
+      env: await (this.deps.environment ?? agentEnvironment)(),
+      model,
+      argv: [resolved, ...splitCommand(command).slice(1)],
+      instructions: studyInstructions,
+    };
+    const agent = (this.deps.createCliAgent ?? createCliAgent)(protocol, config);
+    return { driver: { kind: 'cli', run: agent.run }, label, dispose: () => { agent.dispose(); void server.close(); } };
+  }
+
+  private async chatDriver(names: readonly AgentToolName[] | null = null): Promise<TurnDriver> {
     const provider = agentProvider(this.stored.provider);
     const key = this.key();
     if (provider.isKeyRequired && !key) throw new Error(`Connect ${provider.label} first: sign in, or paste an API key.`);
-    let { model, baseUrl } = this.settings();
+    let { model } = this.settings();
+    const { baseUrl } = this.settings();
     if (!model) {
       model = preferredModel(await this.models()) ?? '';
       if (!model) throw new Error('The server lists no models. Choose one in the agent settings.');
       await this.save({ ...this.stored, models: { ...this.stored.models, [this.stored.provider]: model } });
       this.deps.send('view', this.view());
     }
+    const headers = this.stored.provider === 'openrouter' ? attribution : {};
+    // A screenshot sent to a model that cannot see images fails the whole request, so the tool is
+    // only offered when the provider says the model takes images.
+    const hasVision = (await this.models().catch(() => [])).find((candidate) => candidate.id === model)?.hasVision === true;
+    const tools = agentTools.filter((tool) => (tool.name !== 'chart_screenshot' || hasVision) && (!names || names.includes(tool.name)));
+    return { kind: 'chat', chat: (messages, signal, onText) => streamChat({ fetch: this.deps.fetch, baseUrl, key, model, messages, tools, signal, onText, headers }) };
+  }
+
+  private async send(text: string, chartId: string | undefined): Promise<AgentConversation> {
+    if (this.session.view().isRunning) throw new Error('The agent is still answering; stop it first.');
+    if (!text.trim()) throw new Error('Type a message first.');
+    const protocol = agentCliProtocol(this.stored.provider);
+    const isFreshCli = !!protocol && !this.cli;
+    const driver = protocol ? await this.cliDriver(protocol) : await this.chatDriver();
     let context: string;
     try {
       context = chartContext(await this.deps.callTool({ name: 'chart_state', args: chartId ? { chartId } : {} }));
     } catch (error) {
       context = `The chart could not be read: ${(error as Error).message}`;
     }
-    const headers = this.stored.provider === 'openrouter' ? attribution : {};
-    const turn = this.session.send(text, context, (messages, signal, onText) => streamChat({ fetch: this.deps.fetch, baseUrl, key, model, messages, tools: agentTools, signal, onText, headers }));
+    // A CLI agent keeps its own memory; after a reopen or a change of agent it needs the story so far.
+    if (protocol && isFreshCli && this.session.view().messages.length) context = `<earlier_conversation>\n${this.session.transcript()}\n</earlier_conversation>\n${context}`;
+    const turn = this.session.send(text, context, driver, this.agentLabel());
     // The reply streams through conversation events; the request only says the turn started.
     turn.catch((error: Error) => this.deps.journal(`AI agent: ${error.message}`));
     return this.session.view();

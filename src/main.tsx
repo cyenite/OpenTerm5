@@ -23,6 +23,7 @@ import { startIndicatorFavorites } from './lib/indicator-favorites';
 import { startTimeframeFavorites } from './lib/timeframe-favorites';
 import { startDrawingTools } from './lib/drawing-tools';
 import { startAgentTools } from './lib/agent/chart-tools';
+import { startBookWatch } from './lib/agent/book-watch';
 import { startAgent } from './lib/agent/agent';
 import './styles.css';
 
@@ -49,6 +50,7 @@ startJournaling();
 startUpdates();
 startSync();
 startAgentTools();
+startBookWatch();
 startAgent();
 
 createRoot(document.getElementById('root')!).render(

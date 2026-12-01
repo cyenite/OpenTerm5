@@ -25,9 +25,18 @@ const DAY = 24 * HOUR;
 const HALF_HOUR = 30 * MINUTE;
 const LIMIT = 14 * HOUR;
 
-// The zone's clock minus UTC at an instant, from the platform's time zone data.
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+// The zone's clock minus UTC at an instant, from the platform's time zone data. Building a formatter
+// costs far more than using one, and season lookups call this for every bar older than the clock's
+// history, so each zone keeps its own.
 export function zoneOffsetMs(timeZone: string, utcMs: number): number {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date(utcMs));
+  let formatter = formatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+    formatters.set(timeZone, formatter);
+  }
+  const parts = formatter.formatToParts(new Date(utcMs));
   const value = (type: string) => Number(parts.find((part) => part.type === type)?.value);
   const local = Date.UTC(value('year'), value('month') - 1, value('day'), value('hour'), value('minute'), value('second'));
   return local - Math.floor(utcMs / 1000) * 1000;

@@ -25,6 +25,10 @@ import { AutomationHost } from './automation-host';
 import type { AutomationEvent, AutomationMethod } from '../shared/automation';
 import { orderType } from '../shared/protocol';
 import { parseSettings } from './connection-settings';
+import { BarArchive, mt5Server } from './bar-archive';
+import { StudyStore } from './study-store';
+import { StudyHost, studyRunMethods } from './study-host';
+import type { ExamLog, ScreenLog, StudyBook } from '../shared/study';
 import { BrokerDirectory } from './broker-directory';
 import { DeviceIdentity, navigatorPlatform } from './device-identity';
 import { exchangeAccountId, type AccountRegistry } from './account-registry';
@@ -384,6 +388,53 @@ function installMenu(): void {
 let brokerDirectory: BrokerDirectory | undefined;
 function brokers(): BrokerDirectory { return brokerDirectory ??= new BrokerDirectory(app.getPath('userData'), browserFetch); }
 
+const studyServer = () => mt5Server(async (method, params) => {
+  await settledConnection();
+  return direct.request(method, params);
+});
+
+let studyStore: StudyStore | undefined;
+function study(): StudyStore {
+  return studyStore ??= new StudyStore({ dir: path.join(app.getPath('userData'), 'study'), server: studyServer });
+}
+
+let studyHost: StudyHost | undefined;
+function studyRuns(): StudyHost {
+  return studyHost ??= new StudyHost({
+    dir: path.join(app.getPath('userData'), 'study'),
+    server: studyServer,
+    driver: (track, tools) => {
+      if (!agentHost) throw new Error('The AI agent is not ready yet.');
+      return agentHost.studyDriver(track, tools);
+    },
+    callTool: (call) => agentBridge.call(call),
+    archived: async (timeframe) => (await archive().status()).series.filter((item) => item.timeframe === timeframe).map((item) => item.symbol),
+    screen: async (symbol, timeframe) => await study().handle('study.screen', { symbol, timeframe }) as ScreenLog | null,
+    // An exam of an earlier version of the book is not this book's exam: its days do not count.
+    examLog: async (symbol, timeframe) => {
+      const [log, book] = await Promise.all([study().handle('study.examLog', { symbol, timeframe }) as Promise<ExamLog | null>, study().handle('study.book', { symbol, timeframe }) as Promise<StudyBook | null>]);
+      return log && book && log.bookUpdatedAt === book.updatedAt ? log : null;
+    },
+    hasBook: async (symbol, timeframe) => (await study().handle('study.book', { symbol, timeframe })) !== null,
+    isWindowReady: () => agentBridge.isAvailable,
+    send: (run) => send('studyRun', run),
+    journal: (message) => journal(message, 'Study'),
+  });
+}
+
+let barArchive: BarArchive | undefined;
+function archive(): BarArchive {
+  return barArchive ??= new BarArchive({
+    dir: path.join(app.getPath('userData'), 'bar-archive'),
+    send: (status) => send('archive', status),
+    journal: (message) => journal(message, 'History'),
+    request: async (method, params) => {
+      await settledConnection();
+      return direct.request(method, params);
+    },
+  });
+}
+
 function accountProfiles() { return (accounts?.list() ?? []).map((profile) => ({ ...profile, isActive: profile.id === activeAccount })); }
 
 let changeSettled: Promise<void> = Promise.resolve();
@@ -577,6 +628,15 @@ ipcMain.handle('terminal:request', async (_event, method: TerminalMethod, params
     if (method === 'feeds.bars') return { result: await hyperliquid.bars(params as TerminalMethods['feeds.bars'][0]) };
     if (method === 'feeds.subscribe') return { result: await hyperliquid.subscribe(params as TerminalMethods['feeds.subscribe'][0]) };
     if (method === 'feeds.unsubscribe') return { result: hyperliquid.unsubscribe(params as TerminalMethods['feeds.unsubscribe'][0]) };
+    if (method.startsWith('archive.')) return { result: await archive().handle(method, params) };
+    if (method === 'study.notify') {
+      const input = (params ?? {}) as { title?: unknown; message?: unknown };
+      if (typeof input.title !== 'string' || typeof input.message !== 'string') throw new Error('A study notification needs a title and a message.');
+      automation?.notifier.notify('setup', input.title, input.message);
+      return { result: !!automation };
+    }
+    if ((studyRunMethods as readonly string[]).includes(method)) return { result: await studyRuns().handle(method, params) };
+    if (method.startsWith('study.')) return { result: await study().handle(method, params) };
     if (method === 'order.send' && isChanging) throw new Error('Account connection is changing. Send the order again after login completes.');
     await settledConnection();
     if (method === 'order.send') {
@@ -623,7 +683,9 @@ ipcMain.on('sync:source-ready', (event) => {
   sync?.windowLoaded();
 });
 ipcMain.on('sync:source-reply', (event, id: unknown, reply: unknown) => { if (isMainWindow(event.sender) && typeof id === 'number') syncSources.receive(id, reply); });
-ipcMain.handle('agent:request', async (_event, method: AgentMethod, params: unknown) => {
+ipcMain.handle('agent:request', async (event, method: AgentMethod, params: unknown) => {
+  // Keys and agents are configured from the main window only.
+  if (!isMainWindow(event.sender)) return { error: { code: 0, message: 'Not allowed.' } };
   try {
     if (!agentHost) throw new Error('The AI agent is still starting');
     return { result: await agentHost.handle(method, params as never) };
@@ -741,6 +803,24 @@ if (!app.requestSingleInstanceLock()) {
     });
     await sync.init();
     pool.on('state', () => sync?.presenceChanged());
+    // Made before the window, which asks for the agent's state as soon as it loads (the login and
+    // automation below can take a while). Its own in-memory session: no cookie from any other site
+    // rides along to the model provider.
+    const agentSession = session.fromPartition('agent');
+    agentHost = new AgentHost({
+      file: path.join(app.getPath('userData'), 'agent.json'),
+      workDir: path.join(app.getPath('userData'), 'agent-workspace'),
+      version: app.getVersion(),
+      bridge: { command: process.execPath, script: path.join(__dirname, 'agent-mcp-stdio.js'), env: { ELECTRON_RUN_AS_NODE: '1' } },
+      fetch: (url, init) => agentSession.fetch(url, init),
+      cipher: secretCipher,
+      send: sendAgent,
+      journal: (message) => journal(message, 'Agent'),
+      callTool: (call) => agentBridge.call(call),
+      openExternal: (url) => shell.openExternal(url),
+    });
+    // Not awaited: the window opens meanwhile, and requests wait for it inside the host.
+    void agentHost.init();
     const recent = accounts?.list()[0];
     const automatic = recent?.isPasswordSaved && recent.hasPassword && (isExchangePlatform(recent.platform) || recent.webEndpoint === settings.webEndpoint) ? recent : undefined;
     // Announced before the window loads and before the endpoint connects, so the window never looks logged out meanwhile.
@@ -770,6 +850,7 @@ if (!app.requestSingleInstanceLock()) {
       onSecretsSaved: () => sync?.noteLocalChange(),
     });
     await automation.init();
+    archive().startTopUps();
     // Squirrel.Mac only installs signed builds, so macOS checks and links to the release page.
     const isMac = process.platform === 'darwin';
     updates = new UpdateService({
@@ -783,18 +864,6 @@ if (!app.requestSingleInstanceLock()) {
       confirmRestart,
     });
     await updates.init();
-    // Its own in-memory session: no cookie from any other site rides along to the model provider.
-    const agentSession = session.fromPartition('agent');
-    agentHost = new AgentHost({
-      file: path.join(app.getPath('userData'), 'agent.json'),
-      fetch: (url, init) => agentSession.fetch(url, init),
-      cipher: secretCipher,
-      send: sendAgent,
-      journal: (message) => journal(message, 'Agent'),
-      callTool: (call) => agentBridge.call(call),
-      openExternal: (url) => shell.openExternal(url),
-    });
-    await agentHost.init();
     await startAgentServer();
     // Leaving a computer pushes its edits, and sitting down at one catches it up.
     powerMonitor.on('suspend', () => sync?.wake());
@@ -820,8 +889,10 @@ app.on('before-quit', (event) => {
     return;
   }
   updates?.shutdown();
+  barArchive?.stopTopUps();
   void agentServer?.close();
   agentHost?.shutdown();
+  studyHost?.shutdown();
   sync?.shutdown();
   void automation?.shutdown();
   journaling?.shutdown();

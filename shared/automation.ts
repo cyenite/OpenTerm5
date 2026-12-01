@@ -339,6 +339,7 @@ export const notificationEvents = [
   { key: 'copier', label: 'Copier failures' },
   { key: 'guard', label: 'Equity guard trips' },
   { key: 'manager', label: 'Trade manager actions' },
+  { key: 'setup', label: 'Study setups arming' },
 ] as const;
 
 export type NotificationEvent = (typeof notificationEvents)[number]['key'];

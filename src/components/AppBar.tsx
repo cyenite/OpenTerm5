@@ -7,7 +7,7 @@ import { useStore } from '../lib/store';
 import { useCompactLevel } from '../lib/compact-level';
 import { appZoom } from '../lib/app-zoom';
 import { openDialog, pages, workspace, type Page } from '../lib/workspace';
-import { chooseMode, interfaceModes, modeOf } from '../lib/backtest/runtime';
+import { activeBacktest, backtest, chooseMode, interfaceModes, modeOf } from '../lib/backtest/runtime';
 import { MenuBar } from './MenuBar';
 import { hintProps } from './ui/Hint';
 import { Icon } from './ui/Icon';
@@ -77,6 +77,17 @@ function ModeSwitch() {
   );
 }
 
+// In Backtest mode the live account and what runs on it step aside, so nothing on screen can be
+// mistaken for the backtest's simulated trades.
+function SimulatedChip() {
+  const name = useStore(backtest, (state) => activeBacktest(state)?.name ?? null);
+  return (
+    <span className="account-chip is-simulated" role="status" title="Backtest orders are simulated: nothing is sent to your broker, journaled or copied.">
+      <span className="account-chip-name">Simulated account{name ? ` · ${name}` : ''}</span>
+    </span>
+  );
+}
+
 function AccountChip() {
   const signIn = useStore(session, (state) => state.signIn);
   const account = useStore(session, (state) => state.account);
@@ -119,6 +130,7 @@ const compactLevels = 3;
 // Analysis mode only ever shows the chart workspace, so its tabs give way there.
 export function AppBar() {
   const isAnalysis = useStore(workspace, (state) => state.isAnalysisMode);
+  const isBacktest = useStore(workspace, (state) => state.isBacktestMode);
   const zoomFactor = useStore(appZoom, (state) => state.factor);
   // The macOS inset is kept in screen pixels, so a new zoom level changes the width the row needs.
   const { element, level } = useCompactLevel<HTMLElement>(compactLevels, `${isAnalysis} ${zoomFactor}`);
@@ -127,9 +139,9 @@ export function AppBar() {
       <MenuBar />
       {!isAnalysis && <WorkspaceTabs />}
       <div className="app-bar-end">
-        <BackgroundActivity isAnalysis={isAnalysis} />
+        {!isBacktest && <BackgroundActivity isAnalysis={isAnalysis} />}
         <ModeSwitch />
-        <AccountChip />
+        {isBacktest ? <SimulatedChip /> : <AccountChip />}
       </div>
     </header>
   );

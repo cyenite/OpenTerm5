@@ -1,20 +1,39 @@
-import { getStudy, indicatorCatalogue, timeframeMs, toolGroups, type DrawingPoint, type MeridianChart, type SerializedDrawing } from '@meridian/charts';
+import { getStudy, indicatorCatalogue, timeframeMs, toolGroups, type DrawingPoint, type SerializedDrawing } from '@meridian/charts';
 import { styleFor, toolDefinitions } from '@meridian/charts/drawings/tools';
 import type { AgentApi, AgentToolCall, AgentToolName } from '../../../shared/agent';
 import { chartInstance } from '../chart-instances';
 import { entryLabel, indicatorEntries } from '../indicator-catalog';
-import { isChartTimeframe, parseTimeframe, toChartTimeframe, type ChartTimeframe } from '../mt5-timeframes';
-import { pineScripts } from '../pine/pine-scripts';
+import { toChartTimeframe } from '../mt5-timeframes';
+import { pineScripts, importPineScript, removePineScripts, pineStudyType } from '../pine/pine-scripts';
+import { inspectPine, runPine } from '../pine/pine-runtime';
+import { pineSourceProblem, pineTimeframeOf } from '../pine/pine-script';
+import { pineOverrides } from '../pine/pine-inputs';
+import { priceAlerts, updateAlerts } from '../price-alerts';
+import type { PriceAlert } from '../price-alerts-model';
+import { session } from '../session';
+import { chartSymbols, feedSymbols, loadFeedSymbols } from '../feed-symbols';
+import { searchSymbols } from '../symbol-search';
 import { isReplayingChart, replay } from '../replay-session';
 import { isBrokerSymbol } from '../../../shared/feeds';
-import { brokerClock } from '../broker-clock';
-import { chartToUtc } from '../market-sessions';
-import type { ServerClock } from '../server-clock';
-import { activeChart, addIndicator, setChartTimeframe, tabOfChart, updateChart, workspace, type ChartConfig } from '../workspace';
+import { activeChart, addIndicator, setChartSymbol, setChartTimeframe, tabOfChart, updateChart, workspace, type ChartConfig } from '../workspace';
 import {
-  agentDrawing, agentDrawingPrefix, barInterval, barRows, barSummary, describeDrawing, formatChartTime, isAgentDrawing, isHexColor, parseChartTime, pointsProblem, snapToBar,
+  agentDrawing, agentDrawingPrefix, averageTrueRange, barInterval, barRows, barSummary, describeDrawing, formatChartTime, isAgentDrawing, isHexColor, parseChartTime, pointsProblem, snapToBar,
 } from './chart-tools-model';
 import { findLevels, findSwings, sessionRanges } from './analytics';
+import { withActivity } from './activity';
+import { readChartTool } from './chart-read-tool';
+import { studyMeasureTool, studyMineTool, studyModifiersTool, studyPoolTool } from './measure-tool';
+import { pairProfileTool } from './profile-tool';
+import { marketRelationsTool } from './relations-tool';
+import { dayShapesTool } from './shapes-tool';
+import { bookNowTool } from './book-now-tool';
+import { bookNoteTool, bookReadTool, bookSetupTool } from './book-tool';
+import { examDayTool, examDecideTool, examRevealTool } from './exam-tool';
+import { studyDayTool, studyNoteTool, studyRevealTool, studyTellsTool } from './screen-tool';
+import { barsOn, withStudyChart } from './study-chart';
+import { backtest } from '../backtest/runtime';
+import { backtestExecutors } from './backtest-tools';
+import { chartClock, chartFor, chartSummary, engineFor, fail, integerArg, LOAD_TIMEOUT_MS, loadedEngine, numberArg, timeframeArg, wait, withTimeout, type Args } from './tool-support';
 
 declare global {
   interface Window {
@@ -22,50 +41,13 @@ declare global {
   }
 }
 
-const LOAD_TIMEOUT_MS = 15_000;
-const CLOCK_TTL_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 const RELOAD_START_MS = 2_000;
 const MAX_DRAWINGS_LISTED = 100;
-
-type Args = Readonly<Record<string, unknown>>;
-
-class ToolError extends Error {}
-
-function fail(message: string): never {
-  throw new ToolError(message);
-}
-
-function chartFor(args: Args): ChartConfig {
-  const state = workspace.get();
-  if (args.chartId === undefined) return activeChart(state) ?? fail('No chart is open.');
-  return state.charts.find((chart) => chart.id === args.chartId) ?? fail(`There is no chart ${String(args.chartId)}; chart_state lists them.`);
-}
-
-function engineFor(chart: ChartConfig): MeridianChart {
-  return chartInstance(chart.id) ?? fail(`Chart ${chart.id} (${chart.symbol}) is not on screen; open its layout first.`);
-}
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([promise, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new ToolError(message)), ms); })]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function loadedEngine(chart: ChartConfig): Promise<MeridianChart> {
-  const engine = engineFor(chart);
-  await withTimeout(engine.ready(), LOAD_TIMEOUT_MS, `${chart.symbol} ${chart.timeframe} bars are still loading; a broker chart needs a logged-in account.`);
-  return engine;
-}
-
-function chartSummary(chart: ChartConfig) {
-  return { id: chart.id, symbol: chart.symbol, timeframe: chart.timeframe };
-}
+const MAX_SYMBOLS_FOUND = 15;
+const SCREENSHOT_BARS = 150;
+const SCREENSHOT_WIDTH = 1000;
+const SETTLE_MS = 100;
 
 async function chartState(args: Args) {
   const state = workspace.get();
@@ -91,14 +73,15 @@ async function chartState(args: Args) {
 
 async function getBars(args: Args) {
   const chart = chartFor(args);
-  const engine = await loadedEngine(chart);
+  const timeframe = timeframeArg(args.timeframe) ?? chart.timeframe;
   const count = integerArg(args.count, 200, 1, 2000);
-  const bars = engine.bars().slice(-count);
-  return { ...chartSummary(chart), columns: ['time', 'open', 'high', 'low', 'close', 'volume'], rows: barRows(bars), summary: barSummary(bars) };
+  // Fifteen more than asked, so a request for a few bars still gets a 14-bar ATR.
+  const loaded = await barsOn(chart, timeframe, { count: count + 15 });
+  const bars = loaded.slice(-count);
+  const summary = barSummary(bars);
+  return { ...chartSummary(chart), timeframe, columns: ['time', 'open', 'high', 'low', 'close', 'volume'], rows: barRows(bars), summary: summary && { ...summary, atr14: averageTrueRange(loaded) } };
 }
 
-const integerArg = (value: unknown, fallback: number, min: number, max: number) => typeof value === 'number' && Number.isInteger(value) ? Math.min(max, Math.max(min, value)) : fallback;
-const numberArg = (value: unknown, fallback: number, min: number, max: number) => typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 
 async function levels(args: Args) {
   const chart = chartFor(args);
@@ -118,16 +101,6 @@ async function swings(args: Args) {
   const bars = (await loadedEngine(chart)).bars();
   const found = findSwings(bars, integerArg(args.strength, 3, 1, 20)).slice(-integerArg(args.count, 20, 1, 200));
   return { ...chartSummary(chart), swings: found.map((swing) => ({ time: formatChartTime(swing.time), price: swing.price, kind: swing.kind, barsAgo: bars.length - 1 - swing.index })) };
-}
-
-let clockCache: { clock: ServerClock; time: number } | null = null;
-
-// Broker bars carry the broker's clock; reading it costs a history request, so it is kept an hour.
-async function chartClock(symbol: string): Promise<(time: number) => number> {
-  if (!isBrokerSymbol(symbol)) return (time) => time;
-  if (!clockCache || Date.now() - clockCache.time > CLOCK_TTL_MS) clockCache = { clock: (await brokerClock()).clock, time: Date.now() };
-  const { clock } = clockCache;
-  return (time) => chartToUtc(clock, time);
 }
 
 async function sessions(args: Args) {
@@ -152,6 +125,35 @@ function studyInputs(type: string) {
     ...(input.min === undefined ? {} : { min: input.min }),
     ...(input.max === undefined ? {} : { max: input.max }),
   }));
+}
+
+// What the indicators on a chart show on its newest bars: during a backtest, only bars up to the
+// replay clock. Host-computed studies (Pine) are given a moment to catch up with new bars.
+async function indicatorValues(args: Args) {
+  const chart = chartFor(args);
+  const engine = await loadedEngine(chart);
+  const count = integerArg(args.count, 5, 1, 50);
+  const live = engine.indicators().filter((indicator) => args.id === undefined || indicator.id === args.id);
+  if (!live.length) fail(args.id === undefined ? 'The chart has no indicators; add one with add_indicator or write_pine_indicator.' : `Chart ${chart.id} has no indicator ${String(args.id)}; chart_state lists them.`);
+  const started = Date.now();
+  const isCurrent = () => live.every((indicator) => (engine.indicatorOutput(indicator.id)?.bars ?? 0) >= engine.bars().length);
+  while (!isCurrent() && Date.now() - started < LOAD_TIMEOUT_MS / 5) await wait(50);
+  const bars = engine.bars();
+  return {
+    ...chartSummary(chart),
+    lastBar: bars.length ? formatChartTime(bars[bars.length - 1].time) : null,
+    indicators: live.map((indicator) => {
+      const output = engine.indicatorOutput(indicator.id);
+      const from = Math.max(0, (output?.bars ?? 0) - count);
+      return {
+        id: indicator.id,
+        title: indicator.title,
+        inputs: indicator.inputs,
+        ...(output && output.bars < bars.length ? { note: `Computed up to ${formatChartTime(bars[output.bars - 1]?.time ?? 0)}; the newest bars are still being calculated.` } : {}),
+        plots: (output?.plots ?? []).map((plot) => ({ title: plot.title, values: plot.values.slice(from, output!.bars).map((value, offset) => [formatChartTime(bars[from + offset].time), value === null || !Number.isFinite(value) ? null : Number(value.toFixed(8))]) })),
+      };
+    }),
+  };
 }
 
 function listIndicators(args: Args) {
@@ -180,21 +182,51 @@ function listDrawingTools() {
   };
 }
 
-async function setTimeframe(args: Args) {
-  const chart = chartFor(args);
-  const text = typeof args.timeframe === 'string' ? args.timeframe : fail('timeframe is required.');
-  const timeframe: ChartTimeframe = parseTimeframe(text) ?? (isChartTimeframe(text) ? text : fail(`"${text}" is not a timeframe the terminal offers.`));
-  if (isReplayingChart(replay.get().session, chart.id)) fail('The chart is in bar replay; changing its timeframe would end the replay.');
+// Applies a change of symbol or timeframe and waits for the chart to load the new bars.
+async function changeMarket(chart: ChartConfig, next: ChartConfig, apply: () => void) {
+  if (isReplayingChart(replay.get().session, chart.id)) fail('The chart is in bar replay; changing its market would end the replay.');
   const engine = engineFor(chart);
   const before = engine.ready();
-  setChartTimeframe(chart.id, timeframe);
-  if (chart.timeframe !== timeframe) {
+  apply();
+  if (chart.symbol !== next.symbol || chart.timeframe !== next.timeframe) {
     const started = Date.now();
     while (engine.ready() === before && Date.now() - started < RELOAD_START_MS) await wait(25);
   }
-  const loaded = await loadedEngine({ ...chart, timeframe });
-  const bars = loaded.bars();
-  return { ...chartSummary({ ...chart, timeframe }), loadedBars: bars.length, lastBar: bars.length ? barRows(bars.slice(-1))[0] : null };
+  const bars = (await loadedEngine(next)).bars();
+  return { ...chartSummary(next), loadedBars: bars.length, lastBar: bars.length ? barRows(bars.slice(-1))[0] : null };
+}
+
+function setTimeframe(args: Args) {
+  const chart = chartFor(args);
+  const timeframe = timeframeArg(args.timeframe) ?? fail('timeframe is required.');
+  return changeMarket(chart, { ...chart, timeframe }, () => setChartTimeframe(chart.id, timeframe));
+}
+
+async function chartableSymbols() {
+  await loadFeedSymbols();
+  return chartSymbols(session.get().symbols, feedSymbols.get().symbols);
+}
+
+async function findSymbols(args: Args) {
+  const query = typeof args.query === 'string' && args.query.trim() ? args.query : fail('query is required, such as "NAS100" or "US500".');
+  const symbols = await chartableSymbols();
+  if (!Object.keys(session.get().symbols).length && session.get().profileId) fail('The account\'s symbols are still loading (it may be signing in); try again in a few seconds.');
+  const found = searchSymbols(symbols, query, { limit: MAX_SYMBOLS_FOUND });
+  return {
+    symbols: found.map((spec) => ({ symbol: spec.name, description: spec.description, group: spec.path, source: isBrokerSymbol(spec.name) ? 'broker' : 'data feed' })),
+    ...(found.length ? {} : { note: 'Nothing matches. Search by a common symbol name, such as "NAS100", "US500", "US30", "GER40" or "XAUUSD"; the broker\'s own names for the same market are matched.' }),
+  };
+}
+
+async function setSymbol(args: Args) {
+  const chart = chartFor(args);
+  const symbol = typeof args.symbol === 'string' && args.symbol.trim() ? args.symbol.trim() : fail('symbol is required; find_symbols finds it.');
+  if (!(await chartableSymbols())[symbol]) fail(`The terminal has no symbol "${symbol}"; find_symbols finds what it is called here.`);
+  const timeframe = timeframeArg(args.timeframe) ?? chart.timeframe;
+  return changeMarket(chart, { ...chart, symbol, timeframe }, () => {
+    setChartSymbol(chart.id, symbol);
+    if (timeframe !== chart.timeframe) setChartTimeframe(chart.id, timeframe);
+  });
 }
 
 function addChartIndicator(args: Args) {
@@ -262,24 +294,165 @@ function removeAgentDrawings(args: Args) {
   return { removed, ...(userIds.length ? { notRemoved: userIds, reason: 'Only drawings the agent made can be removed this way.' } : {}) };
 }
 
+function scaledImage(canvas: HTMLCanvasElement, width: number) {
+  const scale = Math.min(1, width / canvas.width);
+  const output = document.createElement('canvas');
+  output.width = Math.round(canvas.width * scale);
+  output.height = Math.round(canvas.height * scale);
+  output.getContext('2d')?.drawImage(canvas, 0, 0, output.width, output.height);
+  const data = output.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
+  return { width: output.width, height: output.height, image: { mimeType: 'image/png' as const, data } };
+}
+
+// The picture a vision model sees: the chart as the user sees it, or with a timeframe or a number
+// of bars, clean candles framed on a chart the user never sees. Image cost grows with its area,
+// so it is scaled down to the width asked.
+async function screenshot(args: Args) {
+  const chart = chartFor(args);
+  const width = integerArg(args.width, SCREENSHOT_WIDTH, 480, 1600);
+  const asked = timeframeArg(args.timeframe);
+  if (!asked && args.bars === undefined) {
+    const canvas = engineFor(chart).screenshot() ?? fail('The chart could not be drawn to an image.');
+    return { chart: chartSummary(chart), shows: 'the chart as the user sees it', ...scaledImage(canvas, width) };
+  }
+  const timeframe = asked ?? chart.timeframe;
+  const count = integerArg(args.bars, SCREENSHOT_BARS, 20, 1000);
+  const canvas = await withStudyChart(chart, timeframe, Math.max(count, 300), async (engine) => {
+    const bars = engine.bars();
+    if (!bars.length) fail(`No ${chart.symbol} ${timeframe} bars are loaded.`);
+    const interval = timeframeMs(toChartTimeframe(timeframe));
+    engine.setVisibleRange({ from: bars[Math.max(0, bars.length - count)].time, to: bars[bars.length - 1].time + 3 * interval });
+    await wait(SETTLE_MS);
+    return engine.screenshot() ?? fail('The chart could not be drawn to an image.');
+  });
+  return { chart: { ...chartSummary(chart), timeframe }, shows: `the latest ${count} bars, candles only`, ...scaledImage(canvas, width) };
+}
+
+// Scripts this app run's agents wrote; only these may be replaced through scriptId.
+const agentScriptIds = new Set<string>();
+
+function lastValue(values: readonly (number | null)[]): number | null {
+  for (let index = values.length - 1; index >= 0; index--) if (values[index] !== null && Number.isFinite(values[index])) return values[index];
+  return null;
+}
+
+// Checked, compiled and run on the chart's own bars before anything is saved, so a broken attempt
+// never reaches the user's scripts and the agent sees exactly why.
+async function writePine(args: Args) {
+  const chart = chartFor(args);
+  const source = typeof args.source === 'string' ? args.source : fail('source is required.');
+  const problem = pineSourceProblem(source);
+  if (problem) fail(problem);
+  const replaced = typeof args.scriptId === 'string' ? args.scriptId : null;
+  if (replaced && !agentScriptIds.has(replaced)) fail(`Script ${replaced} was not written by the agent in this session, so it cannot be replaced; leave scriptId out to add a new one.`);
+  let declaration: Awaited<ReturnType<typeof inspectPine>>;
+  try {
+    declaration = await inspectPine(source);
+  } catch (error) {
+    fail(`The script does not compile: ${(error as Error).message}`);
+  }
+  const engine = await loadedEngine(chart);
+  const bars = engine.bars();
+  const spec = session.get().symbols[chart.symbol];
+  let output: Awaited<ReturnType<typeof runPine>>;
+  try {
+    output = await withTimeout(runPine({
+      bars: [...bars],
+      source,
+      symbol: chart.symbol,
+      timeframe: pineTimeframeOf(toChartTimeframe(chart.timeframe)),
+      intervalMs: timeframeMs(toChartTimeframe(chart.timeframe)),
+      info: { tickSize: spec ? spec.tickSize || spec.point || 10 ** -spec.digits : 0, description: spec?.description ?? chart.symbol },
+      inputs: pineOverrides(declaration.inputs, {}),
+    }), LOAD_TIMEOUT_MS, 'The script ran too long on the chart\'s bars.');
+  } catch (error) {
+    fail(`The script compiled but failed on ${bars.length} ${chart.symbol} bars: ${(error as Error).message}`);
+  }
+  if (replaced) {
+    removePineScripts([replaced]);
+    agentScriptIds.delete(replaced);
+  }
+  const script = await importPineScript(source, { kind: 'pasted' });
+  agentScriptIds.add(script.id);
+  addIndicator(chart.id, pineStudyType(script.id));
+  return {
+    scriptId: script.id,
+    name: script.name,
+    overlay: script.overlay,
+    chart: chartSummary(chart),
+    inputs: declaration.inputs.map((input) => input.id),
+    plots: output.output.plots.map((plot) => ({ title: plot.title, last: lastValue(plot.values) })),
+    ...(output.unsupported.length ? { notDrawnYet: output.unsupported } : {}),
+  };
+}
+
+function createAlert(args: Args) {
+  if (backtest.get().activeId) fail('Price alerts watch live prices on the real account, so they are not set during a backtest. Note the level in your report instead.');
+  const chart = args.symbol === undefined ? chartFor(args) : null;
+  const symbol = typeof args.symbol === 'string' ? args.symbol : chart?.symbol ?? fail('symbol is required.');
+  const { profileId, status, symbols, ticks } = session.get();
+  if (!isBrokerSymbol(symbol) || !symbols[symbol]) fail(`Alerts watch the broker's own quotes, and ${symbol} is not a symbol of the logged-in account.`);
+  if (!profileId || !status?.isConnected) fail('Alerts need a logged-in trading account; the user is not connected.');
+  if (args.direction !== 'above' && args.direction !== 'below') fail('direction must be "above" or "below".');
+  const price = typeof args.price === 'number' && Number.isFinite(args.price) && args.price > 0 ? args.price : fail('price must be a positive number.');
+  const side = args.side === 'ask' ? 'ask' : 'bid';
+  const condition = `${side}${args.direction === 'above' ? 'Above' : 'Below'}` as PriceAlert['condition'];
+  const alert: PriceAlert = { id: crypto.randomUUID(), profileId, symbol, condition, price, createdAt: Date.now(), triggeredAt: null, isEnabled: true };
+  updateAlerts([...priceAlerts.get().alerts, alert]);
+  const quote = ticks[symbol]?.[side];
+  const isAlreadyThere = typeof quote === 'number' && quote > 0 && (args.direction === 'above' ? quote >= price : quote <= price);
+  return {
+    alert: { symbol, direction: args.direction, side, price },
+    current: typeof quote === 'number' ? quote : null,
+    ...(isAlreadyThere ? { note: `The ${side} is already ${args.direction} ${price}, so the alert fires on the next tick.` } : {}),
+  };
+}
+
 const executors: Record<AgentToolName, (args: Args) => unknown> = {
   chart_state: chartState,
   get_bars: getBars,
+  indicator_values: indicatorValues,
   find_levels: levels,
   find_swings: swings,
+  read_chart: readChartTool,
   session_ranges: sessions,
+  pair_profile: pairProfileTool,
+  study_measure: studyMeasureTool,
+  study_modifiers: studyModifiersTool,
+  study_mine: studyMineTool,
+  study_pool: studyPoolTool,
+  market_relations: marketRelationsTool,
+  day_shapes: dayShapesTool,
+  book_read: bookReadTool,
+  book_setup: bookSetupTool,
+  book_note: bookNoteTool,
+  book_now: bookNowTool,
+  study_day: studyDayTool,
+  study_note: studyNoteTool,
+  study_reveal: studyRevealTool,
+  study_tells: studyTellsTool,
+  exam_day: examDayTool,
+  exam_decide: examDecideTool,
+  exam_reveal: examRevealTool,
   list_indicators: listIndicators,
   list_drawing_tools: listDrawingTools,
+  find_symbols: findSymbols,
+  set_symbol: setSymbol,
   set_timeframe: setTimeframe,
   add_indicator: addChartIndicator,
   remove_indicator: removeChartIndicator,
   draw,
+  chart_screenshot: screenshot,
+  write_pine_indicator: writePine,
+  create_price_alert: createAlert,
   remove_agent_drawings: removeAgentDrawings,
+  ...backtestExecutors,
 };
 
 export async function runAgentTool(call: AgentToolCall): Promise<unknown> {
   const executor = executors[call.name] ?? fail(`Unknown tool ${String(call.name)}.`);
-  return executor(call.args ?? {});
+  const chartId = typeof call.args?.chartId === 'string' ? call.args.chartId : activeChart(workspace.get())?.id ?? null;
+  return withActivity(call.name, chartId, async () => executor(call.args ?? {}));
 }
 
 export function startAgentTools(): void {

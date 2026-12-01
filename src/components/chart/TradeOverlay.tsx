@@ -234,8 +234,8 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
   const entryLine = (position: Position): OverlayLine => ({
     id: `pos-${position.ticket}-entry`, role: 'position', price: position.priceOpen, isDraggable: false,
     group: positionGroup(position.ticket), tag: `#${position.ticket}`,
-    label: `${position.side.toUpperCase()} ${formatVolume(position.volume)}`,
-    title: `#${position.ticket} ${position.comment}`.trim(),
+    label: `${isBacktesting ? 'SIM ' : ''}${position.side.toUpperCase()} ${formatVolume(position.volume)}`,
+    title: `${isBacktesting ? 'Simulated backtest position ' : ''}#${position.ticket} ${position.comment}`.trim(),
     moneyAt: () => position.profit + position.swap,
     ghosts: canTrade ? (['tp', 'sl'] as const).filter((kind) => !(kind === 'sl' ? position.sl : position.tp)).map((kind) => ({ kind, line: modifyPosition(position, kind, position.priceOpen) })) : [],
     onClose: canTrade ? () => closeFromChart(position) : undefined,
@@ -248,8 +248,8 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
     return {
       id, role: kind === 'price' ? 'pending' : kind === 'sl' ? 'stop' : 'target', price, isDraggable: canTrade,
       group: orderGroup(order.ticket), tag: `#${order.ticket}`,
-      label: kind === 'price' ? `${definition.label} ${formatVolume(order.volume)}` : kind.toUpperCase(),
-      title: `Order #${order.ticket}`,
+      label: kind === 'price' ? `${isBacktesting ? 'SIM ' : ''}${definition.label} ${formatVolume(order.volume)}` : kind.toUpperCase(),
+      title: `${isBacktesting ? 'Simulated backtest order' : 'Order'} #${order.ticket}`,
       moneyAt: kind === 'price' || moneyPerUnit === null ? undefined : (value) => moneyAt(side, order.priceOpen, order.volume, value, moneyPerUnit),
       onDrop: (value) => {
         const error = validateDrag({ kind, side, price: value, reference: order.priceOpen });

@@ -1,6 +1,9 @@
 import type { AgentToolCall, AgentToolReply } from '../shared/agent';
 
 const CALL_TIMEOUT_MS = 30_000;
+// Tools that step a backtest or run Pine over history take longer than a chart edit.
+const LONG_CALL_TIMEOUT_MS = 300_000;
+const isLongCall = (name: string) => name.startsWith('backtest_') || name === 'write_pine_indicator';
 
 export interface AgentBridgeDeps {
   // False when there is no window to ask.
@@ -23,6 +26,10 @@ export class AgentBridge {
 
   constructor(private readonly deps: AgentBridgeDeps) {}
 
+  get isAvailable(): boolean {
+    return this.isReady;
+  }
+
   // A reload or a closed window fails whatever was still being answered.
   setReady(isReady: boolean): void {
     this.isReady = isReady;
@@ -34,7 +41,7 @@ export class AgentBridge {
     if (!this.isReady) return Promise.reject(new Error('The OpenTerm5 window is not open yet.'));
     const id = this.next++;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => this.settle(id, { error: `${call.name} did not answer in time.` }), this.deps.timeoutMs ?? CALL_TIMEOUT_MS);
+      const timer = setTimeout(() => this.settle(id, { error: `${call.name} did not answer in time.` }), this.deps.timeoutMs ?? (isLongCall(call.name) ? LONG_CALL_TIMEOUT_MS : CALL_TIMEOUT_MS));
       this.waiting.set(id, { timer, reject, resolve });
       if (!this.deps.send(id, call)) this.settle(id, { error: 'The OpenTerm5 window is not open.' });
     });

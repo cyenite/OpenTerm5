@@ -104,6 +104,7 @@ export function parseModels(body: unknown): AgentModel[] {
         contextLength: typeof item.context_length === 'number' ? item.context_length : null,
         inputPrice: perMillion(pricing.prompt),
         outputPrice: perMillion(pricing.completion),
+        hasVision: isObject(item.architecture) && Array.isArray(item.architecture.input_modalities) && item.architecture.input_modalities.includes('image'),
       };
       return { model, created: typeof item.created === 'number' ? item.created : 0 };
     })

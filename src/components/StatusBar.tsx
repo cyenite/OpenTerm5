@@ -3,7 +3,7 @@ import { cursor } from '../lib/cursor';
 import { formatPrice, formatTime } from '../lib/format';
 import { session, signInName } from '../lib/session';
 import { useStore } from '../lib/store';
-import { openDialog } from '../lib/workspace';
+import { openDialog, workspace } from '../lib/workspace';
 import { JournalingStatus } from './journaling/JournalingStatus';
 import { SigningIn } from './ui/SigningIn';
 import { SyncStatus } from './sync/SyncStatus';
@@ -51,6 +51,7 @@ export function StatusBar() {
   const signIn = useStore(session, (state) => state.signIn);
   const account = useStore(session, (state) => state.account);
   const hover = useStore(cursor, (state) => state);
+  const isBacktest = useStore(workspace, (state) => state.isBacktestMode);
   const isOpen = link.state === 'open';
   const isSigningIn = signIn?.state === 'signing-in';
   const isTerminalConnected = isOpen && status?.isConnected !== false && !isSigningIn;
@@ -72,10 +73,11 @@ export function StatusBar() {
 
   return (
     <footer className="status-bar">
-      {isTerminalConnected && <span className="status-cell" title={status?.isTradeAllowed && status.capabilities?.trading ? 'This account can submit orders.' : 'Orders are unavailable for this connection or account.'}>{status?.isTradeAllowed && status.capabilities?.trading ? 'Trading enabled' : 'Read only'}</span>}
-      {isSigningIn ? <SigningIn signIn={signIn} className="status-cell" /> : <span className="status-cell">{account ? `${account.login} ${account.server}` : 'Default'}</span>}
-      <TradeActivity />
-      <JournalingStatus />
+      {isBacktest && <span className="status-cell is-simulated" title="Backtest orders stay in the simulation: none reaches your broker, the journal or a copier.">Backtest: simulated account. Nothing is sent to your broker, journaled or copied.</span>}
+      {!isBacktest && isTerminalConnected && <span className="status-cell" title={status?.isTradeAllowed && status.capabilities?.trading ? 'This account can submit orders.' : 'Orders are unavailable for this connection or account.'}>{status?.isTradeAllowed && status.capabilities?.trading ? 'Trading enabled' : 'Read only'}</span>}
+      {!isBacktest && (isSigningIn ? <SigningIn signIn={signIn} className="status-cell" /> : <span className="status-cell">{account ? `${account.login} ${account.server}` : 'Default'}</span>)}
+      {!isBacktest && <TradeActivity />}
+      {!isBacktest && <JournalingStatus />}
       <SyncStatus />
       <UpdateStatus />
       {bar && (

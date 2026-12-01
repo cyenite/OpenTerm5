@@ -1,4 +1,4 @@
-import type { AgentConversation, AgentMethod, AgentMethods, AgentModel, AgentSettings, AgentView } from '../../../shared/agent';
+import type { AgentConversation, AgentHistoryEntry, AgentMethod, AgentMethods, AgentModel, AgentSettings, AgentView } from '../../../shared/agent';
 import { agentProvider } from '../../../shared/agent';
 import { Store } from '../store';
 import { activeChart, updateChart, workspace } from '../workspace';
@@ -9,10 +9,27 @@ export interface AgentState {
   readonly models: readonly AgentModel[];
   readonly modelsError: string | null;
   readonly conversation: AgentConversation | null;
+  // What is typed in the message box, kept here so the panel can fill it in.
+  readonly draft: string;
+  readonly history: readonly AgentHistoryEntry[];
+  readonly isHistoryOpen: boolean;
   readonly isSettingsOpen: boolean;
 }
 
-export const agentStore = new Store<AgentState>({ view: null, error: null, models: [], modelsError: null, conversation: null, isSettingsOpen: false });
+export const agentStore = new Store<AgentState>({ view: null, error: null, models: [], modelsError: null, conversation: null, draft: '', history: [], isHistoryOpen: false, isSettingsOpen: false });
+
+export const strategyTemplate = [
+  'Backtest this strategy on the chart, analyse the results and suggest upgrades:',
+  '- Entry: ',
+  '- Stop loss: ',
+  '- Take profit: ',
+  '- Filters (trend, session, news): ',
+  '- Test period: the last 6 months',
+].join('\n');
+
+export function setAgentDraft(draft: string): void {
+  agentStore.set({ draft });
+}
 
 async function request<M extends AgentMethod>(method: M, params: AgentMethods[M][0]): Promise<AgentMethods[M][1] | null> {
   if (!window.agent) return null;
@@ -27,7 +44,16 @@ async function request<M extends AgentMethod>(method: M, params: AgentMethods[M]
 }
 
 export function isAgentConnected(view: AgentView | null): boolean {
-  return !!view && (view.hasKey || !agentProvider(view.settings.provider).isKeyRequired);
+  if (!view) return false;
+  const provider = agentProvider(view.settings.provider);
+  return provider.kind === 'cli' ? view.commandPath !== null : view.hasKey || !provider.isKeyRequired;
+}
+
+// What the panel's bar calls the agent in use.
+export function agentLabel(view: AgentView): string {
+  const provider = agentProvider(view.settings.provider);
+  if (provider.kind === 'cli') return view.settings.model ? `${provider.label} · ${view.settings.model}` : provider.label;
+  return view.settings.model || `${provider.label} · automatic`;
 }
 
 export function startAgent(): void {
@@ -35,8 +61,45 @@ export function startAgent(): void {
   if (!agent) return;
   agent.on('view', (view) => agentStore.set({ view }));
   agent.on('conversation', (conversation) => agentStore.set({ conversation }));
-  void request('agent.view', {}).then((view) => view && agentStore.set({ view, isSettingsOpen: !isAgentConnected(view) }));
-  void request('agent.conversation', {}).then((conversation) => conversation && agentStore.set({ conversation }));
+  void loadAgent();
+  // A missed update must not leave the panel looking busy: while a turn runs, the state is
+  // fetched again every few seconds, and whenever the window comes back to the front.
+  setInterval(() => { if (agentStore.get().conversation?.isRunning) void refreshConversation(); }, RESYNC_MS);
+  window.addEventListener('focus', () => void refreshConversation());
+}
+
+const RESYNC_MS = 3_000;
+
+async function refreshConversation(): Promise<void> {
+  const conversation = await window.agent?.request('agent.conversation', {}).catch(() => null);
+  if (conversation) agentStore.set({ conversation });
+}
+
+export async function showAgentHistory(isOpen: boolean): Promise<void> {
+  agentStore.set({ isHistoryOpen: isOpen });
+  if (!isOpen) return;
+  const history = await request('agent.history', {});
+  if (history) agentStore.set({ history });
+}
+
+export async function openAgentConversation(id: string): Promise<void> {
+  const conversation = await request('agent.open', { id });
+  if (conversation) agentStore.set({ conversation, isHistoryOpen: false });
+}
+
+export async function forgetAgentConversation(id: string): Promise<void> {
+  const history = await request('agent.forget', { id });
+  if (history) agentStore.set({ history });
+  await refreshConversation();
+}
+
+// Also the panel's Retry, when the first load failed.
+export async function loadAgent(): Promise<void> {
+  const view = await request('agent.view', {});
+  if (!view) return;
+  agentStore.set({ view, isSettingsOpen: !isAgentConnected(view) });
+  const conversation = await request('agent.conversation', {});
+  if (conversation) agentStore.set({ conversation });
 }
 
 export function setAgentSettingsOpen(isSettingsOpen: boolean): void {
@@ -58,6 +121,7 @@ export async function configureAgent(patch: Partial<AgentSettings>): Promise<voi
   if (!view) return;
   agentStore.set({ view });
   if (patch.provider !== undefined || patch.baseUrl !== undefined) await loadAgentModels();
+  if (patch.provider !== undefined) agentStore.set({ conversation: await window.agent?.request('agent.conversation', {}) ?? null });
 }
 
 export async function saveAgentKey(key: string): Promise<boolean> {
@@ -94,7 +158,7 @@ export function stopAgent(): void {
 
 export async function newAgentConversation(): Promise<void> {
   const conversation = await request('agent.reset', {});
-  if (conversation) agentStore.set({ conversation });
+  if (conversation) agentStore.set({ conversation, isHistoryOpen: false });
 }
 
 // A reply's drawings may sit on any chart by now, so every chart's own list is checked.

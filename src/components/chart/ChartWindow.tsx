@@ -10,7 +10,7 @@ import { priceAlerts } from '../../lib/price-alerts';
 import { cursor } from '../../lib/cursor';
 import { tickBars } from '../../lib/mt5-provider';
 import { chartProvider } from '../../lib/feed-provider';
-import { feedSymbols, loadFeedSymbols } from '../../lib/feed-symbols';
+import { feedSymbols, loadFeedSymbols, symbolDigits } from '../../lib/feed-symbols';
 import { canTradeSymbol, dataOnlyHint, feedSymbol, isBrokerSymbol } from '../../../shared/feeds';
 import { isSecondsTimeframe, timeframeSeconds, toChartTimeframe } from '../../lib/mt5-timeframes';
 import { log, requireSymbols, session, signingIn } from '../../lib/session';
@@ -28,6 +28,7 @@ import { TradeOverlay } from './TradeOverlay';
 import { SigningIn } from '../ui/SigningIn';
 import { pineScriptsReady } from '../../lib/pine/pine-scripts';
 import { activeBacktest, backtest, useIsBacktestingChart } from '../../lib/backtest/runtime';
+import { ChartStatus } from './ChartStatus';
 import { netOf } from '../../lib/backtest/stats';
 
 interface ChartWindowProps {
@@ -67,7 +68,6 @@ const chartTitle = (chart: ChartConfig, description?: string) => [feedSymbol(cha
 
 // The broker's symbol, or a data feed's market (HYPERLIQUID:BTC) once its list has loaded.
 const descriptionOf = (symbol: string) => session.get().symbols[symbol]?.description ?? feedSymbols.get().symbols[symbol]?.description;
-const digitsOf = (symbol: string) => session.get().symbols[symbol]?.digits ?? feedSymbols.get().symbols[symbol]?.digits ?? 5;
 
 const sameSettings = (left: ChartSettings | undefined, right: ChartSettings | undefined) => JSON.stringify(left ?? defaultSettings) === JSON.stringify(right ?? defaultSettings);
 
@@ -144,7 +144,7 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
       isVolumeShown: current.isVolumeShown,
       // The layout's one rail (`DrawingRail`) drives every chart; charts show none of their own.
       isDrawingToolbarShown: false,
-      digits: digitsOf(current.symbol),
+      digits: symbolDigits(current.symbol),
       settings: current.settings,
       drawingTemplates: drawingTemplateStore,
     });
@@ -361,6 +361,7 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
       onMouseDown={() => focusChart(chart.id)}
     >
       <div className="chart-canvas" ref={container} data-tool={tool} />
+      <ChartStatus chartId={chart.id} isActive={isActive} isBacktesting={isBacktesting} />
       {(isTradeOverlayShown || isBacktesting) && <TradeOverlay chart={instance} symbol={chart.symbol} digits={digits} isReplaying={isReplaying} isBacktesting={isBacktesting} />}
       {isOneClickEnabled && canTradeSymbol(chart.symbol) && (!isReplaying || isBacktesting) && <OneClickPanel symbol={chart.symbol} digits={digits} isBacktesting={isBacktesting} />}
       {isOneClickEnabled && canTradeSymbol(chart.symbol) && isReplaying && !isBacktesting && <div className="one-click-off" role="status">{replayTradingHint}</div>}
