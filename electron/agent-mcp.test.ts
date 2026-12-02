@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { agentTools, type AgentToolCall } from '../shared/agent';
+import { agentTools, isOfferedByDefault, type AgentToolCall } from '../shared/agent';
 import { AgentMcpServer, claudeAddCommand, loadAgentMcpConfig } from './agent-mcp';
 
 const token = 'a'.repeat(43);
@@ -48,12 +48,12 @@ test('notifications are accepted with 202 and no body', async (t) => {
   assert.equal(await response.text(), '');
 });
 
-test('tools/list offers every catalogue tool with its schema and read-only hint', async () => {
+test('tools/list offers every catalogue tool offered by default, with its schema and read-only hint', async () => {
   const server = new AgentMcpServer({ token, version: '1', call: async () => null });
   const reply = await server.handle({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   assert.ok(reply && 'result' in reply);
   const tools = (reply.result as { tools: { name: string; inputSchema: unknown; annotations: { readOnlyHint: boolean } }[] }).tools;
-  assert.deepEqual(tools.map((tool) => tool.name), agentTools.map((tool) => tool.name));
+  assert.deepEqual(tools.map((tool) => tool.name), agentTools.filter((tool) => isOfferedByDefault(tool.name)).map((tool) => tool.name));
   assert.equal(tools.find((tool) => tool.name === 'get_bars')?.annotations.readOnlyHint, true);
   assert.equal(tools.find((tool) => tool.name === 'draw')?.annotations.readOnlyHint, false);
 });
@@ -166,13 +166,13 @@ test('every tool is small enough for Antigravity to show its model', () => {
   assert.deepEqual(tooBig, []);
 });
 
-test('a study session\'s server offers its tools only and refuses the rest', async () => {
+test('a session\'s server offers its listed tools only and refuses the rest', async () => {
   const calls: string[] = [];
-  const server = new AgentMcpServer({ token, version: '1', tools: ['study_day', 'book_read'], call: async (made) => { calls.push(made.name); return { ok: true }; } });
+  const server = new AgentMcpServer({ token, version: '1', tools: ['get_bars', 'draw'], call: async (made) => { calls.push(made.name); return { ok: true }; } });
   const listed = await server.handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) as { result: { tools: { name: string }[] } };
-  assert.deepEqual(new Set(listed.result.tools.map((tool) => tool.name)), new Set(['study_day', 'book_read']));
+  assert.deepEqual(new Set(listed.result.tools.map((tool) => tool.name)), new Set(['get_bars', 'draw']));
   const refused = await server.handle({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'read_chart', arguments: {} } }) as { error?: { message: string } };
   assert.match(refused.error!.message, /Unknown tool read_chart/);
-  await server.handle({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'study_day', arguments: {} } });
-  assert.deepEqual(calls, ['study_day']);
+  await server.handle({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'draw', arguments: {} } });
+  assert.deepEqual(calls, ['draw']);
 });

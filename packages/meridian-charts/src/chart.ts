@@ -43,6 +43,8 @@ export interface MeridianChartOptions {
   historyBars?: number;
   // The deepest history the chart will page back to.
   maxHistoryBars?: number;
+  // The deepest history a replay pages back to: a replay a year back holds every bar since.
+  maxReplayBars?: number;
   // Saved Chart Settings; anything missing or invalid takes its default.
   settings?: unknown;
   // Faint text behind the bars; defaults to the title.
@@ -183,6 +185,13 @@ export interface MeridianTimeRange {
   to: number;
 }
 
+// Prices the price pane's automatic range takes in while any of from to to is on screen, as for a
+// projection drawn past the bars (a forecast's target and stop).
+export interface MeridianPriceFocus extends MeridianTimeRange {
+  low: number;
+  high: number;
+}
+
 export interface PlotBox {
   left: number;
   top: number;
@@ -295,6 +304,8 @@ type HoverTarget = { id: string; handle: number | null };
 type ViewRequest = { kind: 'range'; from: number; to: number } | { kind: 'time'; time: number };
 
 const TIME_AXIS_HEIGHT = 28;
+// A replay paging far back asks for large pages: a year of M5 is about 75,000 bars.
+const REPLAY_PAGE_BARS = 10000;
 const RAIL_WIDTH = 52;
 // TradingView's anchors: 6px circles in its blue, filled with the chart's background, picked up 2px
 // beyond their edge.
@@ -390,6 +401,7 @@ export class MeridianChart {
   private readonly provider: DataProvider;
   private readonly pageBars: number;
   private readonly maxBars: number;
+  private readonly maxReplayBars: number;
   private symbol: string;
   private timeframe: string;
   private title: string;
@@ -460,6 +472,7 @@ export class MeridianChart {
   private textEditor: HTMLTextAreaElement | null = null;
   private externalCrosshair: MeridianCrosshair | null = null;
   private requestedView: ViewRequest | null = null;
+  private priceFocus: MeridianPriceFocus | null = null;
   private emittedRange: MeridianTimeRange | null = null;
   private contextHandlers = new Set<(info: MeridianContextInfo, event: MouseEvent) => boolean>();
   private readonly listeners = {
@@ -494,6 +507,7 @@ export class MeridianChart {
     if (this.digits !== null) this.precision = this.digits;
     this.pageBars = options.historyBars ?? 2000;
     this.maxBars = options.maxHistoryBars ?? 20000;
+    this.maxReplayBars = options.maxReplayBars ?? 400000;
     this.depth = this.pageBars;
     this.chartSettings = restoreSettings(options.settings);
     this.watermark = options.watermark ?? null;
@@ -596,8 +610,18 @@ export class MeridianChart {
 
   // ── Market and appearance ───────────────────────────────────────────────
 
+  // A replay the host drives outlives the change: the new market's bars load into it, so nothing
+  // after its time is shown, and its history is paged back to that time.
   setMarket(symbol: string, timeframe: string, title?: string): Promise<void> {
-    if (this.replay) this.endReplay();
+    const kept = this.isReplayHosted && this.replay?.time != null ? this.replay : null;
+    if (this.replay && !kept) this.endReplay();
+    if (kept) {
+      kept.bars = [];
+      kept.detail = [];
+      kept.requested = null;
+      kept.isDetailLoading = false;
+      kept.isPositionPending = true;
+    }
     const isNewSymbol = symbol !== this.symbol;
     this.symbol = symbol;
     this.timeframe = timeframe;
@@ -611,7 +635,9 @@ export class MeridianChart {
     this.timeScale.setTimes([], this.interval);
     // A manual price range or zoom made for the previous market would frame the new one off screen.
     if (isNewSymbol) this.resetView();
-    this.readyPromise = this.load();
+    this.readyPromise = this.load().then(async () => {
+      if (kept && this.replay === kept && kept.time !== null) await this.pageReplayTo(kept.time);
+    });
     return this.readyPromise;
   }
 
@@ -756,6 +782,12 @@ export class MeridianChart {
   // Fits the range into the plot. One older than the loaded bars pages in history and is fitted
   // again as each page arrives, until it is reached or the user moves the view. One set before
   // the first bars waits for them.
+  // Null clears it. The range stays automatic; this only widens what it fits.
+  setPriceFocus(focus: MeridianPriceFocus | null): void {
+    this.priceFocus = focus && Number.isFinite(focus.low) && Number.isFinite(focus.high) && focus.to > focus.from ? { ...focus } : null;
+    this.invalidate();
+  }
+
   setVisibleRange(range: MeridianTimeRange): void {
     if (!(range.to > range.from)) return;
     this.requestedView = { kind: 'range', from: range.from, to: range.to };
@@ -774,9 +806,11 @@ export class MeridianChart {
 
   // Pages in history until `context` bars lie before `time`, the source has no more, or the chart
   // holds its most. A replay picks its start among loaded bars only, so a host starting one far
-  // back loads first. Out of replay only; resolves with the earliest loaded bar's time.
+  // back loads first. In a replay the older bars go into its hidden series, never on screen past its
+  // time. Resolves with the earliest loaded bar's time.
   async loadHistoryTo(time: number, context = 300): Promise<number | null> {
     await this.readyPromise.catch(() => undefined);
+    if (this.replay) return this.pageReplayTo(time, context);
     const generation = this.generation;
     for (let guard = 0; guard < 100; guard++) {
       if (generation !== this.generation || this.replay || !this.barList.length) break;
@@ -786,6 +820,32 @@ export class MeridianChart {
       else await this.fetchOlder();
     }
     return this.barList[0]?.time ?? null;
+  }
+
+  // Pages older bars into the replay's series, in large pages, until `context` bars lie before
+  // `time`, the source has no more, or the replay holds its most; only what ended by the replay's
+  // time is revealed as they arrive.
+  private async pageReplayTo(time: number, context = 300): Promise<number | null> {
+    const replay = this.replay;
+    const generation = this.generation;
+    for (let guard = 0; replay && guard < 400; guard++) {
+      if (generation !== this.generation || this.replay !== replay || !replay.bars.length) break;
+      const oldest = replay.bars[0].time;
+      if (oldest <= time - context * this.interval || this.isHistoryExhausted || replay.bars.length >= this.maxReplayBars) break;
+      const limit = Math.min(REPLAY_PAGE_BARS, this.maxReplayBars - replay.bars.length);
+      const page = await this.provider.getBars(this.symbol, this.timeframe, { to: oldest, limit }).catch((): Bar[] => []);
+      if (generation !== this.generation || this.replay !== replay) break;
+      const older = page.filter((bar) => bar.time < oldest).sort((left, right) => left.time - right.time);
+      if (!older.length) {
+        this.isHistoryExhausted = true;
+        break;
+      }
+      if (!this.barList.length) replay.isPositionPending = true;
+      replay.bars = [...older, ...replay.bars];
+      if (replay.time !== null) this.showReplay();
+    }
+    if (replay && this.replay === replay) this.loadReplayDetail();
+    return replay?.bars[0]?.time ?? null;
   }
 
   // ── Context menu ────────────────────────────────────────────────────────
@@ -1061,6 +1121,11 @@ export class MeridianChart {
 
   yToPrice(y: number): number | null {
     return this.plotWidth > 0 ? this.panes[0].scale.yToPrice(y) : null;
+  }
+
+  // The x of a time inside the plot box (bars, or between them, at their spacing); null with no bars.
+  timeToX(time: number): number | null {
+    return this.plotWidth > 0 && this.barList.length && Number.isFinite(time) ? this.timeScale.timeToX(time) : null;
   }
 
   plotBox(): PlotBox {
@@ -3014,6 +3079,11 @@ export class MeridianChart {
         low = Math.min(low, bar.low);
         high = Math.max(high, bar.high);
       }
+    }
+    const focus = this.priceFocus;
+    if (focus && this.timeScale.timeAt(from) <= focus.to && this.timeScale.timeAt(to) >= focus.from) {
+      low = Math.min(low, focus.low);
+      high = Math.max(high, focus.high);
     }
     const ranges = new Map<string, [number, number]>([[price.id, [low, high]]]);
     for (const study of this.studies) {

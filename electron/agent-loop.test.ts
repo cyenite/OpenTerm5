@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AgentConversation, AgentReply, AgentToolCall } from '../shared/agent';
 import type { ChatMessage, ChatResult } from './agent-chat';
-import { AgentSession, compactHistory, drawnIds, maxToolRounds, toolSummary, type ChatTurn, type TurnDriver } from './agent-loop';
+import { AgentSession, compactHistory, drawnIds, maxToolRounds, toolSummary, trimRunHistory, type ChatTurn, type TurnDriver } from './agent-loop';
 
 const call = (id: string, name: string, args = '{}') => ({ id, type: 'function' as const, function: { name, arguments: args } });
 const answer = (text: string, toolCalls: ChatResult['toolCalls'] = [], cost: number | null = 0.001): ChatResult => ({ text, toolCalls, finishReason: toolCalls.length ? 'tool_calls' : 'stop', usage: { inputTokens: 10, outputTokens: 5, cost } });
@@ -62,10 +62,10 @@ test('unknown tools, malformed arguments and failing tools all answer the model 
 
 test('a session limited to some tools refuses any other, even when the model calls it', async () => {
   const calls: AgentToolCall[] = [];
-  const limited = new AgentSession({ tools: ['study_day'], emit: () => undefined, callTool: async (made) => { calls.push(made); return { ok: true }; } });
+  const limited = new AgentSession({ tools: ['draw'], emit: () => undefined, callTool: async (made) => { calls.push(made); return { ok: true }; } });
   const seen: ChatMessage[][] = [];
-  await limited.send('Study a day', null, chatOnly([answer('', [call('c1', 'read_chart'), call('c2', 'study_day')]), answer('Done.')], seen));
-  assert.deepEqual(calls.map((made) => made.name), ['study_day'], 'read_chart never ran');
+  await limited.send('Draw the level', null, chatOnly([answer('', [call('c1', 'read_chart'), call('c2', 'draw')]), answer('Done.')], seen));
+  assert.deepEqual(calls.map((made) => made.name), ['draw'], 'read_chart never ran');
   const answered = seen[1].filter((message) => message.role === 'tool').map((message) => message.content);
   assert.match(String(answered[0]), /there is no tool named read_chart/);
   assert.equal(reply(limited.view()).tools[0].state, 'failed');
@@ -158,14 +158,10 @@ test('chips summarise what each tool did', () => {
   assert.equal(toolSummary('get_bars', { symbol: 'EURUSD', timeframe: 'H1', rows: [1, 2, 3] }), 'Read 3 bars of EURUSD H1');
   assert.equal(toolSummary('read_chart', { chart: { symbol: 'EURUSD', timeframe: 'H4' }, structure: { major: { trend: 'up' } } }), 'Read EURUSD H4: major trend up');
   assert.equal(toolSummary('read_chart', { chart: { symbol: 'EURUSD', timeframe: 'H4' }, structure: { major: { trend: 'none yet' } } }), 'Read EURUSD H4');
-  assert.equal(toolSummary('pair_profile', { symbol: 'EURUSD', days: 340 }), 'Profiled EURUSD over 340 days');
-  assert.equal(toolSummary('study_measure', { symbol: 'EURUSD', days: 333, events: 178 }), 'Measured EURUSD: 178 of 333 days');
-  assert.equal(toolSummary('market_relations', { symbol: 'EURUSD', markets: 31 }), 'Compared EURUSD with 31 markets');
-  assert.equal(toolSummary('day_shapes', { symbol: 'EURUSD', days: 333, shapes: 6 }), "Sorted EURUSD's 333 days into 6 shapes");
-  assert.equal(toolSummary('study_mine', { symbol: 'EURUSD', filters: 180, effects: 2 }), 'Mined 180 filters on EURUSD: 2 survived');
-  assert.equal(toolSummary('study_pool', { markets: 6 }), 'Pooled 6 markets');
-  assert.equal(toolSummary('book_setup', { symbol: 'EURUSD', setup: 'London sweep' }), "Wrote London sweep into EURUSD's book");
-  assert.equal(toolSummary('study_modifiers', { symbol: 'EURUSD', modifiers: 12, effects: 1 }), 'Tested 12 modifiers on EURUSD: 1 with a clear effect');
+  assert.equal(toolSummary('history', { series: ['EURUSD M5', 'EURUSD H4'] }), 'Read the bar history: 2 series');
+  assert.equal(toolSummary('layout_set', { layout: '2h', charts: [{}, {}] }), 'Arranged 2 charts');
+  assert.equal(toolSummary('watch_set', { set: 'W2 "London sweep": sweptBelow(asia.low), checked at each M5 close' }), 'Watching W2 "London sweep"');
+  assert.equal(toolSummary('history', { series: [], job: 'Download running: 1 of 4 series' }), 'Download running');
   assert.equal(toolSummary('add_indicator', { added: { title: 'Relative Strength Index' } }), 'Added Relative Strength Index');
   assert.equal(toolSummary('find_levels', { levels: [1] }), 'Found 1 level');
   assert.equal(toolSummary('set_timeframe', { symbol: 'EURUSD', timeframe: 'H4' }), 'Switched to EURUSD H4');
@@ -238,3 +234,30 @@ test('requests an agent was refused show as failed steps', async () => {
   assert.equal(reply(instance.view()).text, 'Done.');
 });
 
+
+test('reasoning a model streams shows as a thinking part before what it says', async () => {
+  const { instance } = session();
+  const driver: TurnDriver = {
+    kind: 'chat',
+    chat: async (_messages, _signal, onText, onThinking) => {
+      onThinking?.('The H4 trend is up; ');
+      onThinking?.('wait for M5 to break.');
+      onText('Waiting for the M5 break.');
+      return answer('Waiting for the M5 break.');
+    },
+  };
+  await instance.send('What now?', null, driver);
+  const reply = instance.view().messages.find((message): message is AgentReply => message.role === 'assistant')!;
+  assert.deepEqual(reply.parts, [{ kind: 'thinking', text: 'The H4 trend is up; wait for M5 to break.' }, { kind: 'text', text: 'Waiting for the M5 break.' }]);
+  assert.equal(reply.text, 'Waiting for the M5 break.', 'thinking is not part of the answer');
+});
+
+test('a long run keeps its setup and its last wake turns, cut at whole turns', () => {
+  const turn = (text: string): ChatMessage[] => [{ role: 'user', content: text }, { role: 'assistant', content: null, tool_calls: [call('c', 'read_chart')] }, { role: 'tool', tool_call_id: 'c', content: '{}' }, { role: 'assistant', content: 'ok' }];
+  const history = [...turn('Backtest my strategy'), ...Array.from({ length: 10 }, (_, index) => turn(`[Wake ${index + 1}] fired`)).flat()];
+  const trimmed = trimRunHistory(history, 4);
+  const users = trimmed.filter((message) => message.role === 'user').map((message) => message.content);
+  assert.deepEqual(users, ['Backtest my strategy', '[Wake 8] fired', '[Wake 9] fired', '[Wake 10] fired'], 'room for the next wake makes four');
+  assert.equal(trimmed.length, 16);
+  assert.deepEqual(trimRunHistory(turn('Hello'), 4).length, 4, 'a history without wakes is untouched');
+});

@@ -187,7 +187,7 @@ export class ClaudeCodeAgent implements CliAgent {
 
   constructor(private readonly config: CliAgentConfig) {}
 
-  readonly run: CliTurn = async (prompt, signal, onText) => {
+  readonly run: CliTurn = async (prompt, signal, onText, _onRefused, onThinking) => {
     const { config } = this;
     const dir = path.join(config.cwd, '.openterm5');
     await fs.mkdir(dir, { recursive: true });
@@ -214,6 +214,8 @@ export class ClaudeCodeAgent implements CliAgent {
       if (event.type === 'stream_event' && isObject(event.event)) {
         const stream = event.event;
         if (stream.type === 'content_block_start' && isObject(stream.content_block) && stream.content_block.type === 'text') isNewBlock = true;
+        // Headless Claude Code sends its thinking blocks with the text withheld; any text it does send is shown.
+        if (stream.type === 'content_block_delta' && isObject(stream.delta) && stream.delta.type === 'thinking_delta' && typeof stream.delta.thinking === 'string') onThinking?.(stream.delta.thinking);
         if (stream.type === 'content_block_delta' && isObject(stream.delta) && stream.delta.type === 'text_delta' && typeof stream.delta.text === 'string') {
           onText(`${isNewBlock && hasText ? '\n\n' : ''}${stream.delta.text}`);
           hasText = true;
@@ -320,6 +322,7 @@ interface AcpTurn {
   refused: string[];
   readonly onText: (delta: string) => void;
   readonly onRefused?: (request: string) => void;
+  readonly onThinking?: (delta: string) => void;
 }
 
 const MAX_CONTINUES = 2;
@@ -369,11 +372,11 @@ export class AcpAgent implements CliAgent {
 
   constructor(private readonly config: CliAgentConfig) {}
 
-  readonly run: CliTurn = async (prompt, signal, onText, onRefused) => {
+  readonly run: CliTurn = async (prompt, signal, onText, onRefused, onThinking) => {
     const sessionId = await this.start();
     // Stop pressed while the agent was still starting: nothing was asked yet.
     if (signal.aborted) return null;
-    const turn: AcpTurn = { messageId: null, hasText: false, cost: null, refused: [], onText, ...(onRefused ? { onRefused } : {}) };
+    const turn: AcpTurn = { messageId: null, hasText: false, cost: null, refused: [], onText, ...(onRefused ? { onRefused } : {}), ...(onThinking ? { onThinking } : {}) };
     this.turn = turn;
     const cancel = () => this.notify('session/cancel', { sessionId });
     signal.addEventListener('abort', cancel, { once: true });
@@ -509,6 +512,7 @@ export class AcpAgent implements CliAgent {
       turn.hasText = true;
       turn.refused = [];
     }
+    if (update.sessionUpdate === 'agent_thought_chunk' && isObject(update.content) && update.content.type === 'text' && typeof update.content.text === 'string') turn.onThinking?.(update.content.text);
     if (update.sessionUpdate === 'usage_update' && isObject(update.cost) && typeof update.cost.amount === 'number' && update.cost.currency === 'USD') turn.cost = update.cost.amount;
   }
 

@@ -39,6 +39,8 @@ export interface ChatRequest {
   readonly signal: AbortSignal;
   readonly headers?: Readonly<Record<string, string>>;
   readonly onText: (delta: string) => void;
+  // Reasoning some servers stream beside the answer (OpenRouter's reasoning, DeepSeek's reasoning_content).
+  readonly onThinking?: (delta: string) => void;
   readonly tools: readonly AgentToolInfo[];
   readonly messages: readonly ChatMessage[];
 }
@@ -137,6 +139,8 @@ export async function streamChat(request: ChatRequest): Promise<ChatResult> {
     if (!choice) return;
     if (typeof choice.finish_reason === 'string') finishReason = choice.finish_reason;
     const delta = isObject(choice.delta) ? choice.delta : {};
+    const reasoning = typeof delta.reasoning === 'string' ? delta.reasoning : typeof delta.reasoning_content === 'string' ? delta.reasoning_content : '';
+    if (reasoning) request.onThinking?.(reasoning);
     if (typeof delta.content === 'string' && delta.content) {
       text += delta.content;
       request.onText(delta.content);

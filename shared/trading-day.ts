@@ -18,7 +18,7 @@ export type LossBasis = (typeof lossBases)[number]['key'];
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
-function namedZoneOffsetMs(zone: string, time: number): number {
+export function namedZoneOffsetMs(zone: string, time: number): number {
   let formatter = formatters.get(zone);
   if (!formatter) {
     formatter = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });

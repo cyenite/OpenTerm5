@@ -24,6 +24,9 @@ import { focusChart, isSyncedDrawings, layoutDrawings, setLayoutDrawings, update
 import { chartMenu, liteChartMenu } from '../../lib/chart-menu';
 import { openContextMenu } from '../../lib/context-menu';
 import { OneClickPanel } from './OneClickPanel';
+import { TradeMarks } from './TradeMarks';
+import { WatchLines } from './WatchLines';
+import { WatchMarks } from './WatchMarks';
 import { TradeOverlay } from './TradeOverlay';
 import { SigningIn } from '../ui/SigningIn';
 import { pineScriptsReady } from '../../lib/pine/pine-scripts';
@@ -198,8 +201,12 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
       return true;
     });
 
-    // Pine studies are only known once the script store has loaded.
+    // Pine studies are only known once the script store has loaded. An engine torn down before its
+    // bars came (React mounts twice in development) must not become the window's engine after its
+    // successor did.
+    let isDisposed = false;
     void Promise.all([meridian.ready(), pineScriptsReady]).then(() => {
+      if (isDisposed) return;
       // Saved studies are added afresh; the chart assigns their ids, written back below.
       for (const indicator of chartRef.current.indicators) {
         if (!meridian.addIndicator(indicator.kind, Object.keys(indicator.params).length ? indicator.params : undefined)) {
@@ -216,9 +223,10 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
       saveIndicators();
       saveDrawings();
       setInstance(meridian);
-      followReplay(chartRef.current.id);
+      void followReplay(chartRef.current.id);
     });
     return () => {
+      isDisposed = true;
       setInstance(null);
       stopLayoutSync();
       detachReplay();
@@ -362,6 +370,9 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
     >
       <div className="chart-canvas" ref={container} data-tool={tool} />
       <ChartStatus chartId={chart.id} isActive={isActive} isBacktesting={isBacktesting} />
+      {isBacktesting && <TradeMarks controller={instance} symbol={chart.symbol} />}
+      {isBacktesting && <WatchLines symbol={chart.symbol} controller={instance} />}
+      {isBacktesting && <WatchMarks controller={instance} />}
       {(isTradeOverlayShown || isBacktesting) && <TradeOverlay chart={instance} symbol={chart.symbol} digits={digits} isReplaying={isReplaying} isBacktesting={isBacktesting} />}
       {isOneClickEnabled && canTradeSymbol(chart.symbol) && (!isReplaying || isBacktesting) && <OneClickPanel symbol={chart.symbol} digits={digits} isBacktesting={isBacktesting} />}
       {isOneClickEnabled && canTradeSymbol(chart.symbol) && isReplaying && !isBacktesting && <div className="one-click-off" role="status">{replayTradingHint}</div>}

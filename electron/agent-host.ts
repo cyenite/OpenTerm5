@@ -2,14 +2,14 @@ import { randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import {
-  agentCliProtocol, agentProvider, agentProviders, agentTools, isAgentProviderKey, studyToolNames,
+  agentCliProtocol, agentProvider, agentProviders, agentTools, agentToolSetNames, isAgentProviderKey, isOfferedByDefault, type AgentToolSet,
   type AgentCliProtocol, type AgentConversation, type AgentEvents, type AgentHistoryEntry, type AgentMethod, type AgentMethods, type AgentModel, type AgentProviderKey, type AgentSettings, type AgentToolCall, type AgentToolName, type AgentView,
 } from '../shared/agent';
 import type { PasswordCipher } from './account-registry';
 import { streamChat, type Fetch } from './agent-chat';
 import { AcpAgent, agentEnvironment, ClaudeCodeAgent, CodexAgent, findExecutable, splitCommand, type CliAgent, type CliAgentConfig, type StdioMcpServer } from './agent-cli';
 import { bridgeTokenVariable, bridgeUrlVariable } from './agent-mcp-stdio';
-import { AgentSession, panelInstructions, studyInstructions, type SavedConversation, type TurnDriver } from './agent-loop';
+import { AgentSession, demoRunInstructions, KEPT_WAKES, panelInstructions, runInstructions, type SavedConversation, type TurnDriver } from './agent-loop';
 import { AgentMcpServer, agentMcpPath } from './agent-mcp';
 import { fetchModels, preferredModel, signInWithOpenRouter } from './agent-openrouter';
 
@@ -26,7 +26,7 @@ interface Stored {
   readonly commands: Partial<Record<AgentProviderKey, string>>;
 }
 
-export interface StudyDriver {
+export interface UnattendedDriver {
   readonly driver: TurnDriver;
   readonly label: string;
   readonly dispose: () => void;
@@ -100,8 +100,9 @@ export class AgentHost {
   private isSigningIn = false;
   private signInAbort: AbortController | null = null;
   private cli: { key: string; agent: CliAgent } | null = null;
+  private wakes = 0;
   private resolved: { command: string; path: string | null } | null = null;
-  private toolServer: Promise<{ server: AgentMcpServer; url: string; token: string }> | null = null;
+  private readonly toolServers = new Map<AgentToolSet, Promise<{ server: AgentMcpServer; url: string; token: string }>>();
   private readonly session: AgentSession;
   private ready: Promise<void> | null = null;
   private readonly modelCache = new Map<string, { models: AgentModel[]; time: number }>();
@@ -130,8 +131,8 @@ export class AgentHost {
     this.signInAbort?.abort();
     this.cli?.agent.dispose();
     this.cli = null;
-    void this.toolServer?.then(({ server }) => server.close());
-    this.toolServer = null;
+    for (const server of this.toolServers.values()) void server.then(({ server: open }) => open.close());
+    this.toolServers.clear();
   }
 
   view(): AgentView {
@@ -157,7 +158,7 @@ export class AgentHost {
       case 'agent.forgetKey': return await this.saveKey(null) as AgentMethods[M][1];
       case 'agent.signIn': return await this.signIn() as AgentMethods[M][1];
       case 'agent.models': return await this.models() as AgentMethods[M][1];
-      case 'agent.send': return await this.send(typeof input.text === 'string' ? input.text : '', typeof input.chartId === 'string' ? input.chartId : undefined) as AgentMethods[M][1];
+      case 'agent.send': return await this.send(typeof input.text === 'string' ? input.text : '', typeof input.chartId === 'string' ? input.chartId : undefined, input.isWake === true, input.isDemo === true) as AgentMethods[M][1];
       case 'agent.stop': return this.session.stop() as AgentMethods[M][1];
       case 'agent.reset': return this.reset() as AgentMethods[M][1];
       case 'agent.history': return await this.history() as AgentMethods[M][1];
@@ -338,36 +339,42 @@ export class AgentHost {
 
   // CLI agents reach the charts through MCP. This server is the app's own: loopback, a random port
   // and a fresh token each run, never written down, and every call shows under the running reply.
-  private toolEndpoint(): Promise<{ url: string; token: string }> {
-    this.toolServer ??= (async () => {
+  // A backtest run's wakes and a demo run's each get a server of their own, offering that run's tools.
+  private toolEndpoint(set: AgentToolSet = 'panel'): Promise<{ url: string; token: string }> {
+    const known = this.toolServers.get(set);
+    if (known) return known;
+    const names = agentToolSetNames(set);
+    const started = (async () => {
       const token = randomBytes(32).toString('base64url');
-      const server = new AgentMcpServer({ token, version: this.deps.version, call: (call) => this.session.trackTool(call, () => this.deps.callTool(call)) });
+      const server = new AgentMcpServer({ token, version: this.deps.version, ...(names ? { tools: names } : {}), call: (call) => this.session.trackTool(call, () => this.deps.callTool(call)) });
       const port = await server.listen(0);
       return { server, url: `http://127.0.0.1:${port}${agentMcpPath}`, token };
     })().catch((error: Error) => {
-      this.toolServer = null;
+      this.toolServers.delete(set);
       throw new Error(`The chart tools could not be offered to the agent: ${error.message}`);
     });
-    return this.toolServer;
+    this.toolServers.set(set, started);
+    return started;
   }
 
-  private async cliDriver(protocol: AgentCliProtocol): Promise<TurnDriver> {
+  // The panel and a run's wakes keep apart CLI sessions: a wake gets the run's tools and instructions.
+  private async cliDriver(protocol: AgentCliProtocol, set: AgentToolSet = 'panel'): Promise<TurnDriver> {
     const { command, model, provider } = this.settings();
     await this.resolveCommand();
     const resolved = this.resolved?.path;
     if (!resolved) throw new Error(`"${splitCommand(command)[0] ?? command}" was not found. Install ${agentProvider(provider).label}, or enter the full path to it in the agent settings.`);
-    const key = `${provider}|${command}|${model}`;
+    const key = `${provider}|${command}|${model}|${set}`;
     if (this.cli?.key !== key) {
       this.cli?.agent.dispose();
       await fs.mkdir(this.deps.workDir, { recursive: true });
-      const endpoint = await this.toolEndpoint();
+      const endpoint = await this.toolEndpoint(set);
       const config: CliAgentConfig = {
         cwd: this.deps.workDir,
         mcp: { ...endpoint, ...(protocol === 'acp' ? { stdio: await this.stdioBridge(endpoint) } : {}) },
         env: await (this.deps.environment ?? agentEnvironment)(),
         model,
         argv: [resolved, ...splitCommand(command).slice(1)],
-        instructions: panelInstructions,
+        instructions: set === 'demo' ? demoRunInstructions : set === 'run' ? runInstructions : panelInstructions,
       };
       this.cli = { key, agent: (this.deps.createCliAgent ?? createCliAgent)(protocol, config) };
     }
@@ -386,10 +393,10 @@ export class AgentHost {
     return { command: bridge.command, args: [script], env: { ...bridge.env, [bridgeUrlVariable]: endpoint.url, [bridgeTokenVariable]: endpoint.token } };
   }
 
-  // A driver for one session of a study run, on the agent's current provider and model, offering
-  // `tools` only. A CLI agent gets its own process and its own MCP server, with calls shown through
-  // `track`.
-  async studyDriver(track: (call: AgentToolCall, run: () => Promise<unknown>) => Promise<unknown>, tools: readonly AgentToolName[] = studyToolNames): Promise<StudyDriver> {
+  // A driver for one unattended session the app runs, on the agent's current provider and model,
+  // offering `tools` only. A CLI agent gets its own process and its own MCP server, with calls shown
+  // through `track` and run by `call` (the window's tools unless given).
+  async unattendedDriver(track: (call: AgentToolCall, run: () => Promise<unknown>) => Promise<unknown>, tools: readonly AgentToolName[], options: { instructions: string; call?: (call: AgentToolCall) => Promise<unknown> }): Promise<UnattendedDriver> {
     await this.init();
     const label = this.agentLabel();
     const protocol = agentCliProtocol(this.stored.provider);
@@ -400,7 +407,8 @@ export class AgentHost {
     if (!resolved) throw new Error(`"${splitCommand(command)[0] ?? command}" was not found. Install ${agentProvider(provider).label}, or enter the full path to it in the agent settings.`);
     await fs.mkdir(this.deps.workDir, { recursive: true });
     const token = randomBytes(32).toString('base64url');
-    const server = new AgentMcpServer({ token, version: this.deps.version, tools, call: (call) => track(call, () => this.deps.callTool(call)) });
+    const run = options.call ?? this.deps.callTool;
+    const server = new AgentMcpServer({ token, version: this.deps.version, tools, call: (call) => track(call, () => run(call)) });
     const endpoint = { url: `http://127.0.0.1:${await server.listen(0)}${agentMcpPath}`, token };
     const config: CliAgentConfig = {
       cwd: this.deps.workDir,
@@ -408,7 +416,7 @@ export class AgentHost {
       env: await (this.deps.environment ?? agentEnvironment)(),
       model,
       argv: [resolved, ...splitCommand(command).slice(1)],
-      instructions: studyInstructions,
+      instructions: options.instructions,
     };
     const agent = (this.deps.createCliAgent ?? createCliAgent)(protocol, config);
     return { driver: { kind: 'cli', run: agent.run }, label, dispose: () => { agent.dispose(); void server.close(); } };
@@ -430,16 +438,23 @@ export class AgentHost {
     // A screenshot sent to a model that cannot see images fails the whole request, so the tool is
     // only offered when the provider says the model takes images.
     const hasVision = (await this.models().catch(() => [])).find((candidate) => candidate.id === model)?.hasVision === true;
-    const tools = agentTools.filter((tool) => (tool.name !== 'chart_screenshot' || hasVision) && (!names || names.includes(tool.name)));
-    return { kind: 'chat', chat: (messages, signal, onText) => streamChat({ fetch: this.deps.fetch, baseUrl, key, model, messages, tools, signal, onText, headers }) };
+    const tools = agentTools.filter((tool) => (tool.name !== 'chart_screenshot' || hasVision) && (names ? names.includes(tool.name) : isOfferedByDefault(tool.name)));
+    return { kind: 'chat', chat: (messages, signal, onText, onThinking) => streamChat({ fetch: this.deps.fetch, baseUrl, key, model, messages, tools, signal, onText, ...(onThinking ? { onThinking } : {}), headers }) };
   }
 
-  private async send(text: string, chartId: string | undefined): Promise<AgentConversation> {
+  private async send(text: string, chartId: string | undefined, isWake = false, isDemo = false): Promise<AgentConversation> {
     if (this.session.view().isRunning) throw new Error('The agent is still answering; stop it first.');
     if (!text.trim()) throw new Error('Type a message first.');
     const protocol = agentCliProtocol(this.stored.provider);
+    // A CLI agent resends its whole session each turn, so a long run starts it afresh every few wakes,
+    // with the recent story as the earlier conversation.
+    if (isWake && protocol && ++this.wakes % KEPT_WAKES === 0) {
+      this.cli?.agent.dispose();
+      this.cli = null;
+    }
     const isFreshCli = !!protocol && !this.cli;
-    const driver = protocol ? await this.cliDriver(protocol) : await this.chatDriver();
+    const set: AgentToolSet = isWake ? (isDemo ? 'demo' : 'run') : 'panel';
+    const driver = protocol ? await this.cliDriver(protocol, set) : await this.chatDriver(agentToolSetNames(set));
     let context: string;
     try {
       context = chartContext(await this.deps.callTool({ name: 'chart_state', args: chartId ? { chartId } : {} }));
@@ -448,7 +463,7 @@ export class AgentHost {
     }
     // A CLI agent keeps its own memory; after a reopen or a change of agent it needs the story so far.
     if (protocol && isFreshCli && this.session.view().messages.length) context = `<earlier_conversation>\n${this.session.transcript()}\n</earlier_conversation>\n${context}`;
-    const turn = this.session.send(text, context, driver, this.agentLabel());
+    const turn = this.session.send(text, context, driver, this.agentLabel(), isWake ? 'wake' : undefined);
     // The reply streams through conversation events; the request only says the turn started.
     turn.catch((error: Error) => this.deps.journal(`AI agent: ${error.message}`));
     return this.session.view();

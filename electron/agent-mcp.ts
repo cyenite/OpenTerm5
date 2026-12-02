@@ -1,7 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { agentInstructions, agentTools, agentToolTier, isAgentToolName, resultImage, type AgentToolCall, type AgentToolName } from '../shared/agent';
+import { agentInstructions, agentTools, agentToolTier, isAgentToolName, isOfferedByDefault, resultImage, type AgentToolCall, type AgentToolName } from '../shared/agent';
 
 export const agentMcpDefaultPort = 47615;
 export const agentMcpPath = '/mcp';
@@ -56,7 +56,7 @@ export interface AgentMcpDeps {
   readonly token: string;
   readonly version: string;
   readonly call: (call: AgentToolCall) => Promise<unknown>;
-  // The tools offered, when not all of them (a study run's session).
+  // The tools offered, when not all of them (an unattended session's).
   readonly tools?: readonly AgentToolName[];
 }
 
@@ -119,7 +119,7 @@ export class AgentMcpServer {
   }
 
   private isOffered(name: AgentToolName): boolean {
-    return !this.deps.tools || this.deps.tools.includes(name);
+    return this.deps.tools ? this.deps.tools.includes(name) : isOfferedByDefault(name);
   }
 
   private async callTool(params: unknown) {

@@ -10,6 +10,12 @@ import { Panel } from '../Panel';
 import { Icon } from '../ui/Icon';
 import { AgentMessages, formatDuration, useNow } from './AgentMessages';
 import { AgentSetup } from './AgentSetup';
+import { ForecastRecord } from './ForecastCards';
+import { RunLibraryList } from './RunReportCard';
+import { DemoJournal } from './DemoJournal';
+import { WatchList } from './WatchList';
+import { RunBar, RunQuestion } from './RunBar';
+import { runStore, sendDuringRun } from '../../lib/agent/run';
 
 const MAX_ROWS = 8;
 const formatCost = (cost: number) => (cost < 0.01 ? `$${cost.toFixed(4)}` : `$${cost.toFixed(2)}`);
@@ -35,9 +41,10 @@ function Composer({ isRunning, isConnected }: ComposerProps) {
   const field = useRef<HTMLTextAreaElement>(null);
   const hasText = text.length > 0;
   useEffect(() => { if (hasText) field.current?.focus(); }, [hasText]);
+  const isRunActive = useStore(runStore, (state) => state.state !== 'off');
   const send = () => {
-    if (!text.trim() || isRunning) return;
-    void sendToAgent(text).then((isSent) => isSent && setAgentDraft(''));
+    if (!text.trim() || (isRunning && !isRunActive)) return;
+    void (isRunActive ? sendDuringRun(text) : sendToAgent(text)).then((isSent) => isSent && setAgentDraft(''));
   };
   const rows = Math.min(MAX_ROWS, Math.max(2, text.split('\n').length));
   return (
@@ -122,6 +129,7 @@ function History({ currentId }: HistoryProps) {
         <strong>Conversations</strong>
         <button type="button" onClick={() => void showAgentHistory(false)}>Back</button>
       </div>
+      <RunLibraryList />
       {history.length
         ? <ul>{history.map((entry) => <HistoryRow key={entry.id} entry={entry} isCurrent={entry.id === currentId} />)}</ul>
         : <p className="agent-history-empty">No saved conversations yet. Each one is saved when the agent finishes a reply.</p>}
@@ -170,7 +178,12 @@ export function AgentPanel() {
         {isChatShown && isHistoryOpen && <History currentId={conversation?.id ?? null} />}
         {isChatShown && !isHistoryOpen && (
           <>
+            <RunBar />
             <AgentMessages conversation={conversation} isConnected={isConnected} />
+            <WatchList />
+            <ForecastRecord />
+            <DemoJournal />
+            <RunQuestion />
             {isRunning && conversation && <Status conversation={conversation} />}
             {shownError && <p className="agent-error" role="alert">{shownError}</p>}
             <Composer isRunning={isRunning} isConnected={isConnected} />

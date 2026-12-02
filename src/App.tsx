@@ -4,10 +4,8 @@ import { AutomationPage } from './components/pages/AutomationPage';
 import { TradeCopierPage } from './components/pages/TradeCopierPage';
 import { SignalsPage } from './components/pages/SignalsPage';
 import { JournalingPage } from './components/pages/JournalingPage';
-import { StudyPage } from './components/pages/StudyPage';
 import { JournalingNotice } from './components/journaling/JournalingNotice';
 import { PriceAlertNotice } from './components/PriceAlertNotice';
-import { SetupNotice } from './components/SetupNotice';
 import { DrawingObjectsDialog } from './components/dialogs/DrawingObjectsDialog';
 import { SymbolSpecificationDialog } from './components/dialogs/SymbolSpecificationDialog';
 import { PriceAlertsDialog } from './components/dialogs/PriceAlertsDialog';
@@ -113,13 +111,11 @@ export function App() {
     <div className={`app${isAnalysis ? ' is-analysis' : ''}${state.isBacktestMode ? ' is-backtest' : ''}`}>
       <AppBar />
       <PriceAlertNotice />
-      <SetupNotice />
       <JournalingNotice />
       {page === 'copier' && <main className="workbench is-page"><TradeCopierPage /></main>}
       {page === 'signals' && <main className="workbench is-page"><SignalsPage /></main>}
       {page === 'automation' && <main className="workbench is-page"><AutomationPage /></main>}
       {page === 'journaling' && <main className="workbench is-page"><JournalingPage /></main>}
-      {page === 'study' && <main className="workbench is-page"><StudyPage /></main>}
       {page === 'trading' && <Toolbar />}
       {/* Every slot below stays in place across modes, so the charts survive a mode switch. */}
       <main className={`workbench${page !== 'trading' ? ' is-offstage' : ''}`} aria-hidden={page !== 'trading'}>

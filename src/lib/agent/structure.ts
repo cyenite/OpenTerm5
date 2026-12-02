@@ -361,6 +361,12 @@ function structureEvents(bars: readonly Bar[], atrs: readonly number[], pivots: 
   return { events, trend, invalidation, continuation };
 }
 
+// Every break of structure (BOS or CHoCH) at one degree that left an order block, in bar order.
+export function structureBreaks(bars: readonly Bar[], reversalAtr: number): StructureEvent[] {
+  const atrs = atrSeries(bars);
+  return structureEvents(bars, atrs, findPivots(bars, atrs, reversalAtr)).events.filter((event) => event.kind !== 'sweep' && event.orderBlock !== null);
+}
+
 export interface StructureTrace {
   // 1 up, -1 down, 0 before the first break.
   readonly trend: Int8Array;

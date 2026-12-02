@@ -1,13 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { agentToolActivity, type AgentConversation, type AgentMessage, type AgentReply, type AgentToolUse } from '../../../shared/agent';
 import { agentDrawingsLeft, removeAgentDrawings, sendToAgent, setAgentDraft, strategyTemplate } from '../../lib/agent/agent';
 import { useStore } from '../../lib/store';
 import { activeChart, workspace } from '../../lib/workspace';
 import { Icon } from '../ui/Icon';
 import { AgentText } from './AgentText';
+import { ForecastCard } from './ForecastCards';
+import { RunReportCard } from './RunReportCard';
+import { SetupCard, StrategyCard } from './StrategyCards';
 
 const suggestions = [
   'Give me your full read of this chart, top-down: bias, structure, momentum, key levels and the scenarios you see.',
+  'Make a daily forecast for this chart and draw it.',
+  'Give me your weekly outlook for this market, with scenarios drawn on the chart.',
+  'What high-impact news is out this week for this market? Mark it on the chart.',
   'Mark the key support and resistance levels on this chart.',
   'Where is structure breaking or shifting? Mark the BOS and CHoCH.',
   'How did the London and New York sessions trade over the last 3 days?',
@@ -83,7 +89,25 @@ function Steps({ tools }: StepsProps) {
   return <ul className="agent-steps" aria-label="What the agent did">{tools.map((tool) => <Step key={tool.id} tool={tool} />)}</ul>;
 }
 
-type Group = { kind: 'text'; key: string; text: string } | { kind: 'steps'; key: string; tools: AgentToolUse[] };
+type Group = { kind: 'text'; key: string; text: string } | { kind: 'thinking'; key: string; text: string } | { kind: 'steps'; key: string; tools: AgentToolUse[] };
+
+interface ThinkingProps {
+  text: string;
+  isLive: boolean;
+}
+
+// The model's reasoning, open while it is still thinking and folded to its first line once it has
+// moved on to acting or answering.
+function Thinking({ text, isLive }: ThinkingProps) {
+  const [isOpen, setIsOpen] = useState<boolean | null>(null);
+  const preview = text.trim().split('\n')[0].slice(0, 120);
+  return (
+    <details className={`agent-thought${isLive ? ' is-live' : ''}`} open={isOpen ?? isLive} onToggle={(event) => setIsOpen((event.currentTarget as HTMLDetailsElement).open)}>
+      <summary><span className="agent-thought-label">{isLive ? 'Thinking' : 'Thought'}</span> <span className="agent-thought-preview">{preview}</span></summary>
+      <p>{text.trim()}</p>
+    </details>
+  );
+}
 
 // Text and steps in the order they happened, consecutive steps together.
 function groups(reply: AgentReply): Group[] {
@@ -92,6 +116,10 @@ function groups(reply: AgentReply): Group[] {
   reply.parts.forEach((part, index) => {
     if (part.kind === 'text') {
       if (part.text.trim()) result.push({ kind: 'text', key: `t${index}`, text: part.text });
+      return;
+    }
+    if (part.kind === 'thinking') {
+      if (part.text.trim()) result.push({ kind: 'thinking', key: `r${index}`, text: part.text });
       return;
     }
     const tool = byId.get(part.id);
@@ -110,9 +138,11 @@ function groups(reply: AgentReply): Group[] {
 
 interface ReplyProps {
   reply: AgentReply;
+  isSetupShown: boolean;
+  isStrategyShown: boolean;
 }
 
-function Reply({ reply }: ReplyProps) {
+function Reply({ reply, isSetupShown, isStrategyShown }: ReplyProps) {
   const now = useNow(reply.isStreaming);
   const duration = (reply.endedAt ?? now) - reply.time;
   const shown = groups(reply);
@@ -123,19 +153,63 @@ function Reply({ reply }: ReplyProps) {
         <span className="agent-reply-name">{reply.agent || 'AI agent'}</span>
         <span className="agent-reply-meta">{reply.isStreaming ? 'working' : 'done'} · {formatDuration(Math.max(0, duration))}{reply.tools.length ? ` · ${reply.tools.length} step${reply.tools.length === 1 ? '' : 's'}` : ''}</span>
       </header>
-      {shown.map((group) => (group.kind === 'text' ? <AgentText key={group.key} text={group.text} /> : <Steps key={group.key} tools={group.tools} />))}
+      {shown.map((group, index) => (group.kind === 'text' ? <AgentText key={group.key} text={group.text} /> : group.kind === 'thinking' ? <Thinking key={group.key} text={group.text} isLive={reply.isStreaming && index === shown.length - 1} /> : <Steps key={group.key} tools={group.tools} />))}
       {reply.isStreaming && !shown.length && <p className="agent-thinking">Thinking…</p>}
+      {forecastIds(reply).map((id) => <ForecastCard key={id} id={id} />)}
+      {isStrategyShown && <StrategyCard />}
+      {isSetupShown && <SetupCard />}
     </article>
   );
 }
 
 interface MessageProps {
   message: AgentMessage;
+  cards: CardPlaces;
 }
 
-function Message({ message }: MessageProps) {
+// The replies that show the strategy and setup cards: the last to save each, so an earlier card in
+// the conversation gives way to the newer one.
+interface CardPlaces {
+  readonly setup: string | null;
+  readonly strategy: string | null;
+}
+
+interface WakeCardProps {
+  text: string;
+}
+
+// A wake the run sent: its first line and what fired, the rest (account, results, notes) on demand.
+function WakeCard({ text }: WakeCardProps) {
+  const [head, ...rest] = text.split('\n');
+  const fired = rest.find((line) => /fired at|^Ended:|began|Nothing is watched|A trade/.test(line)) ?? '';
+  return (
+    <details className="agent-wake">
+      <summary>
+        <span className="agent-wake-head">{head.replace(/^\[|\]$/g, '')}</span>
+        {fired && <span className="agent-wake-what">{fired}</span>}
+      </summary>
+      <pre>{rest.join('\n')}</pre>
+    </details>
+  );
+}
+
+function Message({ message, cards }: MessageProps) {
+  if (message.role === 'user' && message.kind === 'wake') return <WakeCard text={message.text} />;
   if (message.role === 'user') return <div className="agent-user"><p>{message.text}</p></div>;
-  return <Reply reply={message} />;
+  return <Reply reply={message} isSetupShown={cards.setup === message.id} isStrategyShown={cards.strategy === message.id} />;
+}
+
+// The forecasts a reply made, read from its forecast_save steps' answers, which start with the id.
+function forecastIds(reply: AgentReply): string[] {
+  return reply.tools.flatMap((use) => (use.name === 'forecast_save' && use.state === 'done' ? [/"forecast":\s*"(F\d+)"/.exec(use.preview ?? '')?.[1] ?? ''] : [])).filter(Boolean);
+}
+
+function lastToSave(messages: readonly AgentMessage[], tool: string): string | null {
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (message.role === 'assistant' && message.tools.some((use) => use.name === tool && use.state === 'done')) return message.id;
+  }
+  return null;
 }
 
 interface EmptyProps {
@@ -172,6 +246,7 @@ export function AgentMessages({ conversation, isConnected }: AgentMessagesProps)
     if (element && isPinned.current) element.scrollTop = element.scrollHeight;
   }, [conversation]);
   const messages = conversation?.messages ?? [];
+  const cards = useMemo(() => ({ setup: lastToSave(messages, 'run_setup'), strategy: lastToSave(messages, 'strategy_save') }), [messages]);
   return (
     <div
       ref={list}
@@ -182,7 +257,8 @@ export function AgentMessages({ conversation, isConnected }: AgentMessagesProps)
         isPinned.current = element.scrollHeight - element.scrollTop - element.clientHeight < 32;
       }}
     >
-      {messages.length ? messages.map((message) => <Message key={message.id} message={message} />) : <Empty isConnected={isConnected} />}
+      {messages.length ? messages.map((message) => <Message key={message.id} message={message} cards={cards} />) : <Empty isConnected={isConnected} />}
+      {conversation && <RunReportCard conversationId={conversation.id} />}
     </div>
   );
 }

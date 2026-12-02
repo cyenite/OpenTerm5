@@ -22,14 +22,15 @@ import {
 import { findLevels, findSwings, sessionRanges } from './analytics';
 import { withActivity } from './activity';
 import { readChartTool } from './chart-read-tool';
-import { studyMeasureTool, studyMineTool, studyModifiersTool, studyPoolTool } from './measure-tool';
-import { pairProfileTool } from './profile-tool';
-import { marketRelationsTool } from './relations-tool';
-import { dayShapesTool } from './shapes-tool';
-import { bookNowTool } from './book-now-tool';
-import { bookNoteTool, bookReadTool, bookSetupTool } from './book-tool';
-import { examDayTool, examDecideTool, examRevealTool } from './exam-tool';
-import { studyDayTool, studyNoteTool, studyRevealTool, studyTellsTool } from './screen-tool';
+import { findZonesTool } from './zone-tools';
+import { historyTool } from './history-tool';
+import { layoutSetTool } from './layout-tool';
+import { watchSetTool } from './watch-tool';
+import { askUserTool, runNoteTool, runStartTool } from './run-tools';
+import { runSetupTool, strategySaveTool } from './strategy-tools';
+import { forecastSaveTool, forecastsTool, newsCalendarTool } from './analyst-tools';
+import { rulesTestTool, runReportTool } from './honesty-tools';
+import { demoCloseTool, demoModifyTool, demoOrderTool, demoStateTool } from './demo';
 import { barsOn, withStudyChart } from './study-chart';
 import { backtest } from '../backtest/runtime';
 import { backtestExecutors } from './backtest-tools';
@@ -183,8 +184,10 @@ function listDrawingTools() {
 }
 
 // Applies a change of symbol or timeframe and waits for the chart to load the new bars.
+// A replaying chart may change timeframe (it reloads at the replay's clock) but not symbol, which a
+// backtest trades.
 async function changeMarket(chart: ChartConfig, next: ChartConfig, apply: () => void) {
-  if (isReplayingChart(replay.get().session, chart.id)) fail('The chart is in bar replay; changing its market would end the replay.');
+  if (chart.symbol !== next.symbol && isReplayingChart(replay.get().session, chart.id)) fail('The chart is in bar replay; its symbol cannot change until the replay ends.');
   const engine = engineFor(chart);
   const before = engine.ready();
   apply();
@@ -416,37 +419,49 @@ const executors: Record<AgentToolName, (args: Args) => unknown> = {
   find_swings: swings,
   read_chart: readChartTool,
   session_ranges: sessions,
-  pair_profile: pairProfileTool,
-  study_measure: studyMeasureTool,
-  study_modifiers: studyModifiersTool,
-  study_mine: studyMineTool,
-  study_pool: studyPoolTool,
-  market_relations: marketRelationsTool,
-  day_shapes: dayShapesTool,
-  book_read: bookReadTool,
-  book_setup: bookSetupTool,
-  book_note: bookNoteTool,
-  book_now: bookNowTool,
-  study_day: studyDayTool,
-  study_note: studyNoteTool,
-  study_reveal: studyRevealTool,
-  study_tells: studyTellsTool,
-  exam_day: examDayTool,
-  exam_decide: examDecideTool,
-  exam_reveal: examRevealTool,
   list_indicators: listIndicators,
   list_drawing_tools: listDrawingTools,
   find_symbols: findSymbols,
   set_symbol: setSymbol,
   set_timeframe: setTimeframe,
+  layout_set: layoutSetTool,
   add_indicator: addChartIndicator,
   remove_indicator: removeChartIndicator,
   draw,
   chart_screenshot: screenshot,
   write_pine_indicator: writePine,
   create_price_alert: createAlert,
+  history: historyTool,
   remove_agent_drawings: removeAgentDrawings,
   ...backtestExecutors,
+  watch_set: watchSetTool,
+  run_start: runStartTool,
+  run_note: runNoteTool,
+  ask_user: askUserTool,
+  strategy_save: strategySaveTool,
+  forecast_save: async (args) => {
+    const chart = chartFor(args);
+    const engine = await loadedEngine(chart);
+    return forecastSaveTool(args, chart, engine.bars(), (drawings) => draw({ chartId: chart.id, drawings }), (range) => {
+      engine.setVisibleRange({ from: range.from, to: range.to });
+      engine.setPriceFocus({ from: range.from, to: range.to, low: range.low, high: range.high });
+    });
+  },
+  forecasts: forecastsTool,
+  rules_test: rulesTestTool,
+  demo_state: demoStateTool,
+  demo_order: demoOrderTool,
+  demo_modify: demoModifyTool,
+  demo_close: demoCloseTool,
+  run_report: runReportTool,
+  news_calendar: (args) => {
+    const chart = chartFor(args);
+    return newsCalendarTool(args, chart, (drawings) => draw({ chartId: chart.id, drawings }));
+  },
+  run_setup: runSetupTool,
+  // Reading the web needs the main process, which answers it before it reaches the window.
+  fetch_source: () => fail('fetch_source runs in the app\'s main process.'),
+  find_zones: (args) => findZonesTool(args, draw),
 };
 
 export async function runAgentTool(call: AgentToolCall): Promise<unknown> {

@@ -299,6 +299,7 @@ export class AutomationHost {
       case 'copier.resetProtection': this.copier.resetProtection((params as AutomationMethods['copier.resetProtection'][0]).followerId); return true;
       case 'copier.exportAudit': return this.exportAudit((params as AutomationMethods['copier.exportAudit'][0]).copierId);
       case 'news.view': return this.news.view();
+      case 'news.week': return await this.news.week();
       case 'news.refresh': await this.news.refresh(); return this.news.view();
       case 'copier.symbols': {
         const { accountId } = params as AutomationMethods['copier.symbols'][0];

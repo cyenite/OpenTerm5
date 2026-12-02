@@ -7,8 +7,12 @@ export const replayModes = [
 
 export type ReplayMode = (typeof replayModes)[number]['key'];
 
-// Fastest first, as the speed menu lists them. `delay` is the time between steps.
+// Fastest first, as the speed menu lists them. `delay` is the time between steps; the fastest are
+// for watching a long backtest go by.
 export const replaySpeeds = [
+  { key: '100x', delay: 10 },
+  { key: '50x', delay: 20 },
+  { key: '25x', delay: 40 },
   { key: '10x', delay: 100 },
   { key: '7x', delay: 143 },
   { key: '5x', delay: 200 },

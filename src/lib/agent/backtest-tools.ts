@@ -24,6 +24,7 @@ import { combinations, pendingType } from './backtest-tools-model';
 import { formatChartTime, parseChartTime } from './chart-tools-model';
 import { plotSignals, simulateSignals, type SignalDirection, type SignalTrade, type StopRule } from './signal-backtest';
 import { chartFor, chartSummary, fail, integerArg, LOAD_TIMEOUT_MS, loadedEngine, wait, withTimeout, type Args } from './tool-support';
+import { checkWatches, isWake, type Wake } from '../watch/run-watches';
 
 const MAX_STEPS = 500;
 const STEP_WAIT_MS = 5_000;
@@ -189,17 +190,29 @@ function signalWatch(engine: MeridianChart, value: unknown): SignalWatch | null 
   return { plot, indicator };
 }
 
+// What woke the replay, as the agent reads it: each watch that fired with the values it read, each
+// that lapsed, and the wakes that are always on.
+function describeWake(wake: Wake) {
+  return {
+    fired: wake.fired.map((item) => ({ id: item.watch.id, name: item.watch.name, at: formatChartTime(item.time), when: item.watch.when, values: item.values, note: item.watch.note })),
+    ...(wake.expired.length ? { expired: wake.expired.map((watch) => `${watch.id} "${watch.name}" ended (${watch.expires})`) } : {}),
+    ...(wake.events.length ? { events: wake.events } : {}),
+  };
+}
+
 async function advance(args: Args) {
   const before = running().book;
   const chart = chartFor({});
   const engine = chartInstance(chart.id) ?? fail('The backtest chart is not on screen.');
   const watch = signalWatch(engine, args.untilSignal);
+  let woke: Wake | null = null;
   const target = args.to === undefined ? null : parseChartTime(args.to) ?? fail('to must be a chart time.');
-  const mode = args.until === 'event' || args.until === 'flat' ? args.until : 'steps';
-  const steps = integerArg(args.steps, watch || target !== null ? MAX_STEPS : 1, 1, target !== null ? MAX_STEPS * 4 : MAX_STEPS);
+  const mode = args.until === 'event' || args.until === 'flat' || args.until === 'watch' ? args.until : 'steps';
+  const isLong = target !== null || mode === 'watch';
+  const steps = integerArg(args.steps, watch || isLong ? MAX_STEPS * (isLong ? 4 : 1) : 1, 1, isLong ? MAX_STEPS * 4 : MAX_STEPS);
   if (watch) await plotValue(chart, engine, watch);
   let moved = 0;
-  let stoppedBy: 'steps' | 'event' | 'flat' | 'signal' | 'time' | 'end' = 'steps';
+  let stoppedBy: 'steps' | 'event' | 'flat' | 'signal' | 'watch' | 'time' | 'end' = 'steps';
   while (moved < steps) {
     const current = replay.get().session;
     if (!current || current.isFinished || current.time === null) {
@@ -236,12 +249,21 @@ async function advance(args: Args) {
         break;
       }
     }
+    if (mode === 'watch') {
+      const wake = await checkWatches(before);
+      if (isWake(wake)) {
+        woke = wake;
+        stoppedBy = 'watch';
+        break;
+      }
+    }
   }
   await revealed(engine);
   const after = running().book;
   return {
     moved,
     stoppedBy,
+    ...(woke ? { woke: describeWake(woke) } : {}),
     happened: after.journal.slice(before.journal.length).map((line) => `${formatChartTime(line.time)} ${line.message}`),
     closedTrades: after.trades.slice(before.trades.length).map(describeTrade),
     ...snapshot(),

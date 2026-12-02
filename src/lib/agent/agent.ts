@@ -145,9 +145,9 @@ export async function signInToAgent(): Promise<void> {
   await loadAgentModels();
 }
 
-export async function sendToAgent(text: string): Promise<boolean> {
+export async function sendToAgent(text: string, options: { isWake?: boolean; isDemo?: boolean } = {}): Promise<boolean> {
   const chart = activeChart(workspace.get());
-  const conversation = await request('agent.send', { text, ...(chart ? { chartId: chart.id } : {}) });
+  const conversation = await request('agent.send', { text, ...(chart ? { chartId: chart.id } : {}), ...(options.isWake ? { isWake: true } : {}), ...(options.isDemo ? { isDemo: true } : {}) });
   if (conversation) agentStore.set({ conversation });
   return !!conversation;
 }

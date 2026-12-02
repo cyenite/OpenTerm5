@@ -1,6 +1,7 @@
 import type { Bar as ChartBar, DataProvider } from '@meridian/charts';
 import type { Bar, Timeframe } from '../../shared/protocol';
 import { fromChartTimeframe, isSecondsTimeframe, timeframeSeconds, type ChartTimeframe } from './mt5-timeframes';
+import { archivedBars } from './archive-history';
 import { log, session, terminal } from './session';
 import { TickBarBook } from './tick-bars';
 
@@ -62,6 +63,12 @@ export const mt5Provider: DataProvider = {
     const timeframe = timeframeOf(chartTimeframe);
     if (isSecondsTimeframe(timeframe)) {
       return tickBars.bars(ticker, timeframeSeconds(timeframe)).filter((bar) => isBefore(bar, range.to)).slice(-Math.max(range.limit, HISTORY_BARS));
+    }
+    // Older pages come from the bar archive where it reaches that far, so a chart (or a replay a year
+    // back) is not held to the weeks a broker serves.
+    if (range.to !== undefined) {
+      const archived = await archivedBars(ticker, timeframeSeconds(timeframe), range.to, range.limit).catch(() => null);
+      if (archived) return archived;
     }
     await whenLinked();
     // The first load keeps the depth MT5 users are used to; older pages use the chart's own size.

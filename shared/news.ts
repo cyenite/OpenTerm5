@@ -11,6 +11,9 @@ export interface NewsEvent {
   title: string;
   impact: NewsImpact;
   currency: string;
+  // The consensus and the last reading as the feed gives them ("0.3%"), when it has them.
+  forecast?: string;
+  previous?: string;
 }
 
 export interface NewsStatus {

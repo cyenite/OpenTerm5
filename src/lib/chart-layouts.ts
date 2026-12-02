@@ -193,6 +193,22 @@ export function defaultSizes(node: LayoutNode): SplitSizes {
   return node.children.map((child) => isSplit(child) ? { fraction: 1 / node.children.length, children: defaultSizes(child) } : { fraction: 1 / node.children.length });
 }
 
+// The most context charts a focus layout holds beside its focus chart.
+export const maxFocusContext = 4;
+
+const focusLayoutKeys = ['s', '2h', '3s', '4s', '5s'] as const satisfies readonly LayoutKey[];
+
+// A layout around one chart: the focus chart on the left taking `share` of the width, the others
+// stacked on the right in equal rows. Slot 0 is the focus chart.
+export function focusArrangement(contextCount: number, share: number): { layout: LayoutKey; sizes: SplitSizes } {
+  const count = Math.max(0, Math.min(maxFocusContext, Math.round(contextCount)));
+  const layout = focusLayoutKeys[count];
+  if (!count) return { layout, sizes: [] };
+  const focus = Math.min(0.85, Math.max(0.4, share));
+  if (count === 1) return { layout, sizes: [{ fraction: focus }, { fraction: 1 - focus }] };
+  return { layout, sizes: [{ fraction: focus }, { fraction: 1 - focus, children: Array.from({ length: count }, () => ({ fraction: 1 / count })) }] };
+}
+
 // Saved sizes that no longer fit the tree (a corrupt or foreign value) fall back to equal shares.
 export function restoreSizes(value: unknown, node: LayoutNode): SplitSizes {
   if (!isSplit(node)) return [];

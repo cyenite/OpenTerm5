@@ -28,7 +28,8 @@ export function parseCalendar(value: unknown): NewsEvent[] {
     const impact = newsImpacts.find((entry) => entry.feed === raw.impact)?.key;
     const time = typeof raw.date === 'string' ? Date.parse(raw.date) : NaN;
     if (!impact || !Number.isFinite(time) || typeof raw.title !== 'string' || typeof raw.country !== 'string') return [];
-    return [{ time, impact, title: raw.title, currency: raw.country }];
+    const figures = Object.fromEntries((['forecast', 'previous'] as const).flatMap((key) => (typeof raw[key] === 'string' && raw[key] ? [[key, raw[key]]] : [])));
+    return [{ time, impact, title: raw.title, currency: raw.country, ...figures }];
   }).sort((left, right) => left.time - right.time);
 }
 
@@ -128,6 +129,14 @@ export class NewsCalendar extends EventEmitter implements NewsSource {
     }
     this.hasWarned = false;
     return this.events.find((event) => meetsImpact(event.impact, minimum) && isAffected(event, currencies) && time >= event.time - beforeMs && time <= event.time + afterMs);
+  }
+
+  // The whole week for the AI agent, past releases included. Asked for by the user through the
+  // agent, it fetches the feed when this week's copy is missing or over an hour old.
+  async week(): Promise<NewsView> {
+    const now = this.now();
+    if (!this.fetchedAt || now - this.fetchedAt >= REFRESH_MS || !this.isCovering(now)) await this.refresh();
+    return { status: this.view().status, events: [...this.events] };
   }
 
   view(): NewsView {

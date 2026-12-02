@@ -1,3 +1,4 @@
+import { useIsArranging } from '../lib/layout-motion';
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { isEquivalentDivider, layoutCells, layoutDividers, layoutOf, linkGroups, resizeLayout, type CellRect, type LayoutDivider, type SplitSizes } from '../lib/chart-layouts';
 import { tabActiveChartId, tabSizes, visibleChartIds, type ChartTab } from '../lib/chart-tabs';
@@ -168,6 +169,7 @@ export function ChartLayout({ tabs, tab, isLite = false, children }: ChartLayout
   const isMultiChart = visible.length > 1;
   const isMaximizedShown = isMaximized && isMultiChart;
   const isLinkShown = !!tab && isLinkGroupShown(tab);
+  const isArranging = useIsArranging(tab?.id);
   const mounted = new Set(tabs.flatMap(visibleChartIds));
   const dividers = tab && isMultiChart && !isMaximizedShown ? layoutDividers(tree, sizes) : [];
 
@@ -190,7 +192,7 @@ export function ChartLayout({ tabs, tab, isLite = false, children }: ChartLayout
   };
 
   return (
-    <div className={['chart-area', isMultiChart && 'is-multi', draft && 'is-resizing'].filter(Boolean).join(' ')}>
+    <div className={['chart-area', isMultiChart && 'is-multi', draft && 'is-resizing', isArranging && 'is-arranging'].filter(Boolean).join(' ')}>
       {children}
       {charts.filter((chart) => mounted.has(chart.id)).map((chart) => (
         <ChartCell

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chartLayouts, defaultSizes, layoutCells, layoutCount, layoutDividers, layoutForCount, layoutGroups, layoutOf, maximumCharts, minimumShare, resizeLayout, restoreLayoutKey, restoreSizes, slotCount, visualOrder, type CellRect } from './chart-layouts';
+import { chartLayouts, defaultSizes, layoutCells, layoutCount, layoutDividers, layoutForCount, layoutGroups, layoutOf, maximumCharts, minimumShare, resizeLayout, restoreLayoutKey, restoreSizes, slotCount, visualOrder, type CellRect, focusArrangement } from './chart-layouts';
 
 const near = (left: number, right: number) => Math.abs(left - right) < 1e-9;
 const area = (cells: readonly CellRect[]) => cells.reduce((sum, cell) => sum + cell.width * cell.height, 0);
@@ -79,4 +79,17 @@ test('saved sizes are normalised, and a shape that does not fit the layout falls
   assert.deepEqual(restoreSizes([{ fraction: -1 }, { fraction: 1, children: [] }], tree), defaultSizes(tree));
   assert.deepEqual(restoreSizes([{ fraction: 1 }, { fraction: 1, children: 'bad' }], tree), [{ fraction: 0.5 }, { fraction: 0.5, children: [{ fraction: 0.5 }, { fraction: 0.5 }] }]);
   assert.deepEqual(restoreSizes('anything', layoutOf('s').tree), []);
+});
+
+test('a focus arrangement puts the focus chart large on the left and stacks the rest on the right', () => {
+  assert.deepEqual(focusArrangement(0, 0.6), { layout: 's', sizes: [] });
+  assert.deepEqual(focusArrangement(1, 0.62), { layout: '2h', sizes: [{ fraction: 0.62 }, { fraction: 0.38 }] });
+  const three = focusArrangement(2, 0.6);
+  assert.equal(three.layout, '3s');
+  const cells = layoutCells(layoutOf(three.layout).tree, three.sizes);
+  assert.deepEqual(cells[0], { top: 0, left: 0, width: 0.6, height: 1 }, 'the focus chart is slot 0, the full height on the left');
+  assert.ok(Math.abs(cells[1].height - 0.5) < 1e-9 && Math.abs(cells[1].left - 0.6) < 1e-9 && cells[2].top > cells[1].top, 'context charts stack on the right in equal rows');
+  assert.equal(focusArrangement(4, 0.6).layout, '5s');
+  assert.equal(focusArrangement(9, 0.6).layout, '5s', 'at most four context charts');
+  assert.equal(focusArrangement(1, 0.99).sizes[0].fraction, 0.85, 'the focus share is held to a sensible range');
 });

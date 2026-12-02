@@ -70,7 +70,6 @@ export const pages = [
   { key: 'signals', label: 'Signals', shortcut: 'Ctrl+3' },
   { key: 'automation', label: 'Automation', shortcut: 'Ctrl+4' },
   { key: 'journaling', label: 'Journaling', shortcut: 'Ctrl+5' },
-  { key: 'study', label: 'Study', shortcut: 'Ctrl+6' },
 ] as const;
 
 export type Page = (typeof pages)[number]['key'];
@@ -233,8 +232,9 @@ function initialState(): WorkspaceState {
       const replayMode = replayModes.find((candidate) => candidate.key === saved.replayMode)?.key ?? defaults.replayMode;
       const replaySpeed = replaySpeeds.find((candidate) => candidate.key === saved.replaySpeed)?.key ?? defaults.replaySpeed;
       const market = markets.find((candidate) => candidate.key === saved.market)?.key ?? defaults.market;
+      const page = pages.find((candidate) => candidate.key === saved.page)?.key ?? defaults.page;
       const marketTabIds = Object.fromEntries(markets.flatMap(({ key }) => typeof saved.marketTabIds?.[key] === 'string' ? [[key, saved.marketTabIds[key]]] : []));
-      const restored = { ...defaults, ...saved, ...charts, market, marketTabIds, drawingSync, dock: restoreDockLayout(saved.dock), replayMode, replaySpeed, profiles: restoreProfiles(saved.profiles), templates: restoreTemplates(saved.templates), dialog: null, depthSymbol: null, tool: 'cursor' as const, isChartMaximized: false, isBacktestMode: false };
+      const restored = { ...defaults, ...saved, ...charts, page, market, marketTabIds, drawingSync, dock: restoreDockLayout(saved.dock), replayMode, replaySpeed, profiles: restoreProfiles(saved.profiles), templates: restoreTemplates(saved.templates), dialog: null, depthSymbol: null, tool: 'cursor' as const, isChartMaximized: false, isBacktestMode: false };
       if (!restored.profiles.some((profile) => profile.name === restored.activeProfile)) restored.activeProfile = 'Default';
       if (!restored.profiles.some((profile) => profile.name === 'Default')) restored.profiles = [captureProfile(restored, 'Default'), ...restored.profiles];
       if (saved.defaultChartSettings === undefined) delete restored.defaultChartSettings;
@@ -488,6 +488,12 @@ export function setTabLayout(tabId: string, layout: LayoutKey): void {
     const { tab: next, added } = withLayout(tab, layout, clone);
     return { tabs: state.tabs.map((candidate) => candidate.id === tabId ? next : candidate), charts: [...state.charts, ...added], isChartMaximized: false };
   });
+}
+
+// The tab's layout, its charts in slot order (the first ones fill the slots, the rest stay hidden)
+// and that layout's divider sizes, in one change.
+export function arrangeTab(tabId: string, layout: LayoutKey, chartIds: readonly string[], sizes: SplitSizes): void {
+  updateTab(tabId, (tab) => ({ layout, chartIds: [...chartIds, ...tab.chartIds.filter((id) => !chartIds.includes(id))], sizes: { ...tab.sizes, [layout]: sizes } }));
 }
 
 export function setTabSizes(tabId: string, sizes: SplitSizes): void {

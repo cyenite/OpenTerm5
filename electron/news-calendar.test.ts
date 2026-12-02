@@ -88,3 +88,15 @@ test('the feed is only contacted while a guard uses it', async () => {
   assert.equal(calendar.view().status.isActive, false);
   calendar.stop();
 });
+
+test('the agent gets the whole week with each release\'s figures, and the feed is fetched only when stale', async () => {
+  const figures = [{ ...feed[0], forecast: '180K', previous: '254K' }, feed[2]];
+  const { calendar, clock, calls } = setup(async () => new Response(JSON.stringify(figures)));
+  const week = await calendar.week();
+  assert.equal(calls(), 1);
+  assert.deepEqual(week.events.find((event) => event.currency === 'USD'), { time: NFP, impact: 'high', title: 'Non-Farm Employment Change', currency: 'USD', forecast: '180K', previous: '254K' });
+  assert.ok(week.events.some((event) => event.title === 'CPI y/y'), 'a release already out this week is kept, unlike the upcoming list');
+  clock.time += 30 * 60_000;
+  await calendar.week();
+  assert.equal(calls(), 1, 'a copy under an hour old is used as it is');
+});

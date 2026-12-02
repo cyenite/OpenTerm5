@@ -9,6 +9,29 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **The AI agent can trade an approved strategy live on a demo account.** On the setup card, Trade on
+  demo sets the run's limits (risk per trade, trades a day, open at once, daily loss) and starts the
+  same watches a backtest uses on live bars; the agent is woken when one fires and trades the demo
+  account you are signed in to. Live accounts are refused at the start and at every order. Stops
+  only move toward profit, nothing new opens late on Friday, everything is closed before the
+  weekend, and every order, change, close and refusal is kept in a demo journal in the AI panel.
+- **An honesty check for every strategy the AI agent trades.** The agent tests the strategy's clear
+  rules mechanically over all the history kept, after costs. The strategy card shows the trade
+  count, the average result with an interval from resampled months, how each third of the history
+  did, a plain verdict (holds, positive but unproven, or no edge) and which rules are judgment the
+  test could not check. When a run ends, a report in the chat gives its results with the size of the
+  evidence first, and sets the agent's trades against what the rules alone would have taken on the
+  same days. Export it as CSV or HTML; past runs are listed with your past conversations.
+- **Forecasts from the AI agent, drawn and graded.** Ask for a daily, weekly or monthly forecast, or
+  one around a news release. The agent draws each scenario's path as a zigzag arrow (the likeliest
+  in blue; projected candles only if you ask for them) and its target and invalidation as a long
+  or short position. Each forecast gets a card in the chat with its scenarios and odds.
+  When its time is up the app grades it from the bars (target first, invalidated first, or
+  neither, and whether the bias was right), and a record in the AI panel shows the hit rate by
+  horizon. A forecast made in a backtest is graded only when the replay reaches its end.
+- **The AI agent reads this week's economic calendar.** It lists the releases for the chart's
+  currencies with their forecast and previous figures, on the chart's clock, and can mark them on
+  the chart. The calendar is fetched only when you ask, at most once an hour.
 - **cTrader accounts.** Sign in to cTrader demo or live accounts with your own Open API
   application (from openapi.ctrader.com) through cTrader ID: charts with live quotes and bars,
   Market Watch, market and pending orders with stop loss and take profit, closing, history, and
@@ -21,7 +44,50 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   chart's bars, its own errors fixed before anything is saved) and set price alerts. Connect with your own OpenRouter account (sign in from
   the panel), any local OpenAI-compatible server such as Ollama or LM Studio, or an agent you
   already use on this computer: Claude Code, Codex, or any Agent Client Protocol agent such as
-  OpenCode, each with its own sign-in. It cannot trade, and your account details are never sent.
+  OpenCode, each with its own sign-in. Your account details are never sent.
+- **Bar history from the AI agent.** Ask the agent which markets' history is kept on this computer
+  and how far back it goes, and to download more by symbol, timeframe and years; it downloads in the
+  background while you keep working. Backtests fill orders from it.
+- **Backtests and bar replay reach back years.** A backtest or replay can start a year or more ago
+  on any timeframe: older bars come from the history kept on this computer, so charts are no longer
+  held to the weeks the broker serves. Switching a replaying chart's timeframe keeps it in the
+  replay at the same moment, and a chart in a backtest never shows bars from after the replay clock.
+- **The AI agent arranges the charts around what it is looking at.** The timeframe it works on is
+  shown large, with the higher and lower timeframes stacked beside it, and when it moves to another
+  timeframe the charts glide to their new places. It can switch timeframes while it backtests; every
+  chart follows the replay clock.
+- **Faster replay and closed trades on the chart.** Replay and backtests play at up to 100x, and
+  each closed backtest trade is marked where it was entered and left, with its result in R.
+- **Zones for the AI agent.** It can list and mark the supply and demand zones on a chart. Backtests
+  on cTrader and exchange accounts fill orders from the bar archive, so they work across its full
+  history.
+- **Give the AI agent a strategy as a link.** Paste an article or a YouTube video and the agent reads
+  it (a video through its transcript), writes the rules on a strategy card, marks what the source
+  leaves open and asks you about each point. Edit any rule in place, approve the card, and press
+  Start run on the setup card, which shows the period (both ends included), charts, risk, budget
+  and an estimate of cost and time. The app opens a tab for the run, downloads any history the
+  period lacks and starts the backtest; a run always trades rules you approved. Its budget counts
+  the run's own spend, and a run paused at its budget can carry on with "Add and resume".
+- **The AI agent runs a backtest in front of you, from the chat.** Tell it a strategy and the period,
+  and it sets up the backtest, marks what the rules use, sets its watches and starts the run. The
+  charts play forward at a pace you can follow, a few bars a second, slower when price nears what
+  it watches or a trade is open. It draws the levels the strategy uses (such as the Asian high and
+  low), the chart tags every level a watch waits on, and each day's range shows as a line even on
+  days with no setup. Each time something it watches happens the run stops and the agent reads the
+  chart, trades or passes, and says why, all in the AI panel. A bar there shows
+  where the run is, its trades, win rate, result in R, drawdown and cost, with Pause, Resume and End
+  run. It asks you when the strategy leaves something open, and your messages during a run pause it
+  for an answer. A run survives restarting the app, paused.
+- **See the AI agent think.** Where the model shares its reasoning (reasoning models through
+  OpenRouter or a local server, and agents that send their thoughts), the panel shows it as it
+  thinks, folded away once it acts. Claude Code keeps its reasoning to itself when run by another
+  app, so with it the panel shows that it is thinking, then each step and its answer.
+- **The AI agent watches for its setups in a backtest.** Instead of stepping bar by bar, it says what
+  would make it look again (price reaching a zone it marked, a sweep of the Asian low, RSI below 30
+  on 15 minute bars, a 4 hour trend turning) with a note to itself, and the backtest plays on until
+  one fires, a trade opens or closes, or a new trading day begins. The watches are listed in the AI
+  panel, where you can remove one, and tagged on the chart; Next Wake in the backtest controls plays
+  on to the next one.
 - **The AI agent backtests and researches strategies.** Give it your strategy points and it tests
   the signals over all loaded history in seconds, walks forward bar by bar on a simulated account
   with bar replay, and reports in R (expectancy, profit factor, SQN, drawdown, by side, weekday and
@@ -41,52 +107,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   chart, measures how price behaves around the indicator, backtests rules that use the
   indicator's own levels for stops, targets and end-of-session exits, and writes a full-time
   trader's plan with the evidence behind each rule.
-- **The study reads indicators and price action, and tests swing trades.** The AI agent can measure
-  setups built on moving averages, RSI and standard deviation (on the chart's timeframe or on 15
-  minute, hourly, 4 hour or daily bars), VWAP for the day, week, London and New York with bands,
-  and Saty ATR levels; on order blocks as supply and demand zones, fair value gaps, the latest
-  swing with its Fibonacci retracements and extensions, equal highs and lows as resting liquidity,
-  and sweeps of any level. Trades can be held for up to 20 trading days as swing trades, not only
-  closed by the end of the day.
-- **Study page** (<kbd>Ctrl</kbd>+<kbd>6</kbd>). See which markets' history is kept on this computer
-  and how far back it goes, download more by name and timeframe, and read what the AI agent has
-  learned about each market: its character, and the setups that held up, each with the
-  measurement behind it, how sure it is after every test tried on that market, and the filters that
-  strengthen or weaken it. The agent only writes numbers the study measured itself.
-- **The exam.** Each market's last six months are locked away the first time the study touches it,
-  and nothing in the study ever reads them. Under a market's book, Run the exam measures every setup
-  again on those months and shows whether it held, and how the book's proven trade setups would have
-  traded there. The AI agent never sees the exam, so it cannot tune the book to pass it.
-- **Setups are watched for decay, and books can be re-studied.** Under Today, each setup shows how it
-  has done since it was written into the book, and is flagged as drifting when that record leans
-  clearly toward no edge. Re-study keeps the book as it stands as a numbered version, retires the
-  drifting setups, moves the exam to the last six months and has the AI agent measure the book
-  again; the page says when a re-study is due.
-- **Each studied market's book on today's bars.** The Study page shows which setups have armed
-  today and when, which of their conditions hold now, and an armed trade's entry, stop and target,
-  updated every minute. Turn on "Notify me when a setup arms" and, while the app runs, you get a
-  notice in the app and, if you choose, a message to Telegram, Discord or Slack (Study setups arming
-  in your notification targets). The AI agent reads the same view before giving a view on a market
-  it has studied.
-- **The AI agent takes the exam itself.** Day by day on the locked months, it sees each market blind
-  with its book as it stands at the London and New York opens, and decides which of the book's
-  trades to take or pass and whether to trade on its own read. The Study page shows whether its
-  judgement beat the book traded mechanically and passing at random as often, and how its forecasts
-  compared with simply knowing how often each outcome happens. Set how many exam days a study run
-  takes on the Study page.
-- **Study runs.** On the Study page, pick markets, days of screen time and a budget, and the AI
-  agent studies them unattended: each market's character, then day after day of screen time, then
-  it measures what it noticed on every archived day and writes the market's book from what held up.
-  You can watch what it is doing and what it has cost, pause, resume with a higher budget, or
-  cancel. A run never starts again by itself after the app closes, and the agent gets the study
-  tools only, never a live chart, so the most recent months stay unseen.
-- **The AI agent studies a market day by day without hindsight.** It works through 80 days drawn
-  from before the last six months, which stay untouched for testing what it learned. Most days are
-  blind: the market, the dates and the price level are hidden. At the London and New York opens it
-  commits to a plan and odds for where the day closes, then sees the day unfold and writes down what
-  pointed to it. The Study page shows how its forecasts scored against simply knowing how often each
-  outcome happens, and checks on days shown with their real dates that it is reading the charts
-  rather than remembering them.
 - **Backtests are marked as simulated everywhere** (top bar, charts, positions, status bar and
   message log), and Backtest mode hides the live account, trading tools and activity indicators.
   Backtest orders are never sent to the broker, journaled or copied.
