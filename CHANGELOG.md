@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   application (from openapi.ctrader.com) through cTrader ID: charts with live quotes and bars,
   Market Watch, market and pending orders with stop loss and take profit, closing and history.
   The sign-in stays on your computer and can be saved securely.
+- **A scale settings button on every chart**, in the corner under the price scale as in
+  TradingView. It opens a small menu: auto and reset, invert, regular, percent, indexed and
+  logarithmic scales, and the last price, countdown and indicator labels.
 - Alt+H, Alt+J, Alt+V and Alt+C put a horizontal line, horizontal ray, vertical line or cross line
   under the pointer at once, without a click. Away from the chart they pick the tool up as before.
 

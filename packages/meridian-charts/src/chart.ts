@@ -22,6 +22,7 @@ import { ObjectTree } from './ui/object-tree';
 import { ReplayBar } from './ui/replay-bar';
 import { StyleBar } from './ui/stylebar';
 import { ensureStyles, element, isTag } from './ui/styles';
+import { iconSvg } from './ui/icons';
 import { candleWidths } from './core/candles';
 import { foldPrice, mergeLiveBar, type LivePrice } from './core/live';
 import { DrawingToolbar, type CursorMode, type MagnetMode } from './ui/toolbar';
@@ -512,6 +513,14 @@ export class MeridianChart {
     this.canvas = element('canvas', 'mc-canvas', this.main);
     this.context = this.canvas.getContext('2d')!;
     this.panes = [this.makePane('price', 3)];
+    // As in TradingView: the corner under the price axis opens the price scale's options.
+    const scaleButton = element('button', 'mc-settings-button', this.main);
+    scaleButton.type = 'button';
+    scaleButton.title = 'Scale settings';
+    scaleButton.setAttribute('aria-label', 'Scale settings');
+    scaleButton.setAttribute('aria-haspopup', 'menu');
+    scaleButton.innerHTML = iconSvg('settings', 18);
+    scaleButton.addEventListener('click', () => this.openScaleSettings());
 
     this.toolbar = new DrawingToolbar(this.root, this.main, {
       selectTool: (type) => this.applyTool(type, true),
@@ -1919,6 +1928,24 @@ export class MeridianChart {
       separator,
       { label: 'Settings…', icon: 'settings', action: () => this.openChartSettings() },
     ];
+  }
+
+  // The corner button's pop-up: the price scale's menu with the scale's labels, opening upwards
+  // from the corner (the menu is fitted inside the chart).
+  private openScaleSettings(): void {
+    this.closeMenu?.();
+    this.closeTextEditor(true);
+    const settings = this.chartSettings;
+    const toggle = (key: 'isCountdownShown' | 'isLastPriceLabelShown' | 'isLastPriceLineShown' | 'isStudyLabelsShown', label: string): MenuEntry => ({ label, isChecked: settings[key], action: () => this.setSettings({ [key]: !settings[key] }) });
+    const entries = this.scaleMenu(this.panes[0]);
+    const labels: MenuEntry[] = [
+      toggle('isLastPriceLabelShown', 'Last price label'),
+      toggle('isLastPriceLineShown', 'Last price line'),
+      toggle('isCountdownShown', 'Countdown to bar close'),
+      toggle('isStudyLabelsShown', 'Indicator value labels'),
+      separator,
+    ];
+    this.closeMenu = openMenu(this.root, this.root.clientWidth, this.root.clientHeight, [...entries.slice(0, -1), ...labels, { label: 'More settings…', icon: 'settings', action: () => this.openChartSettings() }]);
   }
 
   // TradingView's menu for a drawing: templates, visual order and interval visibility, then the

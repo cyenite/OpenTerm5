@@ -41,6 +41,8 @@ const css = `
 .mc-favorites-handle:active { cursor: grabbing; }
 .mc-favorites-handle svg { width: 24px; height: 24px; margin: 0 -5px; }
 
+.mc-settings-button { position: absolute; right: 0; bottom: 0; z-index: 3; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; border-radius: 4px; background: transparent; color: var(--mc-icon); cursor: pointer; box-shadow: none; min-height: 0; }
+.mc-settings-button:hover { background: var(--mc-hover); color: var(--mc-text); }
 .mc-legend { position: absolute; left: 8px; z-index: 3; display: flex; flex-direction: column; gap: 2px; max-width: calc(100% - 90px); pointer-events: none; }
 .mc-legend-row { display: flex; align-items: center; gap: 6px; height: 20px; padding: 0 4px; border-radius: 4px; white-space: nowrap; pointer-events: auto; font-size: 12px; }
 .mc-legend-row.is-title { font-size: 13px; }
