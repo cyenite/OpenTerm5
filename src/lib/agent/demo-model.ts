@@ -126,5 +126,6 @@ export function levelProblem(isLong: boolean, at: number, stop: number, target: 
   return null;
 }
 
-// A stop only ever moves toward profit: tightened or to break-even, never widened.
-export const isWiderStop = (isLong: boolean, current: number, next: number) => current > 0 && (isLong ? next < current : next > current);
+// A stop only ever moves toward profit: tightened or to break-even, never widened. Taking a stop away
+// (0, as the broker writes no stop) is the widest move of all.
+export const isWiderStop = (isLong: boolean, current: number, next: number) => current > 0 && (!(next > 0) || (isLong ? next < current : next > current));

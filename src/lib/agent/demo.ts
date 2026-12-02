@@ -289,8 +289,9 @@ export async function demoStateTool() {
   };
 }
 
+// Every price the agent gives must be a real one: a stop or target of 0 would mean none to the broker.
 function number(value: unknown, name: string): number {
-  return typeof value === 'number' && Number.isFinite(value) ? value : refuse(`${name} must be a price.`);
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : refuse(`${name} must be a price above 0.`);
 }
 
 function reasonOf(args: Args): string {

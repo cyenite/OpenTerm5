@@ -44,4 +44,7 @@ test('stops and targets sit on their sides, and a stop never widens', () => {
   assert.equal(isWiderStop(true, 1.1730, 1.1750), false, 'up to break-even is fine');
   assert.equal(isWiderStop(false, 1.1770, 1.1780), true);
   assert.equal(isWiderStop(true, 0, 1.1700), false, 'no stop yet');
+  assert.equal(isWiderStop(false, 1.1770, 0), true, 'taking a short\'s stop away widens it');
+  assert.equal(isWiderStop(true, 1.1730, 0), true, 'taking a long\'s stop away widens it');
+  assert.equal(isWiderStop(true, 1.1730, Number.NaN), true);
 });
