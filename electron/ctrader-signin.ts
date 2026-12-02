@@ -21,9 +21,9 @@ export function grantCode(parent: BrowserWindow | undefined, clientId: string, r
     // The window only ever goes to https pages (cTrader ID and the identity provider it sends to)
     // and to the redirect, which is caught below before it loads.
     const isAllowed = (address: string) => isSecureAddress(address) || redirectResult(address, redirectUri) !== null;
-    for (const kind of ['will-navigate', 'will-redirect'] as const) {
-      child.webContents.on(kind, (event, address) => { if (!isAllowed(address)) event.preventDefault(); });
-    }
+    const guard = (event: Electron.Event, address: string) => { if (!isAllowed(address)) event.preventDefault(); };
+    child.webContents.on('will-navigate', guard);
+    child.webContents.on('will-redirect', guard);
     // An identity provider may sign in through a pop-up, which stays in the same sandboxed session.
     child.webContents.setWindowOpenHandler(({ url }) => isSecureAddress(url)
       ? { action: 'allow', overrideBrowserWindowOptions: { parent: child, autoHideMenuBar: true, webPreferences: preferences } }
