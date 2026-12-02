@@ -14,7 +14,7 @@ interface AccountsState {
 }
 
 const credentialState = (profile: AccountProfile) => {
-  const name = isExchangePlatform(profile.platform) ? 'API secret' : 'Password';
+  const name = profile.platform === 'ctrader' ? 'cTrader sign-in' : isExchangePlatform(profile.platform) ? 'API secret' : 'Password';
   return profile.isPasswordSaved ? `${name} saved securely` : profile.hasPassword ? `${name} in memory` : `${name} required`;
 };
 

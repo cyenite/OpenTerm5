@@ -88,6 +88,29 @@ test('exchange profiles keep the key pair as their secret and rebuild exchange c
   assert.deepEqual(again.credentials(futures.id), { platform: 'binance', environment: 'mainnet', apiKey: 'binance-key', apiSecret: 'binance-secret' });
 });
 
+test('cTrader profiles keep the app and grant tokens as their secret, and every profile of a grant takes refreshed tokens', async () => {
+  let stored: unknown;
+  const registry = new AccountRegistry(cipher, async (profiles) => { stored = profiles; });
+  const tokens = { clientId: 'app-id', clientSecret: 'app-secret', accessToken: 'access-1', refreshToken: 'refresh-1', expiresAt: 1_800_000_000_000 };
+  const demo = { ...account, login: 5123, server: 'IC Markets cTrader Demo', company: 'IC Markets' };
+  const live = { ...account, login: 777, server: 'IC Markets cTrader Live', company: 'IC Markets', tradeMode: 'real' as const };
+  const first = await registry.rememberCTrader(demo, { platform: 'ctrader', environment: 'demo', accountId: 9001, ...tokens }, 'Study', true);
+  const second = await registry.rememberCTrader(live, { platform: 'ctrader', environment: 'live', accountId: 9002, ...tokens });
+  assert.deepEqual([first.id, first.platform, first.webEndpoint, second.id], ['ctrader:demo|5123', 'ctrader', 'wss://demo.ctraderapi.com:5035', 'ctrader:live|777']);
+  assert.equal(platformOf(first.id), 'ctrader');
+  assert.ok(!JSON.stringify(stored).includes('access-1') && !JSON.stringify(stored).includes('app-secret'));
+  assert.throws(() => registry.unlock(first.id, 'x'), /cTrader ID/);
+  const previous = { platform: 'ctrader' as const, environment: 'demo' as const, accountId: 9001, ...tokens };
+  await registry.replaceCTraderTokens(previous, { ...previous, accessToken: 'access-2', refreshToken: 'refresh-2', expiresAt: 1_900_000_000_000 });
+  assert.deepEqual(registry.credentials(second.id), { platform: 'ctrader', environment: 'live', accountId: 9002, ...tokens, accessToken: 'access-2', refreshToken: 'refresh-2', expiresAt: 1_900_000_000_000 }, 'the unsaved profile in memory too');
+  const restarted = new AccountRegistry(cipher, async () => {});
+  restarted.load(stored);
+  assert.deepEqual(restarted.credentials(first.id), { platform: 'ctrader', environment: 'demo', accountId: 9001, ...tokens, accessToken: 'access-2', refreshToken: 'refresh-2', expiresAt: 1_900_000_000_000 });
+  assert.equal(restarted.credentials(second.id), undefined);
+  assert.throws(() => restarted.checkSyncedSecret(first.id, { secret: JSON.stringify({ apiKey: 'a', apiSecret: 'b' }), savedAt: 1 }), /cTrader/);
+  assert.doesNotThrow(() => restarted.checkSyncedSecret(first.id, { secret: JSON.stringify({ ...tokens, accountId: 9001 }), savedAt: 1 }));
+});
+
 test('profiles saved before platforms existed load as MetaTrader 5 accounts', async () => {
   let stored: unknown;
   const registry = new AccountRegistry(cipher, async (profiles) => { stored = profiles; });

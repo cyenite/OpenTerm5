@@ -1,9 +1,10 @@
 import type { Bar as ChartBar, DataProvider } from '@meridian/charts';
-import type { Bar } from '../../shared/protocol';
+import type { Bar, Timeframe } from '../../shared/protocol';
 import { fromChartTimeframe, isSecondsTimeframe, timeframeSeconds, type ChartTimeframe } from './mt5-timeframes';
 import { log, session, terminal } from './session';
 import { TickBarBook } from './tick-bars';
 
+const PAGE_BARS = 5000;
 const HISTORY_BARS = 2000;
 const MAX_HISTORY_BARS = 20000;
 
@@ -42,6 +43,21 @@ function timeframeOf(value: string): ChartTimeframe {
 
 const isBefore = (bar: ChartBar, to: number | undefined) => to === undefined || bar.time < to;
 
+// cTrader answers at most PAGE_BARS bars before a time, so a deeper load walks back page by page.
+async function pagedBars(symbol: string, timeframe: Timeframe, limit: number, before: number | undefined): Promise<ChartBar[]> {
+  const pages: ChartBar[][] = [];
+  let to = before === undefined ? undefined : Math.ceil(before / 1000);
+  for (let left = limit; left > 0;) {
+    const count = Math.min(left, PAGE_BARS);
+    const page = await terminal.request('rates.get', { symbol, timeframe, count, ...(to === undefined ? {} : { to }) });
+    if (page.length) pages.unshift(page.map(toChartBar));
+    if (page.length < count) break;
+    left -= page.length;
+    to = page[0].time;
+  }
+  return pages.flat();
+}
+
 export const mt5Provider: DataProvider = {
   async getBars(ticker, chartTimeframe, range) {
     const timeframe = timeframeOf(chartTimeframe);
@@ -57,6 +73,7 @@ export const mt5Provider: DataProvider = {
     const since = range.to ? Math.max(0, Math.ceil((Date.now() - range.to) / 1000 / seconds)) : 0;
     const count = Math.min(MAX_HISTORY_BARS, since + limit);
     try {
+      if (session.get().status?.mode === 'ctrader') return (await pagedBars(ticker, timeframe, limit, range.to)).filter((bar) => isBefore(bar, range.to));
       const bars = (await terminal.request('rates.get', { symbol: ticker, timeframe, count })).map(toChartBar);
       return bars.filter((bar) => isBefore(bar, range.to)).slice(-limit);
     } catch (error) {

@@ -1,4 +1,4 @@
-import { exchangeEnvironment, exchangeEnvironments, isExchangePlatform, platforms, type Account, type AccountProfile, type ExchangeCredentials, type ExchangeEnvironmentInfo, type ExchangePlatform, type Platform } from '../shared/protocol';
+import { ctraderEnvironment, ctraderEnvironments, exchangeEnvironment, exchangeEnvironments, isExchangePlatform, platforms, type Account, type AccountProfile, type CTraderCredentials, type ExchangeCredentials, type ExchangeEnvironmentInfo, type ExchangePlatform, type Platform } from '../shared/protocol';
 import { parseSettings } from './connection-settings';
 import type { SessionCredentials } from './session-pool';
 
@@ -23,7 +23,19 @@ export interface ProfileChange<T> {
 
 const MAX_SECRET_LENGTH = 8192;
 
-export const exchangeAccountId = (platform: ExchangePlatform, environment: string, login: number) => `${platform}:${environment}|${login}`;
+export const exchangeAccountId = (platform: Exclude<Platform, 'mt5'>, environment: string, login: number) => `${platform}:${environment}|${login}`;
+
+// What a cTrader profile keeps as its secret: the user's Open API app and the grant's tokens.
+type CTraderSecret = Omit<CTraderCredentials, 'platform' | 'environment'>;
+
+function ctraderSecretOf(secret: string): CTraderSecret {
+  const parsed = (() => { try { return JSON.parse(secret) as Record<string, unknown>; } catch { return null; } })();
+  const texts = ['clientId', 'clientSecret', 'accessToken', 'refreshToken'] as const;
+  if (!parsed || !texts.every((key) => typeof parsed[key] === 'string' && parsed[key]) || !Number.isSafeInteger(parsed.accountId) || !Number.isFinite(parsed.expiresAt)) throw new Error('Invalid saved cTrader sign-in.');
+  return { clientId: parsed.clientId as string, clientSecret: parsed.clientSecret as string, accountId: parsed.accountId as number, accessToken: parsed.accessToken as string, refreshToken: parsed.refreshToken as string, expiresAt: parsed.expiresAt as number };
+}
+
+const ctraderSecret = ({ clientId, clientSecret, accountId, accessToken, refreshToken, expiresAt }: CTraderCredentials) => JSON.stringify({ clientId, clientSecret, accountId, accessToken, refreshToken, expiresAt });
 
 export const platformOf = (accountId: string): Platform => platforms.find((item) => item.key !== 'mt5' && accountId.startsWith(`${item.key}:`))?.key ?? 'mt5';
 
@@ -52,14 +64,15 @@ export class AccountRegistry {
     const { login, name, label, server, company, tradeMode, lastUsed, encryptedPassword, secretSavedAt, ...rest } = item as Record<string, unknown>;
     const platform = platforms.find((candidate) => candidate.key === (rest.platform ?? 'mt5'))?.key;
     if (!platform) throw new Error('Invalid saved account.');
-    const webEndpoint = isExchangePlatform(platform) ? this.environmentOf(platform, rest.webEndpoint).restUrl : parseSettings(item as { webEndpoint?: string }).webEndpoint;
+    const webEndpoint = platform === 'ctrader' ? this.ctraderEnvironmentOf(rest.webEndpoint).url : isExchangePlatform(platform) ? this.environmentOf(platform, rest.webEndpoint).restUrl : parseSettings(item as { webEndpoint?: string }).webEndpoint;
     if (!Number.isSafeInteger(login) || (login as number) <= 0 || !['demo', 'real', 'contest'].includes(tradeMode as string) ||
       ![name, label, server, company].every((field) => typeof field === 'string' && field.length <= 512) ||
       !Number.isFinite(lastUsed) || (encryptedPassword !== undefined && typeof encryptedPassword !== 'string') ||
       (secretSavedAt !== undefined && !(Number.isFinite(secretSavedAt) && (secretSavedAt as number) >= 0))) {
       throw new Error('Invalid saved account.');
     }
-    const id = isExchangePlatform(platform) ? exchangeAccountId(platform, this.environmentOf(platform, webEndpoint).key, login as number) : this.key(webEndpoint, login as number);
+    const id = platform === 'ctrader' ? exchangeAccountId(platform, this.ctraderEnvironmentOf(webEndpoint).key, login as number)
+      : isExchangePlatform(platform) ? exchangeAccountId(platform, this.environmentOf(platform, webEndpoint).key, login as number) : this.key(webEndpoint, login as number);
     return {
       id, platform, login: login as number, name: name as string, label: label as string, server: server as string, company: company as string, webEndpoint,
       tradeMode: tradeMode as AccountProfile['tradeMode'], lastUsed: lastUsed as number,
@@ -124,6 +137,10 @@ export class AccountRegistry {
     const profile = this.profiles.find((candidate) => candidate.id === id);
     if (!profile) throw new Error('The secret belongs to an account this computer does not have yet.');
     if (typeof secret !== 'string' || !secret || secret.length > MAX_SECRET_LENGTH || !Number.isFinite(savedAt) || savedAt! < 0) throw new Error('Invalid synced secret.');
+    if (profile.platform === 'ctrader') {
+      ctraderSecretOf(secret);
+      return;
+    }
     if (!isExchangePlatform(profile.platform)) return;
     const parsed = (() => { try { return JSON.parse(secret) as unknown; } catch { return null; } })() as { apiKey?: unknown; apiSecret?: unknown } | null;
     if (typeof parsed?.apiKey !== 'string' || typeof parsed.apiSecret !== 'string' || !parsed.apiKey || !parsed.apiSecret) throw new Error('Invalid synced API key.');
@@ -219,10 +236,58 @@ export class AccountRegistry {
     return this.get(id);
   }
 
+  // A cTrader sign-in for one account, kept like an exchange key pair. The tokens change when they
+  // are refreshed (`replaceCTraderTokens`), so the newest ones are what a later sign-in uses.
+  async rememberCTrader(account: Account, credentials: CTraderCredentials, label?: string, isPasswordSaved = false): Promise<AccountProfile> {
+    const environment = this.ctraderEnvironmentOf(ctraderEnvironment(credentials.environment)?.url);
+    const id = exchangeAccountId('ctrader', environment.key, account.login);
+    if (isPasswordSaved && !this.cipher.canEncrypt()) throw new Error('Secure storage is unavailable. The cTrader sign-in was not saved.');
+    const secret = ctraderSecret(credentials);
+    const existing = this.profiles.find((profile) => profile.id === id);
+    const profile: StoredProfile = {
+      id, platform: 'ctrader', name: account.name, label: label?.trim() || existing?.label || `${account.server} ${account.login}`,
+      server: account.server, company: account.company, webEndpoint: environment.url, tradeMode: account.tradeMode,
+      login: account.login, lastUsed: Date.now(),
+      ...(isPasswordSaved ? this.secretFields(existing, secret) : {}),
+    };
+    const profiles = [...this.profiles.filter((item) => item.id !== id), profile];
+    await this.persist(profiles);
+    this.profiles = profiles;
+    this.passwords.set(id, secret);
+    return this.get(id);
+  }
+
+  // A refresh invalidates the tokens it replaced, and every account of the same grant holds them,
+  // so each such profile takes the new ones; a saved one is stamped now, so sync spreads the newest.
+  async replaceCTraderTokens(previous: CTraderCredentials, next: CTraderCredentials): Promise<void> {
+    const matches = (secret: string | null | undefined) => {
+      if (!secret) return false;
+      try {
+        const stored = ctraderSecretOf(secret);
+        return stored.clientId === previous.clientId && stored.refreshToken === previous.refreshToken;
+      } catch { return false; }
+    };
+    const replaced = (secret: string) => JSON.stringify({ ...ctraderSecretOf(secret), accessToken: next.accessToken, refreshToken: next.refreshToken, expiresAt: next.expiresAt });
+    let isChanged = false;
+    const profiles = this.profiles.map((profile): StoredProfile => {
+      if (profile.platform !== 'ctrader' || !profile.encryptedPassword) return profile;
+      const secret = this.tryDecrypt(profile.encryptedPassword);
+      if (!matches(secret)) return profile;
+      isChanged = true;
+      return { ...profile, encryptedPassword: this.cipher.encrypt(replaced(secret!)), secretSavedAt: Date.now() };
+    });
+    if (isChanged) {
+      await this.persist(profiles);
+      this.profiles = profiles;
+    }
+    for (const [id, secret] of this.passwords) if (this.profiles.find((profile) => profile.id === id)?.platform === 'ctrader' && matches(secret)) this.passwords.set(id, replaced(secret));
+  }
+
   credentials(id: string): SessionCredentials | undefined {
     const profile = this.get(id);
     const secret = this.password(id);
     if (!secret) return undefined;
+    if (profile.platform === 'ctrader') return { platform: 'ctrader', environment: this.ctraderEnvironmentOf(profile.webEndpoint).key, ...ctraderSecretOf(secret) };
     if (!isExchangePlatform(profile.platform)) return { platform: 'mt5', login: profile.login, password: secret, endpoint: profile.webEndpoint };
     const { apiKey, apiSecret } = JSON.parse(secret) as { apiKey: string; apiSecret: string };
     return { platform: profile.platform, environment: this.environmentOf(profile.platform, profile.webEndpoint).key, apiKey, apiSecret } as ExchangeCredentials;
@@ -231,7 +296,9 @@ export class AccountRegistry {
   // Keeps a password in memory for background sessions (copier, webhooks) without
   // persisting it; saving remains an explicit choice made at login.
   unlock(id: string, password: string): void {
-    if (this.get(id).platform !== 'mt5') throw new Error('Connect this exchange account once from Trading Accounts to enter its API key.');
+    const { platform } = this.get(id);
+    if (platform === 'ctrader') throw new Error('Connect this cTrader account once from Trading Accounts to sign in with cTrader ID.');
+    if (platform !== 'mt5') throw new Error('Connect this exchange account once from Trading Accounts to enter its API key.');
     if (!password) throw new Error('Enter the account password.');
     this.passwords.set(id, password);
   }
@@ -245,6 +312,12 @@ export class AccountRegistry {
   }
 
   private key(endpoint: string, login: number): string { return `${endpoint}|${login}`; }
+
+  private ctraderEnvironmentOf(url: unknown): (typeof ctraderEnvironments)[number] {
+    const environment = ctraderEnvironments.find((item) => item.url === url);
+    if (!environment) throw new Error('Invalid saved account.');
+    return environment;
+  }
 
   private environmentOf(platform: ExchangePlatform, restUrl: unknown): ExchangeEnvironmentInfo {
     const environment = (exchangeEnvironments[platform] as readonly ExchangeEnvironmentInfo[]).find((item) => item.restUrl === restUrl);

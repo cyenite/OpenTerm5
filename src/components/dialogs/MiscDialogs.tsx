@@ -8,6 +8,7 @@ import { closeDialog } from '../../lib/workspace';
 import { Dialog } from './Dialog';
 import { BrokerServerField } from './BrokerServerField';
 import { ExchangeLoginForm } from './ExchangeLoginForm';
+import { CTraderLoginForm } from './CTraderLoginForm';
 import { JournalingPlatformField } from '../journaling/JournalingPlatformField';
 import { UpdateOptionsField } from '../updates/UpdateOptionsField';
 import { SigningIn } from '../ui/SigningIn';
@@ -163,7 +164,7 @@ export function LoginDialog({ profileId }: { profileId?: string }) {
             {platforms.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
           </select>
         </label>
-      {isExchangePlatform(platform) ? <ExchangeLoginForm key={platform} platform={platform} profile={profile} /> : <form
+      {platform === 'ctrader' ? <CTraderLoginForm profile={profile} /> : isExchangePlatform(platform) ? <ExchangeLoginForm key={platform} platform={platform} profile={profile} /> : <form
         className="order-form"
         onSubmit={(event) => {
           event.preventDefault();
