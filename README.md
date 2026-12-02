@@ -3,7 +3,8 @@
 <h1 align="center">OpenTerm5</h1>
 
 <p align="center">
-  <strong>Your MetaTrader 5, cTrader, Bybit and Binance accounts, in a terminal you'll actually enjoy using.</strong><br>
+  <strong>One trading terminal for MetaTrader 5, cTrader, Bybit and Binance.</strong><br>
+  Your forex, CFD, prop firm and crypto accounts side by side, in a terminal you'll actually enjoy using.<br>
   Open source. Runs natively on Linux, macOS and Windows. No Wine, no VM, no excuses.
 </p>
 
@@ -25,10 +26,11 @@
 
 ![OpenTerm5 trading workspace with an EURUSD chart, moving averages, RSI, live positions drawn on the chart and the Toolbox](docs/images/screenshots/trading.png)
 
-OpenTerm5 connects straight to your broker's MT5 trading servers, to cTrader through its Open API, and
-to Bybit and Binance through theirs. It gives you the desktop workflow you
-already know: Market Watch, charts, the Toolbox, one-click trading. Then it keeps going. The tools traders
-usually pay for as Expert Advisors, VPS add-ons or monthly subscriptions come built in:
+OpenTerm5 is a multi-platform trading terminal. It connects straight to your broker's MetaTrader 5
+trading servers, to cTrader through its Open API, and to Bybit and Binance through theirs, and gives
+every account the same desktop workflow: Market Watch, charts, the Toolbox, one-click trading. Then it
+keeps going. The tools traders usually pay for as Expert Advisors, VPS add-ons or monthly subscriptions
+come built in:
 
 - 📈 **Charts that feel like TradingView**, drawn by Meridian, OpenTerm5's own chart engine: 86 studies,
   82 drawing tools, layouts of up to 16 synced charts, bar replay, undo and redo, and drawings kept in

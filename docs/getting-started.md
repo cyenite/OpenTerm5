@@ -9,7 +9,7 @@ This guide takes you from a fresh download to your first chart and order.
 | Operating system | Windows 10 or later, macOS 12 or later, or a 64-bit Linux desktop (Ubuntu 22.04 or later, Fedora 38 or later, or similar) |
 | Memory | 4 GB RAM (8 GB recommended with many charts) |
 | Network | A stable internet connection to your broker |
-| Account | An MT5 account with a broker that offers MT5 web trading |
+| Account | An MT5 account with a broker that offers MT5 web trading, a cTrader account, or a Bybit or Binance account |
 
 To save passwords on Linux you also need a Secret Service keyring, such as GNOME Keyring or KWallet.
 Most desktop environments include one.

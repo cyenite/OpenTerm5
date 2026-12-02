@@ -2,7 +2,7 @@
   "name": "openterm5",
   "productName": "OpenTerm5",
   "version": "1.3.0",
-  "description": "Open-source, cross-platform desktop trading terminal for MetaTrader 5 accounts, with a trade copier, risk-based orders and a webhook signal API.",
+  "description": "Open-source, cross-platform desktop trading terminal for MetaTrader 5, cTrader, Bybit and Binance accounts, with a trade copier, risk-based orders and a webhook signal API.",
   "keywords": [
     "trading",
     "metatrader",
