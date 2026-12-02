@@ -1,4 +1,4 @@
-import { BrowserWindow, session } from 'electron';
+import { BrowserWindow, session, type WebContents } from 'electron';
 import { grantUrl, isSecureAddress, redirectResult } from './ctrader-auth';
 
 // The cTrader ID session is kept, so granting another account later skips typing the password.
@@ -21,13 +21,18 @@ export function grantCode(parent: BrowserWindow | undefined, clientId: string, r
     // The window only ever goes to https pages (cTrader ID and the identity provider it sends to)
     // and to the redirect, which is caught below before it loads.
     const isAllowed = (address: string) => isSecureAddress(address) || redirectResult(address, redirectUri) !== null;
-    const guard = (event: Electron.Event, address: string) => { if (!isAllowed(address)) event.preventDefault(); };
-    child.webContents.on('will-navigate', guard);
-    child.webContents.on('will-redirect', guard);
-    // An identity provider may sign in through a pop-up, which stays in the same sandboxed session.
-    child.webContents.setWindowOpenHandler(({ url }) => isSecureAddress(url)
-      ? { action: 'allow', overrideBrowserWindowOptions: { parent: child, autoHideMenuBar: true, webPreferences: preferences } }
-      : { action: 'deny' });
+    // The same limits follow into every pop-up, and pop-ups of pop-ups.
+    const restrict = (contents: WebContents) => {
+      const guard = (event: Electron.Event, address: string) => { if (!isAllowed(address)) event.preventDefault(); };
+      contents.on('will-navigate', guard);
+      contents.on('will-redirect', guard);
+      // An identity provider may sign in through a pop-up, which stays in the same sandboxed session.
+      contents.setWindowOpenHandler(({ url }) => isSecureAddress(url)
+        ? { action: 'allow', overrideBrowserWindowOptions: { parent: child, autoHideMenuBar: true, webPreferences: preferences } }
+        : { action: 'deny' });
+      contents.on('did-create-window', (popup) => restrict(popup.webContents));
+    };
+    restrict(child.webContents);
     // Google refuses sign-in from embedded browsers that name themselves (help.ctrader.com).
     child.webContents.setUserAgent(child.webContents.getUserAgent().replace(/\s(?:Electron|OpenTerm5|openterm5)\/\S+/g, ''));
     let isDone = false;
@@ -42,10 +47,12 @@ export function grantCode(parent: BrowserWindow | undefined, clientId: string, r
     browser.webRequest.onBeforeRequest({ urls: ['*://*/*'] }, (details, callback) => {
       // Only the sign-in window itself arriving at the redirect counts, never a frame, image or
       // script a page asks for.
-      const isArrival = details.resourceType === 'mainFrame' && details.webContentsId === child.webContents.id;
-      const outcome = isArrival ? redirectResult(details.url, redirectUri) : null;
+      // Nothing is ever sent to the redirect address, whichever window or frame asks: the code on it
+      // must not leave this computer.
+      const outcome = redirectResult(details.url, redirectUri);
       callback({ cancel: outcome !== null });
-      if (outcome) finish(outcome);
+      const isArrival = details.resourceType === 'mainFrame' && details.webContentsId === child.webContents.id;
+      if (outcome && isArrival) finish(outcome);
     });
     child.on('closed', () => finish({ error: 'The cTrader ID window was closed before access was granted.' }));
     child.loadURL(grantUrl(clientId, redirectUri)).catch((error: Error) => {
