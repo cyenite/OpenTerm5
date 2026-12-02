@@ -23,6 +23,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Chart menus keep ticks and icons in one column, so a tick sits next to its label.
 - Double-clicking a line that has no text opens its settings, where the Coordinates tab takes an
   exact price. A line or note that shows text still opens the text for editing.
 
@@ -31,7 +32,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Candles keep their wicks when the price scale is inverted (Alt+I). Only the bodies were drawn
   ([#76](https://github.com/cyenite/OpenTerm5/issues/76)).
 - The crosshair follows the pointer without trailing on charts with many indicators or drawings,
-  and on linked charts that mirror it. Moving the pointer no longer redraws the whole chart
+  on live charts, and on linked charts that mirror it. It is drawn on a layer of its own, so
+  moving the pointer no longer redraws the whole chart
   ([#76](https://github.com/cyenite/OpenTerm5/issues/76)).
 - The countdown to the bar's close shows on broker charts. It was measured against the broker
   server's clock as if it were this computer's, so on most brokers it was hidden below H4 and

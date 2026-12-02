@@ -379,7 +379,9 @@ export class MeridianChart {
   private readonly root: HTMLElement;
   private readonly main: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
-  private readonly context: CanvasRenderingContext2D;
+  private readonly overlay: HTMLCanvasElement;
+  private readonly overlayContext: CanvasRenderingContext2D;
+  private context: CanvasRenderingContext2D;
   private readonly toolbar: DrawingToolbar;
   private readonly styleBar: StyleBar;
   private readonly view: Window & typeof globalThis;
@@ -436,8 +438,6 @@ export class MeridianChart {
   private axisWidth = 64;
   private ratio = 1;
   private frame = 0;
-  private scene: HTMLCanvasElement | null = null;
-  private isSceneFresh = false;
   private isCrosshairFrame = false;
   private clockOffsetMs = 0;
   private generation = 0;
@@ -512,6 +512,9 @@ export class MeridianChart {
     this.main.setAttribute('aria-label', 'Price chart. Drag to scroll, use the mouse wheel or plus and minus to zoom.');
     this.canvas = element('canvas', 'mc-canvas', this.main);
     this.context = this.canvas.getContext('2d')!;
+    this.overlay = element('canvas', 'mc-canvas mc-overlay', this.main);
+    this.overlay.setAttribute('aria-hidden', 'true');
+    this.overlayContext = this.overlay.getContext('2d')!;
     this.panes = [this.makePane('price', 3)];
     // As in TradingView: the corner under the price axis opens the price scale's options.
     const scaleButton = element('button', 'mc-settings-button', this.main);
@@ -1517,6 +1520,10 @@ export class MeridianChart {
     const height = isDeviceCurrent ? device.height : Math.round(this.height * this.ratio);
     if (this.canvas.width !== width) this.canvas.width = width;
     if (this.canvas.height !== height) this.canvas.height = height;
+    this.overlay.style.width = this.canvas.style.width;
+    this.overlay.style.height = this.canvas.style.height;
+    if (this.overlay.width !== width) this.overlay.width = width;
+    if (this.overlay.height !== height) this.overlay.height = height;
     this.layout();
     this.render();
   }
@@ -1930,8 +1937,7 @@ export class MeridianChart {
     ];
   }
 
-  // The corner button's pop-up: the price scale's menu with the scale's labels, opening upwards
-  // from the corner (the menu is fitted inside the chart).
+  // The corner button's pop-up: the price scale's menu with the scale's labels.
   private openScaleSettings(): void {
     this.closeMenu?.();
     this.closeTextEditor(true);
@@ -1945,7 +1951,8 @@ export class MeridianChart {
       toggle('isStudyLabelsShown', 'Indicator value labels'),
       separator,
     ];
-    this.closeMenu = openMenu(this.root, this.root.clientWidth, this.root.clientHeight, [...entries.slice(0, -1), ...labels, { label: 'More settings…', icon: 'settings', action: () => this.openChartSettings() }]);
+    // Above the time axis, so the button stays clear and a second click cannot land on an item.
+    this.closeMenu = openMenu(this.root, this.root.clientWidth, this.root.clientHeight - TIME_AXIS_HEIGHT, [...entries.slice(0, -1), ...labels, { label: 'More settings…', icon: 'settings', action: () => this.openChartSettings() }], true);
   }
 
   // TradingView's menu for a drawing: templates, visual order and interval visibility, then the
@@ -3020,49 +3027,37 @@ export class MeridianChart {
 
   // ── Rendering ───────────────────────────────────────────────────────────
 
-  // A pointer move that changes nothing but the crosshair repaints it over a kept copy of the
-  // chart: painting every candle, study and drawing again for each move made the crosshair trail
-  // the pointer on busy charts, and on every linked chart mirroring it.
+  // The crosshair has a canvas of its own over the chart's. A pointer move that changes nothing
+  // else repaints only that: painting every candle, study and drawing again for each move made the
+  // crosshair trail the pointer, on this chart and on every linked chart mirroring it.
   private invalidate(isCrosshairOnly = false): void {
-    if (!isCrosshairOnly) {
-      this.isSceneFresh = false;
-      this.isCrosshairFrame = false;
-    } else if (!this.frame) {
-      this.isCrosshairFrame = true;
-    }
+    if (!isCrosshairOnly) this.isCrosshairFrame = false;
+    else if (!this.frame) this.isCrosshairFrame = true;
     if (this.frame) return;
     this.frame = this.view.requestAnimationFrame(() => {
       this.frame = 0;
       const isCrosshairFrame = this.isCrosshairFrame;
       this.isCrosshairFrame = false;
-      if (isCrosshairFrame && this.isSceneFresh && this.restoreScene()) {
-        this.paintCrosshair();
-        this.updateLegends();
-        return;
-      }
-      this.render(isCrosshairFrame);
+      if (!isCrosshairFrame) return this.render();
+      this.paintOverlay();
+      this.updateLegends();
     });
   }
 
-  private keepScene(): void {
-    const scene = this.scene ??= this.canvas.ownerDocument.createElement('canvas');
-    if (scene.width !== this.canvas.width) scene.width = this.canvas.width;
-    if (scene.height !== this.canvas.height) scene.height = this.canvas.height;
-    const context = scene.getContext('2d');
-    if (!context || !scene.width || !scene.height) return;
-    context.drawImage(this.canvas, 0, 0);
-    this.isSceneFresh = true;
-  }
-
-  private restoreScene(): boolean {
-    const scene = this.scene;
-    if (!scene || scene.width !== this.canvas.width || scene.height !== this.canvas.height) return false;
-    const ctx = this.context;
+  private paintOverlay(): void {
+    const chart = this.context;
+    const ctx = this.overlayContext;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(scene, 0, 0);
+    ctx.clearRect(0, 0, this.overlay.width, this.overlay.height);
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
-    ctx.font = this.scaleFont();
-    return true;
+    if (!this.plotWidth || !this.height) return;
+    // The crosshair's painters draw on `context`, which is this layer's while they run.
+    this.context = ctx;
+    try {
+      this.paintCrosshair();
+    } finally {
+      this.context = chart;
+    }
   }
 
   private studyValues(study: StudyState, index: number): StudyValue[] {
@@ -3131,8 +3126,7 @@ export class MeridianChart {
     return pane.scale.format(value, this.formatter(pane));
   }
 
-  private render(shouldKeepScene = false): void {
-    this.isSceneFresh = false;
+  private render(): void {
     const ctx = this.context;
     const colors = this.colors();
     const settings = this.chartSettings;
@@ -3268,8 +3262,7 @@ export class MeridianChart {
     }
     ctx.font = this.scaleFont();
     this.paintAxisTags();
-    if (shouldKeepScene) this.keepScene();
-    this.paintCrosshair();
+    this.paintOverlay();
     this.updateLegends();
     if (hasBars) this.pageHistory();
     this.emitVisibleRange();
