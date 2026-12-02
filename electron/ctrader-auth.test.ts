@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { exchangeCode, grantUrl, redirectResult } from './ctrader-auth';
+import { exchangeCode, grantUrl, isSecureAddress, redirectResult } from './ctrader-auth';
 
 test('the grant page asks for trading access to the registered redirect', () => {
   const url = new URL(grantUrl('1234_abc', 'http://localhost/openterm5/ctrader'));
@@ -33,4 +33,12 @@ test('the code is exchanged for tokens that expire after the lifetime cTrader gi
 test('a refused code reports cTrader\'s reason', async () => {
   const fetcher = async () => new Response(JSON.stringify({ errorCode: 'ACCESS_DENIED', description: 'Authorization code is expired' }), { status: 400 });
   await assert.rejects(exchangeCode({ clientId: 'id', clientSecret: 'secret' }, 'old', 'http://localhost/cb', fetcher), /Authorization code is expired/);
+});
+
+test('the sign-in window only goes to https addresses', () => {
+  assert.equal(isSecureAddress('https://id.ctrader.com/my/settings'), true);
+  assert.equal(isSecureAddress('http://id.ctrader.com/'), false);
+  assert.equal(isSecureAddress('file:///etc/passwd'), false);
+  assert.equal(isSecureAddress('javascript:alert(1)'), false);
+  assert.equal(isSecureAddress('not a url'), false);
 });
