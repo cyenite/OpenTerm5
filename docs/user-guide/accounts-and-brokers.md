@@ -1,7 +1,8 @@
 # Accounts and brokers
 
 OpenTerm5 works with MetaTrader 5 accounts at brokers that offer MT5 web trading. Most MT5 brokers do.
-It also connects to [Bybit](#bybit-accounts) Unified Trading Accounts with an API key.
+It also connects to [cTrader](#ctrader-accounts) accounts through cTrader ID, and to
+[Bybit](#bybit-accounts) and [Binance](#binance-accounts) accounts with an API key.
 
 ## Logging in
 
@@ -249,3 +250,37 @@ that:
   you the limit before sending.
 - **History covers the last three months**, which is what Binance keeps.
 - **Not available yet:** market depth, order expiry, close by, COIN-M contracts and Journaling sync.
+
+## cTrader accounts
+
+OpenTerm5 connects to cTrader demo and live accounts through the cTrader Open API. You sign in with
+cTrader ID in a window of its own, so OpenTerm5 never sees your cTrader password.
+
+### Creating an Open API application
+
+1. On [openapi.ctrader.com](https://openapi.ctrader.com), open **Applications** and create an
+   application. Spotware may need to approve a new application before it can be used.
+2. Open the application's **Credentials** and copy its client id and client secret.
+3. Add the redirect URI the login dialog shows (`http://localhost/openterm5/ctrader` unless you
+   change it) to the application. Nothing runs at that address; OpenTerm5 reads the sign-in from it.
+
+### Logging in
+
+Choose **File → Login to Trade Account**, set **Platform** to **cTrader**, and enter the client id,
+client secret and redirect URI. cTrader ID opens in its own window: sign in and allow access to the
+accounts you want to use here. Back in the dialog, pick the account (demo or live) and log in.
+
+If you allow view-only access, charts and history work and orders are refused. Sign in again and
+allow trading to place orders.
+
+Tick **Save the sign-in securely on this computer** to reconnect without cTrader ID next time. The
+application's credentials and the sign-in's tokens are kept in your OS keychain, like saved
+passwords.
+
+### How cTrader accounts differ
+
+- Charts, Market Watch, market and pending orders with stop loss and take profit, modifying stops,
+  closing, and order and deal history work as on an MT5 account.
+- cTrader stamps bars in UTC, so chart times are UTC whatever your broker's MT5 server would show.
+- The account's own symbols are listed as cTrader names them, which can differ from the same
+  broker's MT5 names.

@@ -1,3 +1,5 @@
+import { feedSymbol, isBrokerSymbol } from '../../../shared/feeds';
+
 // Study types of imported Pine scripts: the prefix and the script's local id.
 export const pineStudyPrefix = 'pine-';
 
@@ -87,6 +89,15 @@ export function pineSourceProblem(source: string): string | null {
 
 // Pine names a day 'D' or '1D' and seconds with 'S'; Meridian always counts ('1D') and writes
 // seconds as '5s'. Minutes are plain numbers in both.
+// The symbol a script's ticker id asks the host for. An exchange prefix (OANDA:EURUSD) is dropped
+// for the broker, but a data feed's prefix names the feed (HYPERLIQUID:BTC) and has to stay, or the
+// market is looked up at the broker. PineTS may also hand over the chart's market by its bare name
+// (BTC), which maps back to the chart's symbol.
+export function pineSymbolOf(tickerId: string, chartSymbol: string): string {
+  if (tickerId === chartSymbol || tickerId === feedSymbol(chartSymbol)) return chartSymbol;
+  return isBrokerSymbol(tickerId) ? tickerId.replace(/^[^:]*:/, '') : tickerId;
+}
+
 export function chartTimeframeOf(timeframe: string): string {
   const match = /^(\d*)([SDWM]?)$/i.exec(timeframe.trim());
   if (!match || !match[2]) return timeframe.trim();

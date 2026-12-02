@@ -22,6 +22,7 @@ import { ObjectTree } from './ui/object-tree';
 import { ReplayBar } from './ui/replay-bar';
 import { StyleBar } from './ui/stylebar';
 import { ensureStyles, element, isTag } from './ui/styles';
+import { iconSvg } from './ui/icons';
 import { candleWidths } from './core/candles';
 import { foldPrice, mergeLiveBar, type LivePrice } from './core/live';
 import { DrawingToolbar, type CursorMode, type MagnetMode } from './ui/toolbar';
@@ -378,7 +379,9 @@ export class MeridianChart {
   private readonly root: HTMLElement;
   private readonly main: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
-  private readonly context: CanvasRenderingContext2D;
+  private readonly overlay: HTMLCanvasElement;
+  private readonly overlayContext: CanvasRenderingContext2D;
+  private context: CanvasRenderingContext2D;
   private readonly toolbar: DrawingToolbar;
   private readonly styleBar: StyleBar;
   private readonly view: Window & typeof globalThis;
@@ -435,6 +438,8 @@ export class MeridianChart {
   private axisWidth = 64;
   private ratio = 1;
   private frame = 0;
+  private isCrosshairFrame = false;
+  private clockOffsetMs = 0;
   private generation = 0;
   private depth: number;
   private isPaging = false;
@@ -507,7 +512,18 @@ export class MeridianChart {
     this.main.setAttribute('aria-label', 'Price chart. Drag to scroll, use the mouse wheel or plus and minus to zoom.');
     this.canvas = element('canvas', 'mc-canvas', this.main);
     this.context = this.canvas.getContext('2d')!;
+    this.overlay = element('canvas', 'mc-canvas mc-overlay', this.main);
+    this.overlay.setAttribute('aria-hidden', 'true');
+    this.overlayContext = this.overlay.getContext('2d')!;
     this.panes = [this.makePane('price', 3)];
+    // As in TradingView: the corner under the price axis opens the price scale's options.
+    const scaleButton = element('button', 'mc-settings-button', this.main);
+    scaleButton.type = 'button';
+    scaleButton.title = 'Scale settings';
+    scaleButton.setAttribute('aria-label', 'Scale settings');
+    scaleButton.setAttribute('aria-haspopup', 'menu');
+    scaleButton.innerHTML = iconSvg('settings', 18);
+    scaleButton.addEventListener('click', () => this.openScaleSettings());
 
     this.toolbar = new DrawingToolbar(this.root, this.main, {
       selectTool: (type) => this.applyTool(type, true),
@@ -732,6 +748,14 @@ export class MeridianChart {
     const current = this.externalCrosshair;
     if (point?.time === current?.time && point?.price === current?.price) return;
     this.externalCrosshair = point && { time: point.time, price: point.price ?? null };
+    this.invalidate(true);
+  }
+
+  // How far the clock that stamps the bars runs ahead of UTC. A broker's server stamps bars with
+  // its own wall clock, and the countdown to the bar's close is measured against this computer's.
+  setClockOffset(offsetMs: number): void {
+    if (this.clockOffsetMs === offsetMs) return;
+    this.clockOffsetMs = offsetMs;
     this.invalidate();
   }
 
@@ -1496,6 +1520,10 @@ export class MeridianChart {
     const height = isDeviceCurrent ? device.height : Math.round(this.height * this.ratio);
     if (this.canvas.width !== width) this.canvas.width = width;
     if (this.canvas.height !== height) this.canvas.height = height;
+    this.overlay.style.width = this.canvas.style.width;
+    this.overlay.style.height = this.canvas.style.height;
+    if (this.overlay.width !== width) this.overlay.width = width;
+    if (this.overlay.height !== height) this.overlay.height = height;
     this.layout();
     this.render();
   }
@@ -1799,11 +1827,12 @@ export class MeridianChart {
     this.isShiftDown = event.shiftKey;
     this.hover = p;
     const drag = this.drag;
+    const hovered = this.hovered;
     if (drag) this.continueDrag(drag, p);
     else if (this.draft && this.tool) this.moveDraftAnchor(p);
     else this.updateHoverCursor(p);
     this.emitHover();
-    this.invalidate();
+    this.invalidate(!drag && !this.tool && !this.draft && !this.replay?.isSelecting && !hovered && !this.hovered);
   };
 
   private onPointerUp = (event: PointerEvent): void => {
@@ -1856,7 +1885,11 @@ export class MeridianChart {
     if (p.x >= this.plotWidth) { this.paneAt(p.y)?.scale.reset(); this.invalidate(); return; }
     const hit = this.hitDrawing(p);
     if (!hit) return;
-    if (toolDefinitions.get(hit.type)?.hasText && !hit.locked && !this.isLocked) this.editText(hit.id);
+    // Text is edited in place where the drawing shows some. A plain line opens its settings, where
+    // the Coordinates tab takes an exact price.
+    const definition = toolDefinitions.get(hit.type);
+    const hasShownText = !!definition?.hasText && (!!definition.defaultText || !!hit.text);
+    if (hasShownText && !hit.locked && !this.isLocked) this.editText(hit.id);
     else this.openDrawingSettings(hit.id);
   };
 
@@ -1902,6 +1935,24 @@ export class MeridianChart {
       separator,
       { label: 'Settings…', icon: 'settings', action: () => this.openChartSettings() },
     ];
+  }
+
+  // The corner button's pop-up: the price scale's menu with the scale's labels.
+  private openScaleSettings(): void {
+    this.closeMenu?.();
+    this.closeTextEditor(true);
+    const settings = this.chartSettings;
+    const toggle = (key: 'isCountdownShown' | 'isLastPriceLabelShown' | 'isLastPriceLineShown' | 'isStudyLabelsShown', label: string): MenuEntry => ({ label, isChecked: settings[key], action: () => this.setSettings({ [key]: !settings[key] }) });
+    const entries = this.scaleMenu(this.panes[0]);
+    const labels: MenuEntry[] = [
+      toggle('isLastPriceLabelShown', 'Last price label'),
+      toggle('isLastPriceLineShown', 'Last price line'),
+      toggle('isCountdownShown', 'Countdown to bar close'),
+      toggle('isStudyLabelsShown', 'Indicator value labels'),
+      separator,
+    ];
+    // Above the time axis, so the button stays clear and a second click cannot land on an item.
+    this.closeMenu = openMenu(this.root, this.root.clientWidth, this.root.clientHeight - TIME_AXIS_HEIGHT, [...entries.slice(0, -1), ...labels, { label: 'More settings…', icon: 'settings', action: () => this.openChartSettings() }], true);
   }
 
   // TradingView's menu for a drawing: templates, visual order and interval visibility, then the
@@ -2105,8 +2156,19 @@ export class MeridianChart {
   // character on some layouts.
   private altShortcut(event: KeyboardEvent): boolean {
     const tool = toolShortcuts[event.code];
-    if (tool && toolDefinitions.has(tool)) {
-      this.applyTool(tool, true);
+    const definition = tool ? toolDefinitions.get(tool) : undefined;
+    if (tool && definition) {
+      // As in TradingView, a one-point line lands under the pointer at once; anywhere else, and for
+      // tools that need more points, the shortcut picks the tool up.
+      const hover = this.hover;
+      const isOnPrice = !!hover && hover.x < this.plotWidth && this.paneAt(hover.y) === this.panes[0] && this.barList.length > 0;
+      if (hover && isOnPrice && definition.anchors === 1 && !definition.create && !this.draft && !this.replay?.isSelecting) {
+        this.applyTool(null, true);
+        this.commit(tool, [this.dataPoint(hover, true)], true);
+        this.invalidate();
+      } else {
+        this.applyTool(tool, true);
+      }
       return true;
     }
     switch (event.code) {
@@ -2965,12 +3027,37 @@ export class MeridianChart {
 
   // ── Rendering ───────────────────────────────────────────────────────────
 
-  private invalidate(): void {
+  // The crosshair has a canvas of its own over the chart's. A pointer move that changes nothing
+  // else repaints only that: painting every candle, study and drawing again for each move made the
+  // crosshair trail the pointer, on this chart and on every linked chart mirroring it.
+  private invalidate(isCrosshairOnly = false): void {
+    if (!isCrosshairOnly) this.isCrosshairFrame = false;
+    else if (!this.frame) this.isCrosshairFrame = true;
     if (this.frame) return;
     this.frame = this.view.requestAnimationFrame(() => {
       this.frame = 0;
-      this.render();
+      const isCrosshairFrame = this.isCrosshairFrame;
+      this.isCrosshairFrame = false;
+      if (!isCrosshairFrame) return this.render();
+      this.paintOverlay();
+      this.updateLegends();
     });
+  }
+
+  private paintOverlay(): void {
+    const chart = this.context;
+    const ctx = this.overlayContext;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.overlay.width, this.overlay.height);
+    ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
+    if (!this.plotWidth || !this.height) return;
+    // The crosshair's painters draw on `context`, which is this layer's while they run.
+    this.context = ctx;
+    try {
+      this.paintCrosshair();
+    } finally {
+      this.context = chart;
+    }
   }
 
   private studyValues(study: StudyState, index: number): StudyValue[] {
@@ -3175,7 +3262,7 @@ export class MeridianChart {
     }
     ctx.font = this.scaleFont();
     this.paintAxisTags();
-    this.paintCrosshair();
+    this.paintOverlay();
     this.updateLegends();
     if (hasBars) this.pageHistory();
     this.emitVisibleRange();
@@ -3312,9 +3399,12 @@ export class MeridianChart {
         const low = Math.round(scale.priceToY(bar.low) * ratio);
         const open = Math.round(scale.priceToY(bar.open) * ratio);
         const close = Math.round(scale.priceToY(bar.close) * ratio);
+        // An inverted scale puts the low above the high.
+        const upper = Math.min(high, low);
+        const lower = Math.max(high, low);
         if (isBars) {
           const tick = Math.max(wick, Math.floor(spacing * ratio * 0.35));
-          fill(bodyColor, wickLeft, high, wick, Math.max(wick, low - high));
+          fill(bodyColor, wickLeft, upper, wick, Math.max(wick, lower - upper));
           fill(bodyColor, wickLeft - tick, open - Math.floor(wick / 2), tick, wick);
           fill(bodyColor, wickLeft + wick, close - Math.floor(wick / 2), tick, wick);
           continue;
@@ -3323,8 +3413,8 @@ export class MeridianChart {
         const height = Math.max(border, Math.max(open, close) - top);
         const bottom = top + height;
         if (isWickVisible) {
-          fill(wickColor, wickLeft, high, wick, top - high);
-          fill(wickColor, wickLeft, bottom, wick, low - bottom);
+          fill(wickColor, wickLeft, upper, wick, top - upper);
+          fill(wickColor, wickLeft, bottom, wick, lower - bottom);
         }
         // Touching bodies split the columns at the bar boundaries, so rounding never overlaps two
         // candles or leaves a background column between them.
@@ -3763,7 +3853,7 @@ export class MeridianChart {
     const colors = this.colors();
     const color = bar.close >= bar.open ? colors.up : colors.down;
     const close = this.barList[this.barList.length - 1].close;
-    const remaining = settings.isCountdownShown && !this.replay && this.interval < timeUnits.DAY ? bar.time + this.interval - Date.now() : -1;
+    const remaining = settings.isCountdownShown && !this.replay && this.interval < timeUnits.DAY ? bar.time - this.clockOffsetMs + this.interval - Date.now() : -1;
     this.axisTag(pane, close, this.axisText(pane, close), color, remaining > 0 && remaining <= this.interval ? formatCountdown(remaining) : undefined);
   }
 

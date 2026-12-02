@@ -29,8 +29,11 @@ function renderMenu(host: HTMLElement, entries: readonly MenuEntry[], close: () 
     if (entry.isChecked !== undefined) item.setAttribute('aria-checked', String(entry.isChecked));
     item.disabled = !!entry.isDisabled;
     if (entry.isDisabled) item.style.opacity = '0.45';
-    if (hasChecks) element('span', 'mc-item-check', item).textContent = entry.isChecked ? '✓' : '';
-    if (hasIcons) element('span', 'mc-item-icon', item).innerHTML = entry.icon ? iconSvg(entry.icon, 24) : '';
+    // One leading column for both: a row has a tick or an icon, never the two, and a column each
+    // left a wide gap between the tick and its label.
+    if (hasIcons && entry.icon) element('span', 'mc-item-icon', item).innerHTML = iconSvg(entry.icon, 24);
+    else if (hasIcons) element('span', 'mc-item-icon is-check', item).textContent = entry.isChecked ? '✓' : '';
+    else if (hasChecks) element('span', 'mc-item-check', item).textContent = entry.isChecked ? '✓' : '';
     element('span', 'mc-item-label', item).textContent = entry.label;
     if (entry.shortcut) element('span', 'mc-item-key', item).textContent = entry.shortcut;
     if (entry.children) {
@@ -54,7 +57,8 @@ function fit(menu: HTMLElement, host: HTMLElement, x: number, y: number): void {
 }
 
 // A popup menu inside the chart, closed by a pick, a click elsewhere or Escape.
-export function openMenu(host: HTMLElement, x: number, y: number, entries: readonly MenuEntry[]): () => void {
+// `isAbove` opens it upwards, with its bottom edge at `y`.
+export function openMenu(host: HTMLElement, x: number, y: number, entries: readonly MenuEntry[], isAbove = false): () => void {
   let submenu: HTMLElement | null = null;
   let subOwner: HTMLElement | null = null;
   const openSub = (item: HTMLElement, children: readonly MenuEntry[]) => {
@@ -73,7 +77,7 @@ export function openMenu(host: HTMLElement, x: number, y: number, entries: reado
     fit(submenu, host, right + submenu.offsetWidth > box.width - 4 ? at.left - box.left - submenu.offsetWidth - 2 : right, at.top - box.top - 4);
   };
   const menu = renderMenu(host, entries, close, openSub);
-  fit(menu, host, x, y);
+  fit(menu, host, x, isAbove ? y - menu.offsetHeight : y);
   const onOutside = (event: PointerEvent) => {
     const target = event.target as Node;
     if (!menu.contains(target) && !submenu?.contains(target)) close();

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { chartTimeframeOf, pineSourceProblem, pineTimeframeOf, readPineHeader } from './pine-script';
+import { chartTimeframeOf, pineSourceProblem, pineSymbolOf, pineTimeframeOf, readPineHeader } from './pine-script';
 
 const body = 'indicator("Test", overlay = true)\nplot(close)';
 
@@ -26,4 +26,12 @@ test('only Pine v5 and v6 indicators without TradingView libraries can run', () 
 test('timeframes translate between Pine and the chart', () => {
   assert.deepEqual(['D', '1D', 'W', '3M', '60', '5S', ' 240 '].map(chartTimeframeOf), ['1D', '1D', '1W', '3M', '60', '5s', '240']);
   assert.deepEqual(['1D', '60', '5s'].map(pineTimeframeOf), ['1D', '60', '5S']);
+});
+
+test('a data feed keeps its prefix and the chart\'s own market maps back to its symbol', () => {
+  assert.equal(pineSymbolOf('HYPERLIQUID:BTC', 'HYPERLIQUID:BTC'), 'HYPERLIQUID:BTC');
+  assert.equal(pineSymbolOf('BTC', 'HYPERLIQUID:BTC'), 'HYPERLIQUID:BTC');
+  assert.equal(pineSymbolOf('HYPERLIQUID:ETH', 'HYPERLIQUID:BTC'), 'HYPERLIQUID:ETH');
+  assert.equal(pineSymbolOf('OANDA:EURUSD', 'EURUSD'), 'EURUSD');
+  assert.equal(pineSymbolOf('OANDA:GBPUSD', 'HYPERLIQUID:BTC'), 'GBPUSD');
 });

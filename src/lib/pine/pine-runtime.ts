@@ -84,9 +84,14 @@ function send(request: (id: number) => PineRequest, signal?: AbortSignal): Promi
   const id = ++jobCount;
   return new Promise<PineReply>((resolve, reject) => {
     const timer = setTimeout(() => stop(slot, `The script ran for more than ${TIME_LIMIT_MS / 1000} seconds and was stopped.`), TIME_LIMIT_MS);
-    runner.jobs.set(id, { resolve, reject, timer });
     // The worker finishes the run regardless; an aborted caller just stops waiting for it.
-    signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+    const onAbort = () => reject(signal?.reason);
+    const settle = <T>(finish: (value: T) => void) => (value: T) => {
+      signal?.removeEventListener('abort', onAbort);
+      finish(value);
+    };
+    runner.jobs.set(id, { resolve: settle(resolve), reject: settle(reject), timer });
+    signal?.addEventListener('abort', onAbort, { once: true });
     runner.worker.postMessage(request(id));
   });
 }

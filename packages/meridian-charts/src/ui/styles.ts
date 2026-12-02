@@ -6,6 +6,7 @@ const css = `
 .mc-root * { box-sizing: border-box; }
 .mc-main { position: absolute; top: 0; right: 0; bottom: 0; outline: none; }
 .mc-canvas { position: absolute; inset: 0; display: block; touch-action: none; }
+.mc-overlay { pointer-events: none; }
 
 .mc-rail { position: absolute; left: 0; top: 0; bottom: 0; width: 52px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; background: var(--mc-surface); border-right: 1px solid var(--mc-border); overflow-y: auto; overflow-x: visible; scrollbar-width: none; z-index: 4; }
 .mc-rail-sep { width: 32px; height: 1px; margin: 4px 0; background: var(--mc-border); flex: none; }
@@ -41,6 +42,8 @@ const css = `
 .mc-favorites-handle:active { cursor: grabbing; }
 .mc-favorites-handle svg { width: 24px; height: 24px; margin: 0 -5px; }
 
+.mc-settings-button { position: absolute; right: 0; bottom: 0; z-index: 3; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; border-radius: 4px; background: transparent; color: var(--mc-icon); cursor: pointer; box-shadow: none; min-height: 0; }
+.mc-settings-button:hover { background: var(--mc-hover); color: var(--mc-text); }
 .mc-legend { position: absolute; left: 8px; z-index: 3; display: flex; flex-direction: column; gap: 2px; max-width: calc(100% - 90px); pointer-events: none; }
 .mc-legend-row { display: flex; align-items: center; gap: 6px; height: 20px; padding: 0 4px; border-radius: 4px; white-space: nowrap; pointer-events: auto; font-size: 12px; }
 .mc-legend-row.is-title { font-size: 13px; }
@@ -172,6 +175,7 @@ const css = `
 .mc-menu-popup .mc-item { height: 30px; font-size: 13px; }
 .mc-menu-popup .mc-item .mc-item-icon { width: 24px; height: 24px; }
 .mc-menu-popup .mc-item-check { width: 16px; flex: none; color: var(--mc-accent); }
+.mc-menu-popup .mc-item .mc-item-icon.is-check { display: flex; align-items: center; justify-content: center; color: var(--mc-accent); }
 .mc-menu-popup .mc-item-key { color: var(--mc-muted); font-size: 12px; }
 .mc-menu-sep { height: 1px; margin: 4px 0; background: var(--mc-border); }
 .mc-menu-popup .mc-item.is-open { background: var(--mc-hover); }

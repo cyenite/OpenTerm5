@@ -1,8 +1,9 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, screen, session, shell, type MenuItemConstructorOptions } from 'electron';
+import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { exchangeEnvironment, isExchangePlatform, platforms, type Account, type AccountProfile, type AccountSignIn, type ExchangeLogin, type ExchangePlatform, type Platform, type TerminalEvent, type TerminalMethod, type ConnectionSettings, type JournalEntry } from '../shared/protocol';
+import { ctraderEnvironment, exchangeEnvironment, isExchangePlatform, platforms, type Account, type AccountProfile, type AccountSignIn, type CTraderAccountChoice, type CTraderCredentials, type CTraderGrant, type ExchangeLogin, type ExchangePlatform, type Platform, type TerminalEvent, type TerminalMethod, type ConnectionSettings, type JournalEntry } from '../shared/protocol';
 import type { JournalingEvent, JournalingMethod } from '../shared/journaling';
 import { loadSettings, saveSettings } from './settings';
 import { migrateLegacyProfile } from './legacy-migration';
@@ -10,6 +11,9 @@ import { Mt5WebLink } from './mt5-web-link';
 import { Mt5WebClient } from './mt5-web-client';
 import { BybitLink } from './bybit-link';
 import { BinanceLink } from './binance-link';
+import { CTraderLink, grantedAccounts, type CTraderTokenChange } from './ctrader-link';
+import { DEFAULT_REDIRECT_URI, exchangeCode, type CTraderApp, type CTraderTokens } from './ctrader-auth';
+import { grantCode } from './ctrader-signin';
 import { HyperliquidFeed } from './hyperliquid-feed';
 import { UiLink } from './ui-link';
 import { BotCheckError } from './bot-check';
@@ -50,7 +54,14 @@ const device = new DeviceIdentity(path.join(app.getPath('userData'), 'device.jso
 });
 const createLink = () => new Mt5WebLink((endpoint) => new Mt5WebClient(endpoint, openBrowserSocket, device.clientId));
 const createExchangeLink = (platform: ExchangePlatform) => platform === 'binance' ? new BinanceLink() : new BybitLink();
-const createPlatformLink = (platform: Platform) => isExchangePlatform(platform) ? createExchangeLink(platform) : createLink();
+// A refresh invalidates the tokens it replaced, so the new ones are stored the moment any session
+// (the window's or a background one) gets them.
+const createCTraderLink = () => {
+  const link = new CTraderLink();
+  link.on('tokens', (change: CTraderTokenChange) => keepCTraderTokens(change));
+  return link;
+};
+const createPlatformLink = (platform: Platform) => platform === 'ctrader' ? createCTraderLink() : isExchangePlatform(platform) ? createExchangeLink(platform) : createLink();
 const mt5 = createLink();
 const direct = new UiLink(mt5);
 const hyperliquid = new HyperliquidFeed();
@@ -454,6 +465,25 @@ function exchangeTarget(params: ExchangeLogin): SignInTarget {
   return { id: known?.id ?? null, label: params.label?.trim() || known?.label || server, server, login: known?.login ?? 0 };
 }
 
+// Makes a signed-in account of another platform the window's account and saves its profile.
+async function adoptAccount(id: string, account: Account, remember: (registry: AccountRegistry) => Promise<AccountProfile>): Promise<Account> {
+  await pool.beforeUiLogin(id);
+  pool.afterUiChange(id, null);
+  activeAccount = id;
+  if (accounts) {
+    try {
+      const profile = await remember(accounts);
+      activeAccount = profile.id;
+      send('accounts', accountProfiles());
+    } catch { journal('Connected, but the account profile could not be saved.', 'Accounts'); }
+  }
+  send('accountChanged', { id: activeAccount });
+  uiAccount = account;
+  uiLoginAt = Date.now();
+  sync?.presenceChanged();
+  return account;
+}
+
 async function loginExchange(params: ExchangeLogin): Promise<Account> {
   if (!isExchangePlatform(params.platform) || !exchangeEnvironment(params.platform, params.environment)) throw new Error('Choose an exchange environment.');
   if (params.isPasswordSaved && !accounts?.canSavePasswords()) throw new Error('Secure storage is unavailable. Leave Save API secret unchecked.');
@@ -469,28 +499,86 @@ async function loginExchange(params: ExchangeLogin): Promise<Account> {
     await applySettings();
     throw error;
   }
-  const id = exchangeAccountId(params.platform, params.environment, account.login);
-  await pool.beforeUiLogin(id);
-  pool.afterUiChange(id, null);
-  activeAccount = id;
-  if (accounts) {
-    try {
-      const profile = await accounts.rememberExchange(account, { ...credentials, apiKey: params.apiKey.trim(), apiSecret: params.apiSecret.trim() }, label, isPasswordSaved);
-      activeAccount = profile.id;
-      send('accounts', accountProfiles());
-    } catch { journal('Connected, but the account profile could not be saved.', 'Accounts'); }
-  }
-  send('accountChanged', { id: activeAccount });
-  uiAccount = account;
-  uiLoginAt = Date.now();
-  sync?.presenceChanged();
-  return account;
+  return adoptAccount(exchangeAccountId(params.platform, params.environment, account.login), account,
+    (registry) => registry.rememberExchange(account, { ...credentials, apiKey: params.apiKey.trim(), apiSecret: params.apiSecret.trim() }, label, isPasswordSaved));
 }
 
 function savedExchangeLogin(profile: AccountProfile, isPasswordSaved: boolean): ExchangeLogin {
   const credentials = accounts!.credentials(profile.id);
-  if (!credentials || credentials.platform === 'mt5') throw new Error('Enter the API key and secret for this saved account.');
-  return { ...credentials, label: profile.label, isPasswordSaved };
+  if (!credentials || !isExchangePlatform(credentials.platform)) throw new Error('Enter the API key and secret for this saved account.');
+  return { ...credentials as ExchangeLogin, label: profile.label, isPasswordSaved };
+}
+
+// cTrader ID grants waiting for the user to pick an account: the tokens never leave the main
+// process, and a grant is forgotten after half an hour.
+interface PendingGrant {
+  readonly app: CTraderApp;
+  readonly createdAt: number;
+  readonly accounts: readonly CTraderAccountChoice[];
+  tokens: CTraderTokens;
+}
+
+const GRANT_TTL = 30 * 60_000;
+const ctraderGrants = new Map<string, PendingGrant>();
+
+async function authorizeCTrader(params: TerminalMethods['ctrader.authorize'][0]): Promise<CTraderGrant> {
+  const clientId = String(params.clientId ?? '').trim();
+  const clientSecret = String(params.clientSecret ?? '').trim();
+  const redirectUri = String(params.redirectUri ?? '').trim() || DEFAULT_REDIRECT_URI;
+  if (!clientId || !clientSecret) throw new Error('Enter your Open API application\'s client id and secret.');
+  if (!/^https?:\/\/[^/\s]+/i.test(redirectUri)) throw new Error('The redirect URI must be an http or https address registered on your Open API application.');
+  const app: CTraderApp = { clientId, clientSecret };
+  const code = await grantCode(window, clientId, redirectUri);
+  const tokens = await exchangeCode(app, code, redirectUri);
+  const listing = await grantedAccounts(app, tokens.accessToken);
+  if (!listing.accounts.length) throw new Error('cTrader ID granted access to no trading accounts. Tick at least one account on the access page.');
+  for (const [key, pending] of ctraderGrants) if (Date.now() - pending.createdAt > GRANT_TTL) ctraderGrants.delete(key);
+  const grant = randomUUID();
+  ctraderGrants.set(grant, { app, tokens, createdAt: Date.now(), accounts: listing.accounts });
+  return { grant, ...listing };
+}
+
+function keepCTraderTokens({ previous, next }: CTraderTokenChange): void {
+  for (const pending of ctraderGrants.values()) if (pending.tokens.refreshToken === previous.refreshToken) pending.tokens = { accessToken: next.accessToken, refreshToken: next.refreshToken, expiresAt: next.expiresAt };
+  void accounts?.replaceCTraderTokens(previous, next).catch((error: Error) => journal(`New cTrader tokens could not be saved: ${error.message}. Sign in with cTrader ID again after a restart.`, 'Accounts'));
+}
+
+const ctraderServer = (choice: Pick<CTraderAccountChoice, 'broker' | 'environment'>) => `${choice.broker} cTrader ${ctraderEnvironment(choice.environment)?.label ?? choice.environment}`;
+
+function ctraderTarget(choice: CTraderAccountChoice, label?: string): SignInTarget {
+  const id = exchangeAccountId('ctrader', choice.environment, choice.login);
+  const known = accounts?.list().find((profile) => profile.id === id);
+  return { id: known?.id ?? null, label: label?.trim() || known?.label || ctraderServer(choice), server: ctraderServer(choice), login: choice.login };
+}
+
+function grantedLogin(params: TerminalMethods['ctrader.login'][0]): { credentials: CTraderCredentials; choice: CTraderAccountChoice } {
+  const pending = ctraderGrants.get(params.grant);
+  if (!pending) throw new Error('This cTrader ID sign-in has expired. Sign in with cTrader ID again.');
+  const choice = pending.accounts.find((item) => item.accountId === params.accountId);
+  if (!choice) throw new Error('Choose one of the accounts cTrader ID granted access to.');
+  return { choice, credentials: { platform: 'ctrader', environment: choice.environment, accountId: choice.accountId, ...pending.app, ...pending.tokens } };
+}
+
+async function loginCTrader(credentials: CTraderCredentials, label?: string, isPasswordSaved = false): Promise<Account> {
+  if (isPasswordSaved && !accounts?.canSavePasswords()) throw new Error('Secure storage is unavailable. Leave Save sign-in unchecked.');
+  leaveAccount();
+  send('accountChanged', { id: null });
+  const link = createCTraderLink();
+  direct.use(link);
+  let account: Account;
+  try {
+    account = await link.signIn(credentials);
+  } catch (error) {
+    await applySettings();
+    throw error;
+  }
+  return adoptAccount(exchangeAccountId('ctrader', credentials.environment, account.login), account, (registry) => registry.rememberCTrader(account, link.session ?? credentials, label, isPasswordSaved));
+}
+
+function savedCTraderLogin(profile: AccountProfile): CTraderCredentials {
+  const credentials = accounts!.credentials(profile.id);
+  if (credentials?.platform !== 'ctrader') throw new Error('Sign in with cTrader ID again for this account.');
+  return credentials;
 }
 
 ipcMain.handle('terminal:request', async (_event, method: TerminalMethod, params: unknown) => {
@@ -512,11 +600,18 @@ ipcMain.handle('terminal:request', async (_event, method: TerminalMethod, params
       const values = params as TerminalMethods['exchange.login'][0];
       return { result: await changeConnection(() => signingIn(exchangeTarget(values), () => loginExchange(values))) };
     }
+    if (method === 'ctrader.authorize') return { result: await authorizeCTrader(params as TerminalMethods['ctrader.authorize'][0]) };
+    if (method === 'ctrader.login') {
+      const values = params as TerminalMethods['ctrader.login'][0];
+      const { credentials, choice } = grantedLogin(values);
+      return { result: await changeConnection(() => signingIn(ctraderTarget(choice, values.label), () => loginCTrader(credentials, values.label, values.isPasswordSaved))) };
+    }
     if (method === 'accounts.connect') return { result: await changeConnection(async () => {
       if (!accounts) throw new Error('Account storage is unavailable.');
       const values = params as TerminalMethods['accounts.connect'][0];
       const profile = accounts.get(values.id);
       if (isExchangePlatform(profile.platform)) return signingIn(profileTarget(profile), () => loginExchange(savedExchangeLogin(profile, values.isPasswordSaved ?? profile.isPasswordSaved)));
+      if (profile.platform === 'ctrader') return signingIn(profileTarget(profile), () => loginCTrader(savedCTraderLogin(profile), profile.label, values.isPasswordSaved ?? profile.isPasswordSaved));
       return signingIn(profileTarget(profile), () => {
         const password = values.password ?? accounts!.password(values.id);
         if (!password) throw new Error('Enter the password for this saved account.');
@@ -697,7 +792,7 @@ if (!app.requestSingleInstanceLock()) {
     await sync.init();
     pool.on('state', () => sync?.presenceChanged());
     const recent = accounts?.list()[0];
-    const automatic = recent?.isPasswordSaved && recent.hasPassword && (isExchangePlatform(recent.platform) || recent.webEndpoint === settings.webEndpoint) ? recent : undefined;
+    const automatic = recent?.isPasswordSaved && recent.hasPassword && (recent.platform !== 'mt5' || recent.webEndpoint === settings.webEndpoint) ? recent : undefined;
     // Announced before the window loads and before the endpoint connects, so the window never looks logged out meanwhile.
     if (automatic) setSignIn({ ...profileTarget(automatic), state: 'signing-in' });
     const announced = signIn;
@@ -707,6 +802,7 @@ if (!app.requestSingleInstanceLock()) {
       try {
         await changeConnection(() => signingIn(profileTarget(automatic), () => {
           if (isExchangePlatform(automatic.platform)) return loginExchange(savedExchangeLogin(automatic, true));
+          if (automatic.platform === 'ctrader') return loginCTrader(savedCTraderLogin(automatic), automatic.label, true);
           const password = accounts!.password(automatic.id);
           if (!password) throw new Error('The saved password is unavailable');
           return loginAccount({ login: automatic.login, password, webEndpoint: automatic.webEndpoint, label: automatic.label, isPasswordSaved: true });

@@ -61,6 +61,7 @@ export const platforms = [
   { key: 'mt5', label: 'MetaTrader 5', market: 'fx' },
   { key: 'bybit', label: 'Bybit', market: 'crypto' },
   { key: 'binance', label: 'Binance', market: 'crypto' },
+  { key: 'ctrader', label: 'cTrader', market: 'fx' },
 ] as const satisfies readonly { key: string; label: string; market: Market }[];
 
 export type Platform = (typeof platforms)[number]['key'];
@@ -100,7 +101,53 @@ export type BinanceEnvironment = (typeof binanceEnvironments)[number]['key'];
 
 export const binanceEnvironment = (key: string) => binanceEnvironments.find((item) => item.key === key);
 
-export type ExchangePlatform = Exclude<Platform, 'mt5'>;
+// The Open API's Protobuf port speaks WebSocket as well as TLS. Demo and live accounts are served by
+// separate proxies; one OAuth grant covers the cTrader ID's accounts on both.
+export const ctraderEnvironments = [
+  { key: 'demo', label: 'Demo', tradeMode: 'demo', url: 'wss://demo.ctraderapi.com:5035' },
+  { key: 'live', label: 'Live', tradeMode: 'real', url: 'wss://live.ctraderapi.com:5035' },
+] as const;
+
+export type CTraderEnvironment = (typeof ctraderEnvironments)[number]['key'];
+
+export const ctraderEnvironment = (key: string) => ctraderEnvironments.find((item) => item.key === key);
+
+// What signs a cTrader session in: the user's own Open API application and the tokens its OAuth
+// grant gave for one trading account. Main process only; tokens never reach the window.
+export interface CTraderCredentials {
+  readonly platform: 'ctrader';
+  readonly clientId: string;
+  readonly expiresAt: number;
+  readonly accountId: number;
+  readonly environment: CTraderEnvironment;
+  readonly accessToken: string;
+  readonly clientSecret: string;
+  readonly refreshToken: string;
+}
+
+// One trading account an OAuth grant gave access to, as the window lists it to choose from.
+export interface CTraderAccountChoice {
+  readonly login: number;
+  readonly broker: string;
+  readonly accountId: number;
+  readonly environment: CTraderEnvironment;
+}
+
+export interface CTraderGrant {
+  readonly grant: string;
+  readonly isTradingAllowed: boolean;
+  readonly accounts: readonly CTraderAccountChoice[];
+}
+
+export interface CTraderLogin {
+  readonly grant: string;
+  readonly label?: string;
+  readonly accountId: number;
+  readonly isPasswordSaved?: boolean;
+}
+
+// Platforms signed in to with an API key pair.
+export type ExchangePlatform = Exclude<Platform, 'mt5' | 'ctrader'>;
 
 export const exchangeEnvironments = { bybit: bybitEnvironments, binance: binanceEnvironments } as const;
 
@@ -111,7 +158,7 @@ export interface ExchangeEnvironmentInfo {
   tradeMode: Account['tradeMode'];
 }
 
-export const isExchangePlatform = (platform: Platform): platform is ExchangePlatform => platform !== 'mt5';
+export const isExchangePlatform = (platform: Platform): platform is ExchangePlatform => platform === 'bybit' || platform === 'binance';
 
 export const exchangeEnvironment = (platform: ExchangePlatform, key: string): ExchangeEnvironmentInfo | undefined =>
   (exchangeEnvironments[platform] as readonly ExchangeEnvironmentInfo[]).find((item) => item.key === key);
@@ -397,7 +444,9 @@ export interface TerminalMethods {
   'symbols.list': [Record<string, never>, SymbolSpec[]];
   'symbols.select': [{ symbol: string; isEnabled: boolean }, boolean];
   'ticks.subscribe': [{ symbols: string[] }, (Tick | null)[]];
-  'rates.get': [{ symbol: string; timeframe: Timeframe; count: number }, Bar[]];
+  // `count` bars before `to` (bar time, exclusive), or the latest when it is missing. Only cTrader
+  // reads `to` so far (`pagedBars` in mt5-provider.ts); the other links answer with the latest bars.
+  'rates.get': [{ symbol: string; timeframe: Timeframe; count: number; to?: number }, Bar[]];
   'rates.subscribe': [{ symbol: string; timeframe: Timeframe }, boolean];
   'rates.unsubscribe': [{ symbol: string; timeframe: Timeframe }, boolean];
   'book.subscribe': [{ symbol: string }, Book];
@@ -409,6 +458,10 @@ export interface TerminalMethods {
   'symbols.valuation': [{ symbol: string }, Valuation];
   'symbols.quote': [{ symbol: string }, { symbol: string; bid: number; ask: number; time: number }];
   'exchange.login': [ExchangeLogin, Account];
+  // Opens cTrader ID in its own window for the user to grant the app access; the tokens stay in
+  // the main process under the returned grant id until `ctrader.login` uses them.
+  'ctrader.authorize': [{ clientId: string; clientSecret: string; redirectUri: string }, CTraderGrant];
+  'ctrader.login': [CTraderLogin, Account];
   'symbols.leverage': [{ symbol: string }, LeverageState];
   'symbols.setLeverage': [{ symbol: string; leverage: number }, LeverageState];
   // Data feeds other than the broker (shared/feeds.ts) need no account and never trade.

@@ -3,7 +3,7 @@
 <h1 align="center">OpenTerm5</h1>
 
 <p align="center">
-  <strong>Your MetaTrader 5 accounts, in a terminal you'll actually enjoy using.</strong><br>
+  <strong>Your MetaTrader 5, cTrader, Bybit and Binance accounts, in a terminal you'll actually enjoy using.</strong><br>
   Open source. Runs natively on Linux, macOS and Windows. No Wine, no VM, no excuses.
 </p>
 
@@ -25,7 +25,8 @@
 
 ![OpenTerm5 trading workspace with an EURUSD chart, moving averages, RSI, live positions drawn on the chart and the Toolbox](docs/images/screenshots/trading.png)
 
-OpenTerm5 connects straight to your broker's MT5 trading servers and gives you the desktop workflow you
+OpenTerm5 connects straight to your broker's MT5 trading servers, to cTrader through its Open API, and
+to Bybit and Binance through theirs. It gives you the desktop workflow you
 already know: Market Watch, charts, the Toolbox, one-click trading. Then it keeps going. The tools traders
 usually pay for as Expert Advisors, VPS add-ons or monthly subscriptions come built in:
 
@@ -38,6 +39,8 @@ usually pay for as Expert Advisors, VPS add-ons or monthly subscriptions come bu
   commission included.
 - ₿ **Bybit and Binance accounts** beside your MT5 ones: trade USDT perpetuals with the same risk ticket,
   leverage suggested from your stop and liquidation checked before every order.
+- 🔗 **cTrader accounts**, demo and live, signed in through cTrader ID with your own Open API
+  application: the same charts, Market Watch, orders and history as an MT5 account.
 - 🔁 **A trade copier** between any of your accounts, across brokers, with six sizing modes.
 - 🛰️ **A webhook signal API** that turns TradingView alerts and bots into orders.
 - 🛡️ **Prop firm guards**: daily loss, max drawdown, request caps and news blackouts, enforced on every
@@ -154,6 +157,14 @@ Binance USDⓈ-M futures work the same way, with an HMAC key or a self-generated
 without an IP restriction. Crypto chart tabs and watchlists stay on crypto accounts and forex ones on
 MT5 accounts. [How Binance accounts work](docs/user-guide/accounts-and-brokers.md#binance-accounts).
 
+### cTrader accounts through the Open API
+
+Sign in to a cTrader demo or live account with cTrader ID, using your own Open API application from
+[openapi.ctrader.com](https://openapi.ctrader.com). You get charts with live quotes and bars, Market
+Watch, market and pending orders with stop loss and take profit, closing, and deal history. The sign-in
+stays on your computer and can be saved in your OS keychain.
+[How cTrader accounts work](docs/user-guide/accounts-and-brokers.md#ctrader-accounts).
+
 ### Trade straight from the chart
 
 Positions and pending orders live on the chart, with their profit or loss in money. Drag a stop or a
@@ -226,8 +237,8 @@ your system, give a single chart one of 7 chart themes, or import your saved Tra
 
 ## 🏦 Supported brokers
 
-OpenTerm5 works with any MT5 broker that runs the MT5 web terminal, and with Bybit and Binance through
-their APIs. The brokers below were checked on 27 and 28 October 2026: OpenTerm5 finds their address
+OpenTerm5 works with any MT5 broker that runs the MT5 web terminal, with cTrader brokers through the
+cTrader Open API, and with Bybit and Binance through their APIs. The brokers below were checked on 27 and 28 October 2026: OpenTerm5 finds their address
 from the server name alone and has completed the MT5 connection with each one. For another MT5 broker,
 enter its web trading address once under **Advanced** in the login dialog.
 
@@ -235,6 +246,7 @@ enter its web trading address once under **Advanced** in the login dialog.
 | --- | --- | --- |
 | **CFD** | MT5 | Forex, metals, indices, energies, stock and crypto CFDs, as your broker lists them |
 | **Prop firm** | MT5 | The same CFDs on challenge and funded accounts, with [prop firm guards](#prop-firm-mode-guards-that-dont-blink) |
+| **CFD** | cTrader Open API | Forex, metals, indices and other CFDs, as your cTrader broker lists them (demo and live) |
 | **Crypto** | Exchange API | USDT and USDC perpetual and futures contracts (Bybit), USDⓈ-M futures (Binance) |
 
 ### CFD brokers (MT5)
@@ -331,6 +343,8 @@ services OpenTerm5 can connect to. OpenTerm5 is not affiliated with or endorsed 
 - Orders show their progress as they go: a live timer in the status bar, then the broker's result.
 - Bybit accounts (USDT and USDC perpetuals and futures) and Binance USDⓈ-M futures accounts next to
   MT5 ones, sharing one set of crypto watchlists and risk ticket settings.
+- cTrader demo and live accounts through cTrader ID and the Open API: charts, Market Watch, market and
+  pending orders with stop loss and take profit, closing and history.
 - Several saved accounts with one-click switching. Passwords can be kept in your OS keychain.
 - Context menus throughout, and the MT5 keyboard shortcuts you already know.
 
@@ -443,7 +457,7 @@ The full list is in [Keyboard shortcuts](docs/user-guide/keyboard-shortcuts.md).
 |---|---|
 | [Getting started](docs/getting-started.md) | Install, build, log in and find your way around |
 | [Trading](docs/user-guide/trading.md) | Charts, layouts, orders and trading from the chart |
-| [Accounts and brokers](docs/user-guide/accounts-and-brokers.md) | Logging in, saved accounts, broker detection, Bybit and Binance accounts |
+| [Accounts and brokers](docs/user-guide/accounts-and-brokers.md) | Logging in, saved accounts, broker detection, cTrader, Bybit and Binance accounts |
 | [Backtesting](docs/user-guide/backtesting.md) | Backtest sessions, placing orders, fills and statistics |
 | [Risk and automation](docs/user-guide/risk-and-automation.md) | Risk-based orders, position management and equity guards |
 | [Trade Copier](docs/user-guide/trade-copier.md) | Copying trades between accounts |
@@ -460,8 +474,9 @@ interface. Charts are drawn by Meridian (`packages/meridian-charts`), OpenTerm5'
 engine and theme system.
 
 The main process contains an independent client for the protocol that MT5 web trading uses, and keeps
-one broker session per account. Bybit and Binance accounts connect through each exchange's REST and WebSocket
-APIs behind the same interface, so the rest of the app treats them like any other account. The trade manager, trade copier and signal engines run alongside it, so
+one broker session per account. cTrader accounts connect through the cTrader Open API (Protobuf over
+WebSocket), and Bybit and Binance accounts through each exchange's REST and WebSocket APIs, all behind
+the same interface, so the rest of the app treats them like any other account. The trade manager, trade copier and signal engines run alongside it, so
 they keep working while you use the interface. They do need OpenTerm5 to be running and connected, so
 keep a broker-side stop on anything you can't watch. See [Architecture](docs/development/architecture.md)
 for the details.
@@ -493,6 +508,7 @@ which is itself AGPL-3.0. Third-party components and their licences are listed i
 Pine Script indicators you import keep their own authors' licences. OpenTerm5 shows each script's
 licence and author when you import it; the script is stored on your computer only.
 
-MetaTrader and MetaQuotes are trademarks of MetaQuotes Ltd. TradingView is a trademark of TradingView,
-Inc. OpenTerm5 is an independent project and is not affiliated with, endorsed by or sponsored by
-MetaQuotes Ltd., TradingView, Inc. or any broker.
+MetaTrader and MetaQuotes are trademarks of MetaQuotes Ltd. cTrader is a trademark of Spotware Systems
+Ltd. TradingView is a trademark of TradingView, Inc. OpenTerm5 is an independent project and is not
+affiliated with, endorsed by or sponsored by MetaQuotes Ltd., Spotware Systems Ltd., TradingView, Inc.
+or any broker or exchange.
