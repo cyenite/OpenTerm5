@@ -1020,6 +1020,9 @@ button:active:not(:disabled) {
 .chart-window {
   position: relative;
   height: 100%;
+  /* A chart with its own theme sets the variables on this element; the colour inherited from the
+     body would still be the app theme's, white text on a light theme's volume box. */
+  color: var(--text);
   border: 1px solid var(--border);
 }
 

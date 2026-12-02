@@ -2,7 +2,8 @@ import type { Bar } from '@meridian/charts';
 import type { PineDeclaration, PineReply, PineRequest, PineRun, PineSymbolInfo } from './pine-protocol';
 import { readPineInputs } from './pine-inputs';
 import { BarClock, toStudyOutput, type PinePlot } from './pine-output';
-import { chartTimeframeOf } from './pine-script';
+import { feedSymbol } from '../../../shared/feeds';
+import { chartTimeframeOf, pineSymbolOf } from './pine-script';
 
 // Runs Pine scripts with PineTS. PineTS turns a script into JavaScript and runs it with `new
 // Function`, which the page's CSP forbids; a worker loaded from the app's own files has no CSP.
@@ -73,11 +74,11 @@ function symbolInfo(symbol: string, info: PineSymbolInfo) {
 // The chart's own bars for its symbol and timeframe; anything else comes from the page.
 function chartProvider(module: PineTsModule, run: PineRun) {
   const chartBars = klines(run.bars, run.intervalMs);
-  const plain = (tickerId: string) => module.stripTickerModifier(tickerId).replace(/^[^:]*:/, '');
+  const plain = (tickerId: string) => pineSymbolOf(module.stripTickerModifier(tickerId), run.symbol);
   return {
     configure() {},
     async getSymbolInfo(tickerId: string) {
-      return symbolInfo(plain(tickerId), run.info);
+      return symbolInfo(feedSymbol(plain(tickerId)), run.info);
     },
     async getMarketData(tickerId: string, timeframe: string, limit?: number, from?: number, to?: number) {
       const symbol = plain(tickerId);

@@ -96,6 +96,7 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
   const ask = isBroker ? brokerAsk : feedAsk;
   const digits = spec?.digits ?? listing?.digits ?? 5;
   const description = spec?.description ?? listing?.description;
+  const clockOffsetMs = useStore(session, (state) => (isBroker ? (state.account?.utcOffsetSeconds ?? 0) * 1000 : 0));
   const activeRef = useRef(isActive);
   activeRef.current = isActive;
   const liteRef = useRef(isLite);
@@ -149,6 +150,10 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
       drawingTemplates: drawingTemplateStore,
     });
     let isApplying = true;
+    // A remount (layout change, maximizing) destroys this engine while its restore below may still
+    // be pending; a destroyed engine must never become `instance`, or the chart stops following its
+    // symbol, timeframe and indicators.
+    let isDisposed = false;
     const unregister = registerChart(current.id, meridian);
 
     // Chart → workspace: what the user changed inside the chart (study settings, the legend's
@@ -200,6 +205,7 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
 
     // Pine studies are only known once the script store has loaded.
     void Promise.all([meridian.ready(), pineScriptsReady]).then(() => {
+      if (isDisposed) return;
       // Saved studies are added afresh; the chart assigns their ids, written back below.
       for (const indicator of chartRef.current.indicators) {
         if (!meridian.addIndicator(indicator.kind, Object.keys(indicator.params).length ? indicator.params : undefined)) {
@@ -219,6 +225,7 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
       followReplay(chartRef.current.id);
     });
     return () => {
+      isDisposed = true;
       setInstance(null);
       stopLayoutSync();
       detachReplay();
@@ -300,6 +307,7 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
   useEffect(() => instance?.setGrid(chart.isGridShown), [instance, chart.isGridShown]);
   useEffect(() => instance?.setVolume(chart.isVolumeShown), [instance, chart.isVolumeShown]);
   useEffect(() => instance?.setDigits(digits), [instance, digits]);
+  useEffect(() => instance?.setClockOffset(clockOffsetMs), [instance, clockOffsetMs]);
   const alerts = useStore(priceAlerts, (state) => state.alerts.filter((alert) => alert.symbol === chart.symbol && alert.profileId === profileId && alert.isEnabled && alert.triggeredAt === null));
   useEffect(() => {
     const lines: MeridianPriceLine[] = alerts.map((alert) => ({ id: `alert-${alert.id}`, price: alert.price, color: theme.ui.warn, style: 'dashed', label: 'Alert' }));

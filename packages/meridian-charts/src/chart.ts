@@ -435,6 +435,10 @@ export class MeridianChart {
   private axisWidth = 64;
   private ratio = 1;
   private frame = 0;
+  private scene: HTMLCanvasElement | null = null;
+  private isSceneFresh = false;
+  private isCrosshairFrame = false;
+  private clockOffsetMs = 0;
   private generation = 0;
   private depth: number;
   private isPaging = false;
@@ -732,6 +736,14 @@ export class MeridianChart {
     const current = this.externalCrosshair;
     if (point?.time === current?.time && point?.price === current?.price) return;
     this.externalCrosshair = point && { time: point.time, price: point.price ?? null };
+    this.invalidate(true);
+  }
+
+  // How far the clock that stamps the bars runs ahead of UTC. A broker's server stamps bars with
+  // its own wall clock, and the countdown to the bar's close is measured against this computer's.
+  setClockOffset(offsetMs: number): void {
+    if (this.clockOffsetMs === offsetMs) return;
+    this.clockOffsetMs = offsetMs;
     this.invalidate();
   }
 
@@ -1799,11 +1811,12 @@ export class MeridianChart {
     this.isShiftDown = event.shiftKey;
     this.hover = p;
     const drag = this.drag;
+    const hovered = this.hovered;
     if (drag) this.continueDrag(drag, p);
     else if (this.draft && this.tool) this.moveDraftAnchor(p);
     else this.updateHoverCursor(p);
     this.emitHover();
-    this.invalidate();
+    this.invalidate(!drag && !this.tool && !this.draft && !this.replay?.isSelecting && !hovered && !this.hovered);
   };
 
   private onPointerUp = (event: PointerEvent): void => {
@@ -1856,7 +1869,11 @@ export class MeridianChart {
     if (p.x >= this.plotWidth) { this.paneAt(p.y)?.scale.reset(); this.invalidate(); return; }
     const hit = this.hitDrawing(p);
     if (!hit) return;
-    if (toolDefinitions.get(hit.type)?.hasText && !hit.locked && !this.isLocked) this.editText(hit.id);
+    // Text is edited in place where the drawing shows some. A plain line opens its settings, where
+    // the Coordinates tab takes an exact price.
+    const definition = toolDefinitions.get(hit.type);
+    const hasShownText = !!definition?.hasText && (!!definition.defaultText || !!hit.text);
+    if (hasShownText && !hit.locked && !this.isLocked) this.editText(hit.id);
     else this.openDrawingSettings(hit.id);
   };
 
@@ -2105,8 +2122,19 @@ export class MeridianChart {
   // character on some layouts.
   private altShortcut(event: KeyboardEvent): boolean {
     const tool = toolShortcuts[event.code];
-    if (tool && toolDefinitions.has(tool)) {
-      this.applyTool(tool, true);
+    const definition = tool ? toolDefinitions.get(tool) : undefined;
+    if (tool && definition) {
+      // As in TradingView, a one-point line lands under the pointer at once; anywhere else, and for
+      // tools that need more points, the shortcut picks the tool up.
+      const hover = this.hover;
+      const isOnPrice = !!hover && hover.x < this.plotWidth && this.paneAt(hover.y) === this.panes[0] && this.barList.length > 0;
+      if (hover && isOnPrice && definition.anchors === 1 && !definition.create && !this.draft && !this.replay?.isSelecting) {
+        this.applyTool(null, true);
+        this.commit(tool, [this.dataPoint(hover, true)], true);
+        this.invalidate();
+      } else {
+        this.applyTool(tool, true);
+      }
       return true;
     }
     switch (event.code) {
@@ -2965,12 +2993,49 @@ export class MeridianChart {
 
   // ── Rendering ───────────────────────────────────────────────────────────
 
-  private invalidate(): void {
+  // A pointer move that changes nothing but the crosshair repaints it over a kept copy of the
+  // chart: painting every candle, study and drawing again for each move made the crosshair trail
+  // the pointer on busy charts, and on every linked chart mirroring it.
+  private invalidate(isCrosshairOnly = false): void {
+    if (!isCrosshairOnly) {
+      this.isSceneFresh = false;
+      this.isCrosshairFrame = false;
+    } else if (!this.frame) {
+      this.isCrosshairFrame = true;
+    }
     if (this.frame) return;
     this.frame = this.view.requestAnimationFrame(() => {
       this.frame = 0;
-      this.render();
+      const isCrosshairFrame = this.isCrosshairFrame;
+      this.isCrosshairFrame = false;
+      if (isCrosshairFrame && this.isSceneFresh && this.restoreScene()) {
+        this.paintCrosshair();
+        this.updateLegends();
+        return;
+      }
+      this.render(isCrosshairFrame);
     });
+  }
+
+  private keepScene(): void {
+    const scene = this.scene ??= this.canvas.ownerDocument.createElement('canvas');
+    if (scene.width !== this.canvas.width) scene.width = this.canvas.width;
+    if (scene.height !== this.canvas.height) scene.height = this.canvas.height;
+    const context = scene.getContext('2d');
+    if (!context || !scene.width || !scene.height) return;
+    context.drawImage(this.canvas, 0, 0);
+    this.isSceneFresh = true;
+  }
+
+  private restoreScene(): boolean {
+    const scene = this.scene;
+    if (!scene || scene.width !== this.canvas.width || scene.height !== this.canvas.height) return false;
+    const ctx = this.context;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(scene, 0, 0);
+    ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
+    ctx.font = this.scaleFont();
+    return true;
   }
 
   private studyValues(study: StudyState, index: number): StudyValue[] {
@@ -3039,7 +3104,8 @@ export class MeridianChart {
     return pane.scale.format(value, this.formatter(pane));
   }
 
-  private render(): void {
+  private render(shouldKeepScene = false): void {
+    this.isSceneFresh = false;
     const ctx = this.context;
     const colors = this.colors();
     const settings = this.chartSettings;
@@ -3175,6 +3241,7 @@ export class MeridianChart {
     }
     ctx.font = this.scaleFont();
     this.paintAxisTags();
+    if (shouldKeepScene) this.keepScene();
     this.paintCrosshair();
     this.updateLegends();
     if (hasBars) this.pageHistory();
@@ -3312,9 +3379,12 @@ export class MeridianChart {
         const low = Math.round(scale.priceToY(bar.low) * ratio);
         const open = Math.round(scale.priceToY(bar.open) * ratio);
         const close = Math.round(scale.priceToY(bar.close) * ratio);
+        // An inverted scale puts the low above the high.
+        const upper = Math.min(high, low);
+        const lower = Math.max(high, low);
         if (isBars) {
           const tick = Math.max(wick, Math.floor(spacing * ratio * 0.35));
-          fill(bodyColor, wickLeft, high, wick, Math.max(wick, low - high));
+          fill(bodyColor, wickLeft, upper, wick, Math.max(wick, lower - upper));
           fill(bodyColor, wickLeft - tick, open - Math.floor(wick / 2), tick, wick);
           fill(bodyColor, wickLeft + wick, close - Math.floor(wick / 2), tick, wick);
           continue;
@@ -3323,8 +3393,8 @@ export class MeridianChart {
         const height = Math.max(border, Math.max(open, close) - top);
         const bottom = top + height;
         if (isWickVisible) {
-          fill(wickColor, wickLeft, high, wick, top - high);
-          fill(wickColor, wickLeft, bottom, wick, low - bottom);
+          fill(wickColor, wickLeft, upper, wick, top - upper);
+          fill(wickColor, wickLeft, bottom, wick, lower - bottom);
         }
         // Touching bodies split the columns at the bar boundaries, so rounding never overlaps two
         // candles or leaves a background column between them.
@@ -3763,7 +3833,7 @@ export class MeridianChart {
     const colors = this.colors();
     const color = bar.close >= bar.open ? colors.up : colors.down;
     const close = this.barList[this.barList.length - 1].close;
-    const remaining = settings.isCountdownShown && !this.replay && this.interval < timeUnits.DAY ? bar.time + this.interval - Date.now() : -1;
+    const remaining = settings.isCountdownShown && !this.replay && this.interval < timeUnits.DAY ? bar.time - this.clockOffsetMs + this.interval - Date.now() : -1;
     this.axisTag(pane, close, this.axisText(pane, close), color, remaining > 0 && remaining <= this.interval ? formatCountdown(remaining) : undefined);
   }
 
