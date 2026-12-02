@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+<script src="../../preview.js"></script>
+<title>Confirm dialog</title>
+<style>
+html,body{margin:0}
+body{background:var(--bg)}
+.demo{box-sizing:border-box;position:relative;min-height:400px;padding:16px;display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px}
+.note{font-size:11.5px;color:var(--label2)}
+.stage{position:relative;width:100%;height:368px;border-radius:12px;overflow:hidden}
+</style>
+</head>
+<body>
+<div class="a5 demo"><div class="stage"><svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;left:0;top:0;width:100%;height:100%"><path d="M0 22L8 18L16 24L24 12L32 16L40 27L48 30L56 21L64 25L72 14L80 17L88 9L100 13" style="fill:none;stroke:var(--up);stroke-width:1.4px;vector-effect:non-scaling-stroke"></path></svg>
+<div class="scrim"><div class="glass sheetc" role="alertdialog" aria-labelledby="cd-t" aria-describedby="cd-b">
+<h2 id="cd-t">Close 5 positions?</h2>
+<p id="cd-b">Sends 5 market orders now. The result at current prices is +768.93.</p>
+<div class="list">
+<div class="kv"><span>EURUSD buy 1.20</span><span style="color:var(--up-t)">+175.40</span></div>
+<div class="kv"><span>XAUUSD sell 0.40</span><span style="color:var(--up-t)">+241.91</span></div>
+<div class="kv"><span>GBPUSD buy 0.65</span><span style="color:var(--up-t)">+101.40</span></div>
+<div class="kv"><span>NAS100 buy 2.00</span><span style="color:var(--up-t)">+63.60</span></div>
+<div class="kv"><span>USDJPY sell 0.80</span><span style="color:var(--up-t)">+186.62</span></div>
+</div>
+<div class="acts"><button class="tap pill">Keep them open</button><button class="tap is-danger">Close 5 positions</button></div>
+</div></div>
+</div></div>
+</body>
+</html>

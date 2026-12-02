@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+<script src="../../preview.js"></script>
+<title>List options</title>
+<style>
+html,body{margin:0}
+body{background:var(--bg)}
+.demo{box-sizing:border-box;position:relative;min-height:380px;padding:16px;display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px}
+.note{font-size:11.5px;color:var(--label2)}
+.spark{fill:none;stroke-width:1.5px;stroke-linejoin:round;stroke-linecap:round}
+[hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="a5 demo">
+<div class="card" style="width:280px;padding:6px 8px 8px">
+<div style="display:flex;align-items:center;padding:4px 4px 4px 8px"><span class="cap" style="flex:1">Main</span><button class="tap row is-sel" aria-expanded="true" aria-label="Choose what each row shows" title="Row options" style="width:24px;height:24px;display:flex;align-items:center;justify-content:center;color:var(--label2)"><svg class="ic" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6"></path><circle cx="10" cy="5" r="1.5"></circle><circle cx="6" cy="11" r="1.5"></circle></svg></button></div>
+<button class="tap row is-sel" data-row style="width:100%;display:grid;align-items:center;column-gap:8px;border-radius:calc(var(--radius-item) * var(--rs));text-align:left"><span style="min-width:0"><span data-sym style="display:block;font-weight:600">EURUSD</span><span data-f="desc" class="note" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Euro vs US Dollar</span></span><svg data-f="spark" width="56" height="22" viewBox="0 0 56 22" aria-hidden="true"><path class="spark" d="M0 16L8 14L16 15L24 9L32 11L40 6L48 8L56 4" style="stroke:var(--up)"></path></svg><span style="text-align:right"><span style="display:block;font-weight:600">1.08520</span><span style="display:block;font-size:11.5px;font-weight:600;white-space:nowrap"><span data-f="chg" style="color:var(--up-t)">+0.12%</span><span data-f="spread" style="margin-left:6px;font-weight:500;color:var(--label2)">0.8 spread</span></span></span><span data-f="range" aria-hidden="true" style="grid-column:1 / -1;position:relative;display:block;height:3px;margin:5px 0 1px;border-radius:2px;background:var(--fill)"><span style="position:absolute;top:-2px;left:57%;width:7px;height:7px;margin-left:-3.5px;border-radius:4px;background:var(--up)"></span></span></button><button class="tap row" data-row style="width:100%;display:grid;align-items:center;column-gap:8px;border-radius:calc(var(--radius-item) * var(--rs));text-align:left"><span style="min-width:0"><span data-sym style="display:block;font-weight:600">GBPUSD</span><span data-f="desc" class="note" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Pound vs US Dollar</span></span><svg data-f="spark" width="56" height="22" viewBox="0 0 56 22" aria-hidden="true"><path class="spark" d="M0 5L8 8L16 6L24 12L32 10L40 15L48 13L56 17" style="stroke:var(--down)"></path></svg><span style="text-align:right"><span style="display:block;font-weight:600">1.27141</span><span style="display:block;font-size:11.5px;font-weight:600;white-space:nowrap"><span data-f="chg" style="color:var(--down-t)">-0.08%</span><span data-f="spread" style="margin-left:6px;font-weight:500;color:var(--label2)">0.9 spread</span></span></span><span data-f="range" aria-hidden="true" style="grid-column:1 / -1;position:relative;display:block;height:3px;margin:5px 0 1px;border-radius:2px;background:var(--fill)"><span style="position:absolute;top:-2px;left:45%;width:7px;height:7px;margin-left:-3.5px;border-radius:4px;background:var(--down)"></span></span></button><button class="tap row" data-row style="width:100%;display:grid;align-items:center;column-gap:8px;border-radius:calc(var(--radius-item) * var(--rs));text-align:left"><span style="min-width:0"><span data-sym style="display:block;font-weight:600">XAUUSD</span><span data-f="desc" class="note" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Gold vs US Dollar</span></span><svg data-f="spark" width="56" height="22" viewBox="0 0 56 22" aria-hidden="true"><path class="spark" d="M0 5L8 8L16 6L24 12L32 10L40 15L48 13L56 17" style="stroke:var(--down)"></path></svg><span style="text-align:right"><span style="display:block;font-weight:600">2,385.80</span><span style="display:block;font-size:11.5px;font-weight:600;white-space:nowrap"><span data-f="chg" style="color:var(--down-t)">-0.42%</span><span data-f="spread" style="margin-left:6px;font-weight:500;color:var(--label2)">25 spread</span></span></span><span data-f="range" aria-hidden="true" style="grid-column:1 / -1;position:relative;display:block;height:3px;margin:5px 0 1px;border-radius:2px;background:var(--fill)"><span style="position:absolute;top:-2px;left:25%;width:7px;height:7px;margin-left:-3.5px;border-radius:4px;background:var(--down)"></span></span></button>
+</div>
+<div class="menu" role="dialog" aria-label="Watchlist rows" style="width:260px;padding:8px">
+<div class="cap" style="padding:2px 8px 4px">Show in each row</div>
+<button class="tap row swrow" role="switch" aria-checked="true" data-key="desc"><span style="flex:1">Name under the symbol</span><span class="sw"><i></i></span></button><button class="tap row swrow" role="switch" aria-checked="true" data-key="spark"><span style="flex:1">Sparkline</span><span class="sw"><i></i></span></button><button class="tap row swrow" role="switch" aria-checked="true" data-key="chg"><span style="flex:1">Change today</span><span class="sw"><i></i></span></button><button class="tap row swrow" role="switch" aria-checked="false" data-key="spread"><span style="flex:1">Spread</span><span class="sw"><i></i></span></button><button class="tap row swrow" role="switch" aria-checked="false" data-key="range"><span style="flex:1">Place in today's range</span><span class="sw"><i></i></span></button>
+<div class="cap" style="padding:8px 8px 6px">Row size</div>
+<div class="segs" role="group" aria-label="Row size" style="height:28px;margin:0 4px"><span class="thumb" id="thumb" style="left:2px;width:calc((100% - 4px) / 2)"></span><button class="tap seg is-on" data-size="0" aria-pressed="true" style="font-size:12px">Comfortable</button><button class="tap seg" data-size="1" aria-pressed="false" style="font-size:12px">Compact</button></div>
+<div style="display:flex;align-items:center;gap:8px;margin-top:8px;padding:8px 8px 0;border-top:1px solid var(--sep)"><span class="note" style="flex:1">Saved on this computer.</span><button class="tap tbtn" id="reset" style="height:24px;font-size:11.5px;background:var(--fill)">Reset</button></div>
+</div>
+</div>
+<script>
+var base = { desc: true, spark: true, chg: true, spread: false, range: false, isCompact: false }, now = Object.assign({}, base);
+function draw() {
+  document.querySelectorAll("[data-key]").forEach(function (b) { b.setAttribute("aria-checked", now[b.dataset.key]); });
+  document.querySelectorAll("[data-f]").forEach(function (el) { el.hidden = !now[el.dataset.f]; });
+  document.querySelectorAll("[data-row]").forEach(function (r) { r.style.gridTemplateColumns = now.spark ? "minmax(0, 1fr) 56px auto" : "minmax(0, 1fr) auto"; r.style.padding = now.isCompact ? "2px 8px" : "6px 8px"; });
+  document.querySelectorAll("[data-sym]").forEach(function (s) { s.style.fontSize = now.isCompact ? "12.5px" : "13.5px"; });
+  document.querySelectorAll("[data-size]").forEach(function (b) { var isOn = (b.dataset.size === "1") === now.isCompact; b.className = isOn ? "tap seg is-on" : "tap seg"; b.setAttribute("aria-pressed", isOn); });
+  document.getElementById("thumb").style.left = now.isCompact ? "calc(2px + (100% - 4px) / 2)" : "2px";
+}
+document.querySelectorAll("[data-key]").forEach(function (b) { b.addEventListener("click", function () { now[b.dataset.key] = !now[b.dataset.key]; draw(); }); });
+document.querySelectorAll("[data-size]").forEach(function (b) { b.addEventListener("click", function () { now.isCompact = b.dataset.size === "1"; draw(); }); });
+document.getElementById("reset").addEventListener("click", function () { now = Object.assign({}, base); draw(); });
+draw();
+</script>
+</body>
+</html>

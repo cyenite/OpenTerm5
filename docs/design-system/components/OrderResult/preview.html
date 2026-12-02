@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+<script src="../../preview.js"></script>
+<title>Order result</title>
+<style>
+html,body{margin:0}
+body{background:var(--bg)}
+.demo{box-sizing:border-box;position:relative;min-height:330px;padding:16px;display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px}
+.note{font-size:11.5px;color:var(--label2)}
+.col{width:300px;display:flex;flex-direction:column;gap:12px}
+</style>
+</head>
+<body>
+<div class="a5 demo">
+<div class="col">
+<div class="result" role="status"><h2><span class="busy"></span>Sending to the broker… <span style="font-weight:500;color:var(--label2)">0.4 s</span></h2></div>
+<div class="result" role="alert"><h2><span class="dot is-good"></span>Buy 1.25 lots filled at 1.08528</h2><p>Stop at 1.08328. 2 targets set. Risk 250.00 USD.</p><div class="code">Request executed (10009) · 1.1 s</div><div class="acts"><button class="tap is-go">Done</button></div></div>
+</div>
+<div class="col">
+<div class="result" role="alert"><h2><span class="dot is-bad"></span>The broker refused the order</h2><p>Not enough money. Nothing was opened and nothing was changed on the account.</p><div class="code">No money (10019) · 1.1 s</div><div class="acts"><button class="tap pill">Back to the ticket</button><button class="tap is-go">Check positions</button></div></div>
+</div>
+<div class="col">
+<div class="result" role="alert"><h2><span class="dot is-wait"></span>Order outcome is unknown</h2><p>The connection dropped before the broker answered. The order may or may not have gone through. Check Positions and History before sending it again. OpenTerm5 will not send it again by itself.</p><div class="code">No answer after 3.0 s</div><div class="acts"><button class="tap pill">Back to the ticket</button><button class="tap is-go">Check positions</button></div></div>
+</div>
+</div>
+</body>
+</html>

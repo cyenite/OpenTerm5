@@ -27,4 +27,7 @@
 - [Testing](development/testing.md): automated tests and manual verification on a demo account.
 - [Design principles](development/design-principles.md): the product and interface principles
   OpenTerm5 follows.
+- [Design system](design-system/README.md): the redesign's tokens, component classes and rules for
+  layout, theming, motion, charts and the AI Agent panel. It is the target design; the app does not
+  use it yet.
 - [Roadmap](roadmap.md): known gaps and planned work.

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+<script src="../../preview.js"></script>
+<title>Radio option</title>
+<style>
+html,body{margin:0}
+body{background:var(--bg)}
+.demo{box-sizing:border-box;position:relative;min-height:160px;padding:16px;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.note{font-size:11.5px;color:var(--label2)}
+
+</style>
+</head>
+<body>
+<div class="a5 demo"><div role="radiogroup" aria-label="Agent on this computer" style="width:320px">
+<button class="tap row opt is-sel" role="radio" aria-checked="true"><span class="radio"></span><span style="flex:1;font-weight:600">Claude Code</span><span style="font-size:11.5px;color:var(--up-t)">Ready</span></button>
+<button class="tap row opt" role="radio" aria-checked="false"><span class="radio"></span><span style="flex:1;font-weight:600">Codex</span><span style="font-size:11.5px;color:var(--up-t)">Ready</span></button>
+<button class="tap row opt" role="radio" aria-checked="false"><span class="radio"></span><span style="flex:1;font-weight:600">Other agent (ACP)</span><span class="note">Not found</span></button>
+</div></div>
+<script>
+var g=document.querySelector("[role=radiogroup]");g.addEventListener("click",function(e){var b=e.target.closest(".opt");if(!b)return;g.querySelectorAll(".opt").forEach(function(x){x.setAttribute("aria-checked",x===b);x.classList.toggle("is-sel",x===b)})});
+</script>
+</body>
+</html>

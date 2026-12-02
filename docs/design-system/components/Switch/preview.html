@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+<script src="../../preview.js"></script>
+<title>Switch</title>
+<style>
+html,body{margin:0}
+body{background:var(--bg)}
+.demo{box-sizing:border-box;position:relative;min-height:170px;padding:16px;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.note{font-size:11.5px;color:var(--label2)}
+
+</style>
+</head>
+<body>
+<div class="a5 demo"><div class="card" style="width:360px;padding:8px">
+<button class="tap row swrow" role="switch" aria-checked="true"><span style="flex:1"><span style="display:block;font-weight:500">Translucent panels</span><span class="note" style="display:block">Blur the chart behind panels. Turn off for solid panels and less GPU work.</span></span><span class="sw"><i></i></span></button>
+<button class="tap row swrow" role="switch" aria-checked="false"><span style="flex:1"><span style="display:block;font-weight:500">Reduce motion</span><span class="note" style="display:block">Panels and charts change at once, without springs or glides.</span></span><span class="sw"><i></i></span></button>
+</div></div>
+<script>
+document.querySelectorAll("[role=switch]").forEach(function(b){b.addEventListener("click",function(){b.setAttribute("aria-checked",b.getAttribute("aria-checked")!=="true")})});
+</script>
+</body>
+</html>

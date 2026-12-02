@@ -9,14 +9,20 @@ Traders with MetaTrader 5 accounts who work on Linux, macOS or Windows and want 
 desktop workflow without Wine, a virtual machine or a separate Windows machine. Many also need tools
 that MT5 lacks: risk-based sizing, trade management, copying between accounts and signal automation.
 
-## Familiar first
+## Familiar workflow, chart first
 
-- Keep MT5's layout and vocabulary: the menu bar, Market Watch, Navigator, charts and Toolbox, the
-  order and modify dialogs, context menus and keyboard shortcuts. A trader who knows MT5 should feel
-  at home immediately.
+- Keep MT5's vocabulary and workflow: Market Watch, Navigator, the Data Window, the order and modify
+  dialogs, context menus and keyboard shortcuts. A trader who knows MT5 should find every tool under
+  the name they expect.
+- Give the window to the chart. The chart runs edge to edge and the panels float over it, in place of
+  MT5's fixed frame of menu bar, docked panes and Toolbox. Trade, Analysis and Backtest are separate
+  layouts of the same workspace, and each shows only what that job needs.
 - Modernise the surfaces, not the workflow. OpenTerm5 borrows the clarity of the macOS design language
-  (system fonts, softer separators, rounded controls, light and dark themes) while keeping MT5's
-  density and keeping buy and sell in their conventional colours.
+  (system fonts, soft edges, rounded controls, a choice of themes) while keeping buy and sell in
+  their conventional colours.
+- Build new interface from the [design system](../design-system/README.md): its tokens, component
+  classes and rules for layout, theming, motion, charts and the AI Agent panel. It is the target
+  design. The current interface has not moved to it yet, and its Adoption section gives the order.
 
 ## Honest about money
 

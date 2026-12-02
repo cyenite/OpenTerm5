@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+<script src="../../preview.js"></script>
+<title>Unknown outcome banner</title>
+<style>
+html,body{margin:0}
+body{background:var(--bg)}
+.demo{box-sizing:border-box;position:relative;min-height:200px;padding:16px;display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px}
+.note{font-size:11.5px;color:var(--label2)}
+
+</style>
+</head>
+<body>
+<div class="a5 demo" style="justify-content:center">
+<div class="glass banner" role="alert">
+<h2><span class="dot is-wait"></span>Order outcome is unknown</h2>
+<p>"Close EURUSD buy 1.20" was sent, and the connection dropped before the broker answered. It may or may not have gone through. Check Positions and History before sending it again. OpenTerm5 will not send it again by itself.</p>
+<div class="acts"><button class="tap is-go">Check positions</button><button class="tap pill">I have checked</button></div>
+</div>
+</div>
+</body>
+</html>

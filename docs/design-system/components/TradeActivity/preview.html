@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+<script src="../../preview.js"></script>
+<title>Trade activity</title>
+<style>
+html,body{margin:0}
+body{background:var(--bg)}
+.demo{box-sizing:border-box;position:relative;min-height:140px;padding:16px;display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px}
+.note{font-size:11.5px;color:var(--label2)}
+
+</style>
+</head>
+<body>
+<div class="a5 demo" style="flex-direction:column;gap:10px">
+<div class="glass-s act" role="status"><span class="busy"></span><span>Close EURUSD buy 1.20</span><span>awaiting broker 0.6 s</span></div>
+<div class="glass-s act" role="status"><svg class="ic is-done" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" style="stroke-width:2px"><path d="M3 8.5l3 3 7-7"></path></svg><span>Close EURUSD buy 1.20</span><span>closed at 1.08520, +171.60 · 0.9 s</span></div>
+<div class="glass-s act" role="status"><svg class="ic is-failed" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" style="stroke-width:2px"><path d="M4 4l8 8M12 4l-8 8"></path></svg><span>Close all positions</span><span>Market closed (10018) · 0.9 s</span></div>
+<div class="glass-s act" role="status"><svg class="ic is-unknown" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" style="stroke-width:2px"><path d="M8 4v5M8 11.5v.5"></path></svg><span>Close EURUSD buy 1.20</span><span>no answer after 2.6 s</span></div>
+</div>
+</body>
+</html>
