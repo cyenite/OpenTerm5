@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+<script src="../../preview.js"></script>
+<title>Run bar</title>
+<style>
+html,body{margin:0}
+body{background:var(--bg)}
+.demo{box-sizing:border-box;position:relative;min-height:230px;padding:16px;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.note{font-size:11.5px;color:var(--label2)}
+.a5 .prog>.knob{box-shadow:0 0 0 2px var(--bg)}
+</style>
+</head>
+<body>
+<div class="a5 demo"><section class="runbar" aria-label="Backtest run" style="width:440px">
+<div style="display:flex;align-items:center;gap:8px"><span class="tag is-up" style="height:22px"><span class="dot"></span>Waiting for a setup</span><span class="note" style="flex:1;font-size:12px">Wed 25 Nov 08:35</span><button class="tap pill" style="height:26px;font-size:12px">Pause</button><button class="tap pill" style="height:26px;font-size:12px">End run</button></div>
+<div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="47" aria-label="Run progress" style="margin:12px 2px 4px"><span style="width:47%"></span><i class="knob" title="T1 +2.0R" style="left:8%;background:var(--up)"></i><i class="knob" title="No trade" style="left:27%;background:var(--label2)"></i></div>
+<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--label2)"><span>Mon 23 Nov</span><span>Day 3 of 5</span><span>Fri 27 Nov</span></div>
+<div style="display:flex;align-items:center;gap:10px;margin-top:10px"><dl style="flex:1;min-width:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0"><div class="stat"><dt>Trades</dt><dd>1</dd></div><div class="stat"><dt>Won</dt><dd>100%</dd></div><div class="stat"><dt>Net</dt><dd style="color:var(--up-t)">+2.0R</dd></div><div class="stat"><dt>Drawdown</dt><dd>0.0R</dd></div><div class="stat"><dt>Wakes</dt><dd>7</dd></div></dl>
+<svg width="74" height="32" viewBox="0 0 74 32" role="img" aria-label="Equity in R" style="flex:none;overflow:visible"><path d="M0 16H74" style="stroke:var(--sep);stroke-width:1px;fill:none"></path><path class="spark" d="M0 16L14 16L18 4L74 4" style="stroke:var(--up)"></path></svg></div>
+<div style="display:flex;align-items:center;gap:6px;margin-top:10px"><button class="tap tbtn" aria-label="Pause the replay" style="width:30px;padding:0;background:var(--fill)"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" style="fill:currentColor"><path d="M3 3h3.5v10H3zM9.5 3H13v10H9.5z"></path></svg></button><button class="tap tbtn" aria-label="Step one bar" style="width:30px;padding:0;background:var(--fill)"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" style="fill:currentColor"><path d="M3 3l7 5-7 5zM11.5 3h2v10h-2z"></path></svg></button><button class="tap tbtn" style="background:var(--fill);font-size:12px">Next wake</button><span style="flex:1"></span>
+<div class="segs" role="group" aria-label="Replay speed" style="height:28px"><span class="thumb" style="left:42px;width:40px"></span><button class="tap seg" style="width:40px;flex:none;font-size:11.5px">10x</button><button class="tap seg is-on" style="width:40px;flex:none;font-size:11.5px">25x</button><button class="tap seg" style="width:40px;flex:none;font-size:11.5px">50x</button><button class="tap seg" style="width:40px;flex:none;font-size:11.5px">100x</button></div></div>
+</section></div>
+</body>
+</html>

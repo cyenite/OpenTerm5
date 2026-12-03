@@ -1,6 +1,6 @@
 # MT5 web protocol notes
 
-OpenTerm5 talks to brokers with the same protocol that MT5 web trading uses. The protocol is not
+OpenTerm talks to brokers with the same protocol that MT5 web trading uses. The protocol is not
 publicly documented. This page records what the client relies on, so that contributors can maintain
 it. Each statement is backed by a parser or encoder and its tests under `electron/mt5-web-*`.
 
@@ -39,13 +39,13 @@ The 912-byte login body, in order: version (u32, 0), password (32 characters), o
 (64 characters), client ID (16 bytes), `utm_campaign` and `utm_source` from the page address
 (32 characters each), two fields the official client leaves empty, the length and text of the
 referrer's host name, the account login (u64), a 160-byte remembered credential and the previous
-session ID (u64). OpenTerm5 fills the password, code, client ID and login; the rest are empty or zero.
+session ID (u64). OpenTerm fills the password, code, client ID and login; the rest are empty or zero.
 
 The official web terminal derives the client ID as the first 16 bytes of the SHA-1 of
 `platform;devicePixelRatio;language;<larger>x<smaller screen side>;<stored random number>`, and keeps
 it in browser storage, so one browser sends the same ID every time. The random number is at most
 1,000,000, so two people with the same platform, scaling, language and screen size share a CID often
-enough to matter (about even odds among 1,200 such users). OpenTerm5 uses the same recipe with a
+enough to matter (about even odds among 1,200 such users). OpenTerm uses the same recipe with a
 128-bit random seed, which the server cannot tell apart because it only sees the hash. It computes the
 CID once, stores it in `device.json` in the profile (`version: 2`) and sends it from every connection
 and account (`device-identity.ts`). A `device.json` without a version holds a CID from the narrow seed;

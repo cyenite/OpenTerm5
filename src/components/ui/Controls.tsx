@@ -1,4 +1,7 @@
 import type { ReactNode } from 'react';
+import { Glyph } from './Glyph';
+import { Segments } from './Segments';
+import { SwitchRow } from './SwitchRow';
 
 interface SegmentedProps<T extends string> {
   label: string;
@@ -8,15 +11,7 @@ interface SegmentedProps<T extends string> {
 }
 
 export function Segmented<T extends string>({ label, value, options, onChange }: SegmentedProps<T>) {
-  return (
-    <div className="segmented" role="radiogroup" aria-label={label}>
-      {options.map((option) => (
-        <button key={option.key} role="radio" aria-checked={option.key === value} className={option.key === value ? 'is-active' : ''} onClick={() => onChange(option.key)} type="button">
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
+  return <Segments label={label} value={value} options={options} onChange={onChange} />;
 }
 
 interface SwitchProps {
@@ -28,16 +23,48 @@ interface SwitchProps {
 }
 
 export function Switch({ label, hint, isOn, isDisabled, onChange }: SwitchProps) {
+  return <SwitchRow label={label} hint={hint} isOn={isOn} isDisabled={isDisabled} onChange={onChange} />;
+}
+
+interface FieldFrameProps {
+  label: string;
+  hint?: string;
+  isWide?: boolean;
+  children: ReactNode;
+}
+
+// One setting as a row: the name and its help on the left, the box on the right. Rows stack
+// inside a `.fgroup` card with a hairline between them.
+export function FieldFrame({ label, hint, isWide, children }: FieldFrameProps) {
   return (
-    <label className={`switch-row${isDisabled ? ' is-disabled' : ''}`}>
-      <span className="switch-text">
-        <span>{label}</span>
-        {hint && <small>{hint}</small>}
+    <label className={`frow${isWide ? ' is-wide' : ''}`}>
+      <span className="frow-text">
+        <span className="frow-label">{label}</span>
+        {hint && <small className="frow-hint">{hint}</small>}
       </span>
-      <button type="button" role="switch" aria-checked={isOn} aria-label={label} disabled={isDisabled} className={`switch${isOn ? ' is-on' : ''}`} onClick={() => onChange(!isOn)}>
-        <span className="switch-knob" />
-      </button>
+      {children}
     </label>
+  );
+}
+
+interface FieldRowProps {
+  label: string;
+  hint?: string;
+  isWide?: boolean;
+  children: ReactNode;
+}
+
+// The same row for content that is not one input (segments, chips, a set of buttons). A label
+// element would forward clicks on its text to the first button inside it.
+export function FieldRow({ label, hint, isWide, children }: FieldRowProps) {
+  return (
+    <div className={`frow${isWide ? ' is-wide' : ''}`} role="group" aria-label={label}>
+      <span className="frow-text">
+        <span className="frow-label" aria-hidden="true">{label}</span>
+        {hint && <small className="frow-hint">{hint}</small>}
+      </span>
+      <div className="frow-content">{children}</div>
+    </div>
   );
 }
 
@@ -54,14 +81,12 @@ interface NumberFieldProps {
 
 export function NumberField({ label, value, hint, step = 1, min = 0, max, suffix, onChange }: NumberFieldProps) {
   return (
-    <label className="form-field">
-      <span>{label}</span>
-      <span className="input-with-suffix">
-        <input type="number" value={Number.isFinite(value) ? value : ''} step={step} min={min} max={max} onChange={(event) => onChange(Number(event.target.value))} />
-        {suffix && <em>{suffix}</em>}
+    <FieldFrame label={label} hint={hint}>
+      <span className="frow-box">
+        <input className="plain fbox is-number" type="number" inputMode="decimal" value={Number.isFinite(value) ? value : ''} step={step} min={min} max={max} onChange={(event) => onChange(Number(event.target.value))} />
+        {suffix && <span className="frow-unit">{suffix}</span>}
       </span>
-      {hint && <small>{hint}</small>}
-    </label>
+    </FieldFrame>
   );
 }
 
@@ -77,11 +102,9 @@ interface TextFieldProps {
 
 export function TextField({ label, value, hint, placeholder, isMonospace, isSecret, onChange }: TextFieldProps) {
   return (
-    <label className="form-field">
-      <span>{label}</span>
-      <input className={isMonospace ? 'is-mono' : ''} type={isSecret ? 'password' : 'text'} value={value} placeholder={placeholder} autoComplete="off" spellCheck={false} onChange={(event) => onChange(event.target.value)} />
-      {hint && <small>{hint}</small>}
-    </label>
+    <FieldFrame label={label} hint={hint}>
+      <input className={`plain fbox is-text${isMonospace ? ' is-mono' : ''}`} type={isSecret ? 'password' : 'text'} value={value} placeholder={placeholder} autoComplete="off" spellCheck={false} onChange={(event) => onChange(event.target.value)} />
+    </FieldFrame>
   );
 }
 
@@ -95,13 +118,11 @@ interface SelectFieldProps<T extends string> {
 
 export function SelectField<T extends string>({ label, value, hint, options, onChange }: SelectFieldProps<T>) {
   return (
-    <label className="form-field">
-      <span>{label}</span>
-      <select value={value} onChange={(event) => onChange(event.target.value as T)}>
+    <FieldFrame label={label} hint={hint}>
+      <select className="plain fbox is-select" value={value} onChange={(event) => onChange(event.target.value as T)}>
         {options.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
       </select>
-      {hint && <small>{hint}</small>}
-    </label>
+    </FieldFrame>
   );
 }
 
@@ -109,30 +130,69 @@ interface SectionProps {
   title: string;
   detail?: string;
   actions?: ReactNode;
+  // Free content (a form, a code block, a callout) gets padding; rows sit on the card's edges.
+  isPadded?: boolean;
   children: ReactNode;
 }
 
-export function Section({ title, detail, actions, children }: SectionProps) {
+export function Section({ title, detail, actions, isPadded, children }: SectionProps) {
   return (
-    <section className="card">
-      <header className="card-header">
-        <div>
-          <h3>{title}</h3>
+    <section className="wsec" aria-label={title}>
+      <div className="wsec-head">
+        <div className="wsec-title">
+          <h2>{title}</h2>
           {detail && <p>{detail}</p>}
         </div>
-        {actions && <div className="card-actions">{actions}</div>}
-      </header>
-      <div className="card-body">{children}</div>
+        {actions}
+      </div>
+      <div className={`fgroup${isPadded ? ' is-padded' : ''}`}>{children}</div>
     </section>
   );
 }
 
-const pillTones: Record<string, string> = {
-  ok: 'good', executed: 'good', connected: 'good', open: 'good', enabled: 'good', running: 'good',
-  skipped: 'neutral', dryRun: 'neutral', duplicate: 'neutral', idle: 'neutral', closed: 'neutral', accepted: 'neutral', monitorExisting: 'warn',
-  retrying: 'warn', connecting: 'warn', opening: 'warn', unknown: 'warn', paused: 'warn',
-  failed: 'bad', rejected: 'bad', disabled: 'bad', tripped: 'bad',
+export type Tone = 'good' | 'warn' | 'bad' | 'neutral';
+
+const statusWords: Readonly<Record<string, { tone: Tone; label: string }>> = {
+  ok: { tone: 'good', label: 'Done' },
+  open: { tone: 'good', label: 'Open' },
+  enabled: { tone: 'good', label: 'Enabled' },
+  running: { tone: 'good', label: 'Running' },
+  executed: { tone: 'good', label: 'Executed' },
+  connected: { tone: 'good', label: 'Connected' },
+  idle: { tone: 'neutral', label: 'Not in use' },
+  closed: { tone: 'neutral', label: 'Closed' },
+  dryRun: { tone: 'neutral', label: 'Dry run' },
+  pending: { tone: 'neutral', label: 'Pending' },
+  skipped: { tone: 'neutral', label: 'Skipped' },
+  accepted: { tone: 'neutral', label: 'Accepted' },
+  disabled: { tone: 'neutral', label: 'Disabled' },
+  duplicate: { tone: 'neutral', label: 'Duplicate' },
+  monitorExisting: { tone: 'neutral', label: 'Monitor existing' },
+  paused: { tone: 'warn', label: 'Paused' },
+  opening: { tone: 'warn', label: 'Opening' },
+  unknown: { tone: 'warn', label: 'Outcome unknown' },
+  retrying: { tone: 'warn', label: 'Retrying' },
+  connecting: { tone: 'warn', label: 'Connecting' },
+  failed: { tone: 'bad', label: 'Failed' },
+  tripped: { tone: 'bad', label: 'Tripped' },
+  rejected: { tone: 'bad', label: 'Rejected' },
 };
+
+const toneAliases: Readonly<Record<string, Tone>> = { good: 'good', warn: 'warn', bad: 'bad', down: 'bad', neutral: 'neutral' };
+
+export const toneOf = (status: string): Tone => statusWords[status]?.tone ?? toneAliases[status] ?? 'neutral';
+
+export const statusLabel = (status: string): string => statusWords[status]?.label ?? status;
+
+interface StatusTagProps {
+  tone: Tone;
+  label: string;
+}
+
+// A state is never colour alone: the tag always carries its word, and a live state its dot.
+export function StatusTag({ tone, label }: StatusTagProps) {
+  return <span className={`tag is-${tone}`}>{tone !== 'neutral' && <span className="dot" aria-hidden="true" />}{label}</span>;
+}
 
 interface StatusPillProps {
   status: string;
@@ -140,7 +200,25 @@ interface StatusPillProps {
 }
 
 export function StatusPill({ status, label }: StatusPillProps) {
-  return <span className={`pill is-${pillTones[status] ?? 'neutral'}`}>{label ?? status}</span>;
+  return <StatusTag tone={toneOf(status)} label={label ?? statusLabel(status)} />;
+}
+
+interface CalloutProps {
+  tone: 'warn' | 'bad' | 'good' | 'plain';
+  title: string;
+  children?: ReactNode;
+  action?: ReactNode;
+}
+
+// Red only when the main action cannot work; orange when the person can still act.
+export function Callout({ tone, title, children, action }: CalloutProps) {
+  return (
+    <div className={`wcall is-${tone}`} role={tone === 'bad' ? 'alert' : 'status'}>
+      <Glyph name={tone === 'good' ? 'check' : 'warning'} isBold />
+      <span className="wcall-text"><b>{title}</b>{children && <> <span>{children}</span></>}</span>
+      {action}
+    </div>
+  );
 }
 
 interface EmptyStateProps {
@@ -151,9 +229,9 @@ interface EmptyStateProps {
 
 export function EmptyState({ title, detail, action }: EmptyStateProps) {
   return (
-    <div className="empty-state">
+    <div className="wempty">
       <strong>{title}</strong>
-      <p>{detail}</p>
+      {detail && <p>{detail}</p>}
       {action}
     </div>
   );

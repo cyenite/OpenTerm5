@@ -1,18 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { orderType, type Account, type History, type Order, type Position } from '../../shared/protocol';
-import { showToolbox, togglePanel } from '../lib/commands';
+import { toggleDepth } from '../lib/commands';
 import { downloadHistory } from '../lib/history-export';
 import { formatMoney, formatPrice, formatTime, formatVolume } from '../lib/format';
-import { closePosition, isTradePending, log, sendOrder, session, signingIn, terminal } from '../lib/session';
+import { closePosition, isTradePending, log, sendOrder, session, terminal } from '../lib/session';
 import { useStore } from '../lib/store';
-import { openDialog, setToolboxHeight, workspace, type ToolboxTab } from '../lib/workspace';
-import { clampToolboxHeight, defaultDockLayout } from '../lib/dock';
-import { openContextMenu } from '../lib/context-menu';
+import { openDialog, type ToolboxTab } from '../lib/workspace';
+import { openContextMenu, openMenuAt } from '../lib/context-menu';
+import { listChoices } from '../lib/list-options';
+import { formatClock } from '../lib/format';
+import type { MenuItem } from './MenuBar';
+import { Glyph } from './ui/Glyph';
+import { Popover } from './ui/Popover';
+import { confirmAction } from '../lib/confirm';
+import { confirmBulk, type ConfirmedBulk } from '../lib/trade-confirm';
+import { ListOptions } from './ui/ListOptions';
 import { defaultSymbol } from '../lib/broker-symbols';
 import { bulkKinds, type BulkKind } from '../../shared/automation';
 import { runBulkTrades } from '../lib/automation';
-import { SigningIn } from './ui/SigningIn';
-import { Splitter } from './ui/Splitter';
 import { hoverTrade, leaveTrade, orderGroup, positionGroup, togglePinnedTrade, tradeFocus } from '../lib/trade-focus';
 
 async function runBulk(kind: BulkKind, ticket?: number, symbol?: string): Promise<void> {
@@ -25,13 +30,6 @@ async function runBulk(kind: BulkKind, ticket?: number, symbol?: string): Promis
     log(`${kind}: ${(error as Error).message}`, 'Trades');
   }
 }
-
-const tabs: { key: ToolboxTab; label: string }[] = [
-  { key: 'trade', label: 'Trade' },
-  { key: 'exposure', label: 'Exposure' },
-  { key: 'history', label: 'History' },
-  { key: 'journal', label: 'Journal' },
-];
 
 const historyPeriods = [
   { key: 'today', label: 'Today', days: 1 },
@@ -49,193 +47,232 @@ function profitClass(value: number): string {
   return value > 0 ? 'is-profit' : value < 0 ? 'is-loss' : '';
 }
 
-// Hovering a row highlights the trade on its charts; a click pins it there.
+// Hovering a card highlights the trade on its charts; opening the card pins it there.
 function useTradeFocus(group: string) {
   const isPinned = useStore(tradeFocus, (state) => state.pinned === group);
-  return {
-    isPinned,
-    handlers: {
-      onMouseEnter: () => hoverTrade(group),
-      onMouseLeave: () => leaveTrade(group),
-      onClick: (event: React.MouseEvent) => { if (!(event.target as Element).closest('button')) togglePinnedTrade(group); },
-    },
-  };
+  return { isPinned, onMouseEnter: () => hoverTrade(group), onMouseLeave: () => leaveTrade(group), pin: () => togglePinnedTrade(group) };
 }
 
-interface PositionRowProps {
+// A pip is ten points on the three and five digit quotes brokers use for forex, and one point elsewhere.
+function pipOf(digits: number): number {
+  return (digits === 3 || digits === 5 ? 10 : 1) / 10 ** digits;
+}
+
+const signed = (value: number) => `${value > 0 ? '+' : ''}${formatMoney(value)}`;
+const clamp = (share: number) => Math.min(100, Math.max(0, share * 100));
+
+interface PositionCardProps {
   position: Position;
   onMenu: (event: React.MouseEvent) => void;
 }
 
-function PositionRow({ position, onMenu }: PositionRowProps) {
+function PositionCard({ position, onMenu }: PositionCardProps) {
   const digits = useDigits(position.symbol);
+  const spec = useStore(session, (state) => state.symbols[position.symbol]);
+  const shown = useStore(listChoices, (state) => state.positions);
   const isClosing = useStore(session, (state) => isTradePending(state, { position: position.ticket }));
-  const close = async () => {
-    const result = await closePosition(position);
-    if (!result.isSuccess) {
-      log(`close #${position.ticket} failed: ${result.comment}`, 'Trades');
-    }
-  };
+  const [isOpen, setIsOpen] = useState(false);
   const focus = useTradeFocus(positionGroup(position.ticket));
+  const sign = position.side === 'buy' ? 1 : -1;
+  const move = (position.priceCurrent - position.priceOpen) * sign;
+  const risk = position.sl ? (position.priceOpen - position.sl) * sign : 0;
+  const pips = move / pipOf(digits);
+  const r = risk > 0 ? move / risk : null;
+  const tone = profitClass(position.profit);
+  const hasRange = !!position.sl && !!position.tp && position.tp !== position.sl;
+  const at = (price: number) => clamp((price - position.sl) / (position.tp - position.sl));
+  const entryAt = hasRange ? at(position.priceOpen) : 0;
+  const currentAt = hasRange ? at(position.priceCurrent) : 0;
+  const step = spec?.volumeStep || 0.01;
+  const half = Math.floor(position.volume / 2 / step + 1e-9) * step;
+  const canHalve = half >= (spec?.volumeMin ?? step) && half < position.volume;
+  const isAtBreakEven = Math.abs(position.sl - position.priceOpen) < pipOf(digits) / 10;
+  const report = (what: string) => (result: { isSuccess: boolean; comment: string }) => { if (!result.isSuccess) log(`${what} #${position.ticket} failed: ${result.comment}`, 'Trades'); };
+  const hasSub = shown.prices || shown.pips || shown.r;
   return (
-    <tr className={[isClosing && 'is-pending', focus.isPinned && 'is-focused'].filter(Boolean).join(' ') || undefined} aria-busy={isClosing} onDoubleClick={() => openDialog({ kind: 'modifyPosition', ticket: position.ticket })} onContextMenu={onMenu} {...focus.handlers}>
-      <td>{position.symbol}</td>
-      <td className="num">{position.ticket}</td>
-      <td>{formatTime(position.time)}</td>
-      <td className={`side-${position.side}`}>{position.side}</td>
-      <td className="num">{formatVolume(position.volume)}</td>
-      <td className="num">{formatPrice(position.priceOpen, digits)}</td>
-      <td className="num">{formatPrice(position.sl, digits)}</td>
-      <td className="num">{formatPrice(position.tp, digits)}</td>
-      <td className="num">{formatPrice(position.priceCurrent, digits)}</td>
-      <td className="num">{formatMoney(position.swap)}</td>
-      <td className={`num ${profitClass(position.profit)}`}>{formatMoney(position.profit)}</td>
-      <td>{position.comment}</td>
-      <td>
-        <button className="row-close" title={isClosing ? 'Sending to the broker…' : 'Close position'} disabled={isClosing} onClick={close}>{isClosing ? <span className="spinner" aria-hidden /> : '×'}</button>
-      </td>
-    </tr>
-  );
-}
-
-interface OrderRowProps {
-  order: Order;
-  onMenu: (event: React.MouseEvent) => void;
-}
-
-function OrderRow({ order, onMenu }: OrderRowProps) {
-  const digits = useDigits(order.symbol);
-  const isRemoving = useStore(session, (state) => isTradePending(state, { order: order.ticket }));
-  const cancel = async () => {
-    const result = await sendOrder({ action: 'remove', order: order.ticket });
-    if (!result.isSuccess) {
-      log(`delete order #${order.ticket} failed: ${result.comment}`, 'Trades');
-    }
-  };
-  const focus = useTradeFocus(orderGroup(order.ticket));
-  return (
-    <tr className={['is-order', isRemoving && 'is-pending', focus.isPinned && 'is-focused'].filter(Boolean).join(' ')} aria-busy={isRemoving} onDoubleClick={() => openDialog({ kind: 'modifyOrder', ticket: order.ticket })} onContextMenu={onMenu} {...focus.handlers}>
-      <td>{order.symbol}</td>
-      <td className="num">{order.ticket}</td>
-      <td>{formatTime(order.time)}</td>
-      <td>{orderType(order.type)?.label.toLowerCase() ?? order.type}</td>
-      <td className="num">{formatVolume(order.volume)}</td>
-      <td className="num">{formatPrice(order.priceOpen, digits)}</td>
-      <td className="num">{formatPrice(order.sl, digits)}</td>
-      <td className="num">{formatPrice(order.tp, digits)}</td>
-      <td className="num">{formatPrice(order.priceCurrent, digits)}</td>
-      <td />
-      <td className="num is-muted">placed</td>
-      <td>{order.comment}</td>
-      <td>
-        <button className="row-close" title={isRemoving ? 'Sending to the broker…' : 'Delete order'} disabled={isRemoving} onClick={cancel}>{isRemoving ? <span className="spinner" aria-hidden /> : '×'}</button>
-      </td>
-    </tr>
-  );
-}
-
-interface AccountSummaryProps {
-  account: Account | null;
-}
-
-function AccountSummary({ account }: AccountSummaryProps) {
-  const signIn = useStore(session, signingIn);
-  if (signIn) return <SigningIn signIn={signIn} />;
-  if (!account) {
-    return <span className="is-muted">No account information</span>;
-  }
-  const currency = account.currency;
-  return (
-    <span className="account-summary">
-      Balance: <b>{formatMoney(account.balance)} {currency}</b>&nbsp;&nbsp; Equity: <b>{formatMoney(account.equity)}</b>&nbsp;&nbsp; Margin:{' '}
-      <b>{formatMoney(account.margin)}</b>&nbsp;&nbsp; Free Margin: <b>{formatMoney(account.marginFree)}</b>&nbsp;&nbsp; Margin Level:{' '}
-      <b>{account.margin ? `${formatMoney(account.marginLevel)} %` : ''}</b>
-      {!Number.isFinite(account.margin) && <span className="is-muted"> Equity and margin estimates unavailable for this account state.</span>}
-    </span>
-  );
-}
-
-function TradeTab() {
-  const positions = useStore(session, (state) => state.positions);
-  const orders = useStore(session, (state) => state.orders);
-  const account = useStore(session, (state) => state.account);
-  const total = positions.reduce((sum, position) => sum + position.profit + position.swap, 0);
-
-  const positionMenu = (event: React.MouseEvent, position: Position) => {
-    openContextMenu(event, [
-      { label: 'New Order', shortcut: 'F9', action: () => openDialog({ kind: 'order', symbol: position.symbol }) },
-      { label: 'Close Position', action: () => void closePosition(position) },
-      { label: 'Close By...', isDisabled: !account?.isHedging || account?.isFifo !== false || !positions.some((other) => other.symbol === position.symbol && other.side !== position.side), action: () => openDialog({ kind: 'closeBy', ticket: position.ticket }) },
-      { label: 'Modify or Delete', action: () => openDialog({ kind: 'modifyPosition', ticket: position.ticket }) },
-      { label: 'Manage (trailing, break-even, partials)...', action: () => openDialog({ kind: 'manage', ticket: position.ticket }) },
-      { label: 'Reverse Position', action: () => { if (window.confirm(`Close #${position.ticket} and open ${position.volume} ${position.symbol} the other way?`)) void runBulk('reverse', position.ticket); } },
-      { label: '', isSeparator: true },
-      { label: 'Close All Positions', isDisabled: positions.length === 0, action: () => { if (window.confirm('Close every open position?')) void runBulk('closeAll'); } },
-      { label: 'Close Profitable', isDisabled: positions.length === 0, action: () => void runBulk('closeProfitable') },
-      { label: 'Close Losing', isDisabled: positions.length === 0, action: () => { if (window.confirm('Close every losing position?')) void runBulk('closeLosing'); } },
-      { label: `Close All ${position.symbol}`, action: () => void runBulk('closeSymbol', undefined, position.symbol) },
-      { label: 'Move All Stops to Break-even', isDisabled: positions.length === 0, action: () => void runBulk('breakEvenAll') },
-    ]);
-  };
-
-  const orderMenu = (event: React.MouseEvent, order: Order) => {
-    openContextMenu(event, [
-      { label: 'Modify Order', action: () => openDialog({ kind: 'modifyOrder', ticket: order.ticket }) },
-      { label: 'Delete Order', action: () => void sendOrder({ action: 'remove', order: order.ticket }) },
-    ]);
-  };
-
-  const areaMenu = (event: React.MouseEvent) => openContextMenu(event, [
-    { label: 'New Order', shortcut: 'F9', action: () => openDialog({ kind: 'order', symbol: positions[0]?.symbol ?? defaultSymbol() }) },
-    { label: '', isSeparator: true },
-    { label: 'Close All Positions', isDisabled: positions.length === 0, action: () => { if (window.confirm('Close every open position?')) void runBulk('closeAll'); } },
-    { label: 'Close Profitable', isDisabled: positions.length === 0, action: () => void runBulk('closeProfitable') },
-    { label: 'Close Losing', isDisabled: positions.length === 0, action: () => { if (window.confirm('Close every losing position?')) void runBulk('closeLosing'); } },
-    { label: 'Delete All Pending Orders', isDisabled: orders.length === 0, action: () => { if (window.confirm('Delete every pending order?')) void runBulk('deletePending'); } },
-    { label: 'Move All Stops to Break-even', isDisabled: positions.length === 0, action: () => void runBulk('breakEvenAll') },
-  ]);
-
-  return (
-    <div className="scroll" onContextMenu={areaMenu}>
-      <table className="grid trades">
-        <thead>
-          <tr>
-            <th>Symbol</th>
-            <th className="num">Ticket</th>
-            <th>Time</th>
-            <th>Type</th>
-            <th className="num">Volume</th>
-            <th className="num">Price</th>
-            <th className="num">S / L</th>
-            <th className="num">T / P</th>
-            <th className="num">Price</th>
-            <th className="num">Swap</th>
-            <th className="num">Profit</th>
-            <th>Comment</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {positions.map((position) => (
-            <PositionRow key={position.ticket} position={position} onMenu={(event) => positionMenu(event, position)} />
-          ))}
-          <tr className="summary-row">
-            <td colSpan={10}>
-              <AccountSummary account={account} />
-            </td>
-            <td className={`num ${profitClass(total)}`}>{formatMoney(total)}</td>
-            <td colSpan={2} />
-          </tr>
-          {orders.map((order) => (
-            <OrderRow key={order.ticket} order={order} onMenu={(event) => orderMenu(event, order)} />
-          ))}
-        </tbody>
-      </table>
+    <div className={['pcard', isOpen && 'is-open', isClosing && 'is-pending', focus.isPinned && 'is-focused'].filter(Boolean).join(' ')} aria-busy={isClosing} onContextMenu={onMenu} onMouseEnter={focus.onMouseEnter} onMouseLeave={focus.onMouseLeave}>
+      <button type="button" className="pcard-head tap" aria-expanded={isOpen} onClick={() => { setIsOpen((open) => !open); focus.pin(); }} onDoubleClick={() => openDialog({ kind: 'modifyPosition', ticket: position.ticket })}>
+        <span className="pcard-main">
+          <span className="pcard-symbol">{position.symbol}</span>
+          <span className={`pcard-side is-${position.side}`}>{position.side} {formatVolume(position.volume)}</span>
+          <span className={`pcard-result ${tone}`}>{signed(position.profit)}</span>
+        </span>
+        {hasSub && (
+          <span className="pcard-sub">
+            {shown.prices && <span>{formatPrice(position.priceOpen, digits)} to {formatPrice(position.priceCurrent, digits)}</span>}
+            <span className="pcard-space" />
+            {shown.pips && <span className={`pcard-figure ${tone}`}>{pips >= 0 ? '+' : ''}{pips.toFixed(1)} pips</span>}
+            {shown.r && <span className={`pcard-figure ${tone}`}>{r === null ? 'no stop' : `${r >= 0 ? '+' : ''}${r.toFixed(1)}R`}</span>}
+          </span>
+        )}
+        {shown.bar && hasRange && (
+          <span className="pcard-bar" role="img" aria-label={`${Math.round(currentAt)} percent of the way from stop to target`}>
+            <span className="pcard-track" />
+            <span className={`pcard-fill ${tone}`} style={{ left: `${Math.min(entryAt, currentAt)}%`, width: `${Math.abs(currentAt - entryAt)}%` }} />
+            <span className="pcard-entry" style={{ left: `${entryAt}%` }} />
+            <span className={`pcard-now ${tone}`} style={{ left: `${currentAt}%` }} />
+          </span>
+        )}
+        {shown.levels && <span className="pcard-levels"><span>SL {position.sl ? formatPrice(position.sl, digits) : 'none'}</span><span>{position.tp ? `TP ${formatPrice(position.tp, digits)}` : 'No target'}</span></span>}
+        {shown.ticket && <span className="pcard-levels"><span>#{position.ticket}</span><span>{formatTime(position.time)}</span></span>}
+        {shown.swap && <span className="pcard-levels"><span>Swap</span><span>{formatMoney(position.swap)}</span></span>}
+        {shown.comment && position.comment && <span className="pcard-levels"><span>{position.comment}</span></span>}
+      </button>
+      <div className="fold" style={{ gridTemplateRows: isOpen ? '1fr' : '0fr' }}>
+        <div className="fold-in" style={{ visibility: isOpen ? 'visible' : 'hidden' }}>
+          <dl className="pcard-stats">
+            <div><dt>Entry</dt><dd>{formatPrice(position.priceOpen, digits)}</dd></div>
+            <div><dt>Now</dt><dd>{formatPrice(position.priceCurrent, digits)}</dd></div>
+            <div><dt>Swap</dt><dd>{formatMoney(position.swap)}</dd></div>
+            <div><dt>Note</dt><dd>{position.comment || `#${position.ticket}`}</dd></div>
+          </dl>
+          <div className="pcard-actions">
+            <button type="button" className="tap pcard-action is-close" disabled={isClosing} aria-label={`Close ${position.symbol} ${position.side} ${formatVolume(position.volume)}`} onClick={() => void closePosition(position).then(report('close'))}>{isClosing ? <span className="busy" aria-hidden /> : 'Close'}</button>
+            <button type="button" className="tap pcard-action" disabled={isClosing || !canHalve} title={canHalve ? `Close ${formatVolume(half)} and keep the rest open` : 'The position is too small to close half of it'} onClick={() => void closePosition(position, half).then(report('close half of'))}>Half</button>
+            <button type="button" className="tap pcard-action is-wide" disabled={isClosing || isAtBreakEven} title="Move the stop loss to the entry price" onClick={() => void sendOrder({ action: 'sltp', symbol: position.symbol, position: position.ticket, sl: position.priceOpen, tp: position.tp }, `Break-even #${position.ticket}`).then(report('break-even'))}>Break-even</button>
+            <button type="button" className="tap pcard-action" onClick={() => openDialog({ kind: 'modifyPosition', ticket: position.ticket })}>Modify</button>
+            <button type="button" className="tap pcard-action is-icon" aria-label={`More actions for ${position.symbol} #${position.ticket}`} title="More actions" onClick={onMenu}><Glyph name="more" /></button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
 
-function ExposureTab() {
+interface OrderCardProps {
+  order: Order;
+  onMenu: (event: React.MouseEvent) => void;
+}
+
+function OrderCard({ order, onMenu }: OrderCardProps) {
+  const digits = useDigits(order.symbol);
+  const isRemoving = useStore(session, (state) => isTradePending(state, { order: order.ticket }));
+  const focus = useTradeFocus(orderGroup(order.ticket));
+  const distance = order.priceCurrent ? Math.abs(order.priceOpen - order.priceCurrent) / pipOf(digits) : null;
+  const cancel = async () => {
+    const result = await sendOrder({ action: 'remove', order: order.ticket });
+    if (!result.isSuccess) log(`delete order #${order.ticket} failed: ${result.comment}`, 'Trades');
+  };
+  return (
+    <div className={['pcard', 'is-order', isRemoving && 'is-pending', focus.isPinned && 'is-focused'].filter(Boolean).join(' ')} aria-busy={isRemoving} onContextMenu={onMenu} onMouseEnter={focus.onMouseEnter} onMouseLeave={focus.onMouseLeave} onDoubleClick={() => openDialog({ kind: 'modifyOrder', ticket: order.ticket })}>
+      <div className="pcard-main">
+        <button type="button" className="tap plain pcard-symbol" title="Modify this order" onClick={() => openDialog({ kind: 'modifyOrder', ticket: order.ticket })}>{order.symbol}</button>
+        <span className="pcard-side is-order">{orderType(order.type)?.label ?? order.type} {formatVolume(order.volume)}</span>
+        <span className="pcard-price">{formatPrice(order.priceOpen, digits)}</span>
+      </div>
+      <div className="pcard-sub">
+        <span>{distance === null ? '' : `${distance.toFixed(1)} pips away · `}SL {order.sl ? formatPrice(order.sl, digits) : 'none'} · TP {order.tp ? formatPrice(order.tp, digits) : 'none'}</span>
+        <span className="pcard-space" />
+        <button type="button" className="tap plain pcard-cancel" disabled={isRemoving} aria-label={`Cancel the ${order.symbol} order #${order.ticket}`} onClick={cancel}>{isRemoving ? <span className="busy" aria-hidden /> : 'Cancel'}</button>
+      </div>
+    </div>
+  );
+}
+
+function askThen(kind: ConfirmedBulk, positions: readonly Position[], orders: readonly Order[]): void {
+  void confirmBulk(kind, positions, orders, session.get().account?.currency ?? '').then((isConfirmed) => { if (isConfirmed) void runBulk(kind); });
+}
+
+function bulkItems(positions: readonly Position[], orders: readonly Order[]): MenuItem[] {
+  return [
+    { label: 'Close All Positions', isDisabled: positions.length === 0, action: () => askThen('closeAll', positions, orders) },
+    { label: 'Close Profitable', isDisabled: positions.length === 0, action: () => void runBulk('closeProfitable') },
+    { label: 'Close Losing', isDisabled: positions.length === 0, action: () => askThen('closeLosing', positions, orders) },
+    { label: 'Delete All Pending Orders', isDisabled: orders.length === 0, action: () => askThen('deletePending', positions, orders) },
+    { label: 'Move All Stops to Break-even', isDisabled: positions.length === 0, action: () => void runBulk('breakEvenAll') },
+  ];
+}
+
+function reverse(position: Position): void {
+  const other = position.side === 'buy' ? 'sell' : 'buy';
+  void confirmAction({
+    title: `Reverse ${position.symbol} ${position.side} ${formatVolume(position.volume)}?`,
+    body: `Closes #${position.ticket} at market and opens ${formatVolume(position.volume)} ${position.symbol} ${other}. Two market orders are sent.`,
+    rows: [{ label: 'Result of the close at current prices', value: signed(position.profit + position.swap), ...(position.profit + position.swap ? { tone: position.profit + position.swap > 0 ? 'profit' as const : 'loss' as const } : {}) }],
+    keepLabel: 'Keep it open',
+    goLabel: 'Reverse position',
+    isDanger: true,
+  }).then((isConfirmed) => { if (isConfirmed) void runBulk('reverse', position.ticket); });
+}
+
+function positionItems(position: Position, positions: readonly Position[], orders: readonly Order[], account: Account | null): MenuItem[] {
+  return [
+    { label: 'New Order', shortcut: 'F9', action: () => openDialog({ kind: 'order', symbol: position.symbol }) },
+    { label: 'Close Position', action: () => void closePosition(position) },
+    { label: 'Close By...', isDisabled: !account?.isHedging || account?.isFifo !== false || !positions.some((other) => other.symbol === position.symbol && other.side !== position.side), action: () => openDialog({ kind: 'closeBy', ticket: position.ticket }) },
+    { label: 'Modify or Delete', action: () => openDialog({ kind: 'modifyPosition', ticket: position.ticket }) },
+    { label: 'Manage (trailing, break-even, partials)...', action: () => openDialog({ kind: 'manage', ticket: position.ticket }) },
+    { label: 'Reverse Position', action: () => reverse(position) },
+    { label: 'Depth of Market', action: () => toggleDepth(position.symbol) },
+    { label: '', isSeparator: true },
+    { label: `Close All ${position.symbol}`, action: () => void runBulk('closeSymbol', undefined, position.symbol) },
+    ...bulkItems(positions, orders),
+  ];
+}
+
+export function PositionsList() {
+  const positions = useStore(session, (state) => state.positions);
+  const orders = useStore(session, (state) => state.orders);
+  const account = useStore(session, (state) => state.account);
+  const total = positions.reduce((sum, position) => sum + position.profit + position.swap, 0);
+  const areaMenu = (event: React.MouseEvent) => openContextMenu(event, [{ label: 'New Order', shortcut: 'F9', action: () => openDialog({ kind: 'order', symbol: positions[0]?.symbol ?? defaultSymbol() }) }, { label: '', isSeparator: true }, ...bulkItems(positions, orders)]);
+  return (
+    <div className="scroll card-list" onContextMenu={areaMenu}>
+      {!positions.length && <p className="empty is-centred">No open positions. Plan one from the Assist tab, or press New Order.</p>}
+      {positions.map((position) => <PositionCard key={position.ticket} position={position} onMenu={(event) => { event.stopPropagation(); openContextMenu(event, positionItems(position, positions, orders, account)); }} />)}
+      {positions.length > 1 && <div className="kv card-total"><span>{positions.length} positions, with swap</span><span className={profitClass(total)}>{signed(total)}</span></div>}
+    </div>
+  );
+}
+
+export function OrdersList() {
+  const positions = useStore(session, (state) => state.positions);
+  const orders = useStore(session, (state) => state.orders);
+  const areaMenu = (event: React.MouseEvent) => openContextMenu(event, [{ label: 'New Order', shortcut: 'F9', action: () => openDialog({ kind: 'order', symbol: orders[0]?.symbol ?? defaultSymbol() }) }, { label: '', isSeparator: true }, ...bulkItems(positions, orders)]);
+  const orderMenu = (event: React.MouseEvent, order: Order) => {
+    event.stopPropagation();
+    openContextMenu(event, [
+      { label: 'Modify Order', action: () => openDialog({ kind: 'modifyOrder', ticket: order.ticket }) },
+      { label: 'Delete Order', action: () => void sendOrder({ action: 'remove', order: order.ticket }) },
+      { label: '', isSeparator: true },
+      { label: 'Delete All Pending Orders', action: () => askThen('deletePending', positions, orders) },
+    ]);
+  };
+  return (
+    <div className="scroll card-list" onContextMenu={areaMenu}>
+      {!orders.length && <p className="empty is-centred">No pending orders.</p>}
+      {orders.map((order) => <OrderCard key={order.ticket} order={order} onMenu={(event) => orderMenu(event, order)} />)}
+    </div>
+  );
+}
+
+interface TradeToolsProps {
+  list: ToolboxTab;
+}
+
+// What each card shows, and the actions that touch several trades at once.
+export function TradeTools({ list }: TradeToolsProps) {
+  const positions = useStore(session, (state) => state.positions);
+  const orders = useStore(session, (state) => state.orders);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      {list === 'trade' && <ListOptions kind="positions" noun="card" isFilled />}
+      <button ref={trigger} type="button" className={`tbtn tap fill-button${isOpen ? ' is-on' : ''}`} aria-label="Bulk actions" title="Close or change several trades at once" aria-expanded={isOpen} aria-haspopup="dialog" onClick={() => setIsOpen((open) => !open)}><Glyph name="more" /></button>
+      {isOpen && (
+        <Popover anchor={trigger} label="Bulk actions" width={230} placement="below-end" className="is-list" onClose={() => setIsOpen(false)}>
+          {bulkItems(positions, orders).map((item) => (
+            <button key={item.label} type="button" className={`row tap mi${/Losing|Delete|All Positions/.test(item.label) ? ' is-danger' : ''}`} aria-disabled={item.isDisabled || undefined} onClick={() => { if (item.isDisabled) return; setIsOpen(false); item.action?.(); }}>{item.label}</button>
+          ))}
+        </Popover>
+      )}
+    </>
+  );
+}
+
+// Net exposure by asset: what the open positions add up to in each base currency.
+export function ExposureTab() {
   const positions = useStore(session, (state) => state.positions);
   const symbols = useStore(session, (state) => state.symbols);
   const currency = useStore(session, (state) => state.account?.currency ?? '');
@@ -250,39 +287,34 @@ function ExposureTab() {
     }
     return [...totals.entries()].sort(([left], [right]) => left.localeCompare(right));
   }, [positions, symbols]);
+  const largest = Math.max(1, ...rows.map(([, total]) => Math.abs(total.profit)));
 
   return (
-    <div className="scroll">
-      <table className="grid">
-        <thead>
-          <tr>
-            <th>Asset</th>
-            <th className="num">Volume</th>
-            <th className="num">Profit, {currency}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([asset, total]) => (
-            <tr key={asset}>
-              <td>{asset}</td>
-              <td className="num">{total.volume.toLocaleString('en-US', { maximumFractionDigits: 2 })}</td>
-              <td className={`num ${profitClass(total.profit)}`}>{formatMoney(total.profit)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {rows.length === 0 && <p className="empty">No open positions</p>}
+    <div className="scroll card-list">
+      {rows.length === 0 && <p className="empty is-centred">No open positions, so nothing is exposed.</p>}
+      {rows.length > 0 && <p className="list-note">Net position in each asset, and its open result in {currency || 'the account currency'}.</p>}
+      {rows.map(([asset, total]) => (
+        <div key={asset} className="exposure-row">
+          <div className="exposure-main">
+            <strong>{asset}</strong>
+            <span className={total.volume >= 0 ? 'is-profit' : 'is-loss'}>{total.volume >= 0 ? 'Long' : 'Short'} {Math.abs(total.volume).toLocaleString('en-US', { maximumFractionDigits: 2 })}</span>
+            <span className={`exposure-result ${profitClass(total.profit)}`}>{signed(total.profit)}</span>
+          </div>
+          <div className="exposure-bar"><div className={total.profit >= 0 ? 'is-profit' : 'is-loss'} style={{ width: `${Math.abs(total.profit) / largest * 100}%` }} /></div>
+        </div>
+      ))}
     </div>
   );
 }
 
-function HistoryTab() {
+export function HistoryTab() {
   const [period, setPeriod] = useState<(typeof historyPeriods)[number]['key']>('week');
   const [history, setHistory] = useState<History | null>(null);
   const isLinked = useStore(session, (state) => state.link.state === 'open' && (state.status?.mode !== 'mt5-web' || !!state.account));
   const accountLogin = useStore(session, (state) => state.account?.login);
   const positionCount = useStore(session, (state) => state.positions.length + state.orders.length);
   const symbols = useStore(session, (state) => state.symbols);
+  const shown = useStore(listChoices, (state) => state.history);
 
   useEffect(() => {
     let isCurrent = true;
@@ -300,146 +332,78 @@ function HistoryTab() {
   const deals = [...(history?.deals ?? [])].sort((left, right) => right.time - left.time);
   const profit = deals.filter((deal) => deal.type === 'buy' || deal.type === 'sell').reduce((sum, deal) => sum + deal.profit + deal.swap + deal.commission + deal.fee, 0);
   const deposit = deals.filter((deal) => deal.type === 'balance').reduce((sum, deal) => sum + deal.profit, 0);
-
-  const menu = (event: React.MouseEvent) => openContextMenu(event, [
-    ...historyPeriods.map((candidate) => ({ label: candidate.label, isChecked: period === candidate.key, action: () => setPeriod(candidate.key) })),
-    { label: '', isSeparator: true },
-    { label: 'Export CSV', isDisabled: !history, action: () => history && downloadHistory(history) },
-  ]);
+  const periodItems = (): MenuItem[] => historyPeriods.map((candidate) => ({ label: candidate.label, isChecked: period === candidate.key, action: () => setPeriod(candidate.key) }));
+  const menu = (event: React.MouseEvent) => openContextMenu(event, [...periodItems(), { label: '', isSeparator: true }, { label: 'Export CSV', isDisabled: !history, action: () => history && downloadHistory(history) }]);
 
   return (
-    <div className="scroll" onContextMenu={menu}>
-      <div className="history-filter">
-        <label>
-          Period{' '}
-          <select value={period} onChange={(event) => setPeriod(event.target.value as typeof period)}>
-            {historyPeriods.map((candidate) => (
-              <option key={candidate.key} value={candidate.key}>
-                {candidate.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button disabled={!history} onClick={() => history && downloadHistory(history)}>Export CSV</button>
+    <div className="scroll card-list" onContextMenu={menu}>
+      <div className="list-bar">
+        <button type="button" className="tbtn tap fill-button is-text" aria-haspopup="menu" onClick={(event) => { const box = event.currentTarget.getBoundingClientRect(); openMenuAt(box.left, box.bottom + 4, periodItems(), event.currentTarget.ownerDocument.defaultView ?? window); }}>{historyPeriods.find((candidate) => candidate.key === period)!.label}<Glyph name="chevronDown" size={10} isBold /></button>
+        <span className="pcard-space" />
+        <ListOptions kind="history" noun="row" />
       </div>
-      <table className="grid trades">
-        <thead>
-          <tr>
-            <th>Time</th>
-            <th className="num">Deal</th>
-            <th>Symbol</th>
-            <th>Type</th>
-            <th>Direction</th>
-            <th className="num">Volume</th>
-            <th className="num">Price</th>
-            <th className="num">Order</th>
-            <th className="num">Commission</th>
-            <th className="num">Swap</th>
-            <th className="num">Profit</th>
-            <th>Comment</th>
-          </tr>
-        </thead>
-        <tbody>
-          {deals.map((deal) => (
-            <tr key={deal.ticket}>
-              <td>{formatTime(deal.time)}</td>
-              <td className="num">{deal.ticket}</td>
-              <td>{deal.symbol}</td>
-              <td>{deal.type}</td>
-              <td>{deal.type === 'buy' || deal.type === 'sell' ? deal.entry : ''}</td>
-              <td className="num">{deal.volume ? formatVolume(deal.volume) : ''}</td>
-              <td className="num">{formatPrice(deal.price, symbols[deal.symbol]?.digits ?? 5)}</td>
-              <td className="num">{deal.order || ''}</td>
-              <td className="num">{formatMoney(deal.commission)}</td>
-              <td className="num">{formatMoney(deal.swap)}</td>
-              <td className={`num ${profitClass(deal.profit)}`}>{formatMoney(deal.profit)}</td>
-              <td>{deal.comment}</td>
-            </tr>
-          ))}
-          <tr className="summary-row">
-            <td colSpan={12}>
-              Profit: <b className={profitClass(profit)}>{formatMoney(profit)}</b>&nbsp;&nbsp; Deposit: <b>{formatMoney(deposit)}</b>&nbsp;&nbsp; Deals: <b>{deals.length}</b>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      {!history && <p className="empty is-centred">{isLinked ? 'Loading the deals for this period…' : 'History shows once an account is signed in.'}</p>}
+      {history && !deals.length && <p className="empty is-centred">No deals in this period.</p>}
+      {deals.map((deal) => {
+        const isTrade = deal.type === 'buy' || deal.type === 'sell';
+        const costs = deal.commission + deal.swap + deal.fee;
+        return (
+          <div key={deal.ticket} className="deal-row">
+            <div className="deal-text">
+              <div><strong>{deal.symbol || deal.type}</strong>{isTrade && <span className={deal.type === 'buy' ? 'is-profit' : 'is-loss'}> {deal.type} {deal.volume ? formatVolume(deal.volume) : ''}</span>}{isTrade && deal.entry ? <span className="deal-entry"> {deal.entry}</span> : null}</div>
+              <div className="deal-sub">{formatTime(deal.time)}{isTrade ? ` · ${formatPrice(deal.price, symbols[deal.symbol]?.digits ?? 5)}` : ''}</div>
+              {shown.ticket && <div className="deal-sub">Deal #{deal.ticket}{deal.order ? ` · order #${deal.order}` : ''}</div>}
+              {shown.costs && isTrade && <div className="deal-sub">Commission {formatMoney(deal.commission)} · swap {formatMoney(deal.swap)}{costs ? ` · costs ${formatMoney(costs)}` : ''}</div>}
+              {shown.comment && deal.comment && <div className="deal-sub">{deal.comment}</div>}
+            </div>
+            <span className={`deal-result ${profitClass(deal.profit)}`}>{signed(deal.profit)}</span>
+          </div>
+        );
+      })}
+      {history && deals.length > 0 && (
+        <>
+          <div className="kv card-total"><span>Profit, with costs</span><span className={profitClass(profit)}>{signed(profit)}</span></div>
+          <div className="kv"><span>Deposits and withdrawals</span><span>{signed(deposit)}</span></div>
+          <div className="kv"><span>Deals</span><span>{deals.length}</span></div>
+        </>
+      )}
+      <button type="button" className="tbtn tap fill-button is-text is-centred" aria-disabled={!history || undefined} onClick={() => history && downloadHistory(history)}>Export CSV</button>
     </div>
   );
 }
 
-function JournalTab() {
+const logLimit = 400;
+
+// The application log: every failure in the app is reported here, signed in or not.
+export function JournalTab() {
   const journal = useStore(session, (state) => state.journal);
+  const [query, setQuery] = useState('');
+  const text = () => [...journal].reverse().map((entry) => `${formatTime(entry.time)}\t${entry.source}\t${entry.message}`).join('\n');
   const menu = (event: React.MouseEvent) => openContextMenu(event, [
-    { label: 'Copy All', isDisabled: !journal.length, action: () => void navigator.clipboard.writeText([...journal].reverse().map((entry) => `${formatTime(entry.time)}\t${entry.source}\t${entry.message}`).join('\n')) },
+    { label: 'Copy All', isDisabled: !journal.length, action: () => void navigator.clipboard.writeText(text()) },
     { label: 'Clear', isDisabled: !journal.length, action: () => session.set({ journal: [] }) },
   ]);
+  const words = query.trim().toLowerCase();
+  const matching = words ? journal.filter((entry) => `${entry.source} ${entry.message}`.toLowerCase().includes(words)) : journal;
+  const entries = matching.slice(-logLimit).reverse();
   return (
-    <div className="scroll" onContextMenu={menu}>
-      <table className="grid journal">
-        <thead>
-          <tr>
-            <th>Time</th>
-            <th>Source</th>
-            <th>Message</th>
-          </tr>
-        </thead>
-        <tbody>
-          {[...journal].reverse().map((entry, index) => (
-            <tr key={`${entry.time}-${index}`}>
-              <td>{formatTime(entry.time)}</td>
-              <td>{entry.source}</td>
-              <td>{entry.message}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="insp-view">
+      <div className="log-head">
+        <h2 className="h2">Application log</h2>
+        <button type="button" className="tbtn tap fill-button is-text" aria-disabled={!journal.length || undefined} onClick={() => { if (journal.length) void navigator.clipboard.writeText(text()); }}>Copy all</button>
+        <button type="button" className="tbtn tap fill-button is-text" aria-disabled={!journal.length || undefined} onClick={() => session.set({ journal: [] })}>Clear</button>
+      </div>
+      <label className="inp log-filter"><Glyph name="search" /><span className="sr-only">Filter the log</span><input className="plain" value={query} placeholder="Filter by source or text" spellCheck={false} onChange={(event) => setQuery(event.target.value)} /></label>
+      <div className="scroll card-list" onContextMenu={menu} role="log" aria-label="Application log">
+        {!entries.length && <p className="empty is-centred">{journal.length ? 'Nothing in the log matches.' : 'Nothing logged yet. Sign-in failures, refused orders, sync and update errors appear here.'}</p>}
+        {entries.map((entry, index) => (
+          <div key={`${entry.time}-${index}`} className="log-row">
+            <div className="log-meta"><span>{formatClock(entry.time)}</span><span>{entry.source}</span></div>
+            <div className="log-text">{entry.message}</div>
+          </div>
+        ))}
+        {matching.length > logLimit && <p className="list-note">Showing the newest {logLimit} of {matching.length} lines. Copy all takes every line.</p>}
+      </div>
     </div>
-  );
-}
-
-export function Toolbox() {
-  const tab = useStore(workspace, (state) => state.toolboxTab);
-  const height = useStore(workspace, (state) => state.dock.toolboxHeight);
-  const [draftHeight, setDraftHeight] = useState<number | null>(null);
-  const drag = useRef({ height: 0, available: 0 });
-  const section = useRef<HTMLElement>(null);
-  // The Toolbox shares the centre column with the charts, which keep a minimum height.
-  const available = () => section.current?.parentElement?.getBoundingClientRect().height;
-  return (
-    <>
-      <Splitter
-        axis="rows"
-        label="Resize the Toolbox"
-        onBegin={() => { drag.current = { height, available: available() ?? Number.POSITIVE_INFINITY }; }}
-        onDrag={(delta) => setDraftHeight(clampToolboxHeight(drag.current.height - delta, drag.current.available))}
-        onEnd={() => {
-          if (draftHeight !== null) setToolboxHeight(draftHeight);
-          setDraftHeight(null);
-        }}
-        onStep={(delta) => setToolboxHeight(height - delta, available())}
-        onReset={() => setToolboxHeight(defaultDockLayout.toolboxHeight, available())}
-      />
-      <section className="toolbox" aria-label="Toolbox" ref={section} style={{ height: draftHeight ?? height }}>
-        <div className="toolbox-side">
-          <span>Toolbox</span>
-          <button className="panel-close" onClick={() => togglePanel('isToolboxShown')} aria-label="Close Toolbox">×</button>
-        </div>
-        <div className="toolbox-main">
-          <div className="toolbox-content">
-            {tab === 'trade' && <TradeTab />}
-            {tab === 'exposure' && <ExposureTab />}
-            {tab === 'history' && <HistoryTab />}
-            {tab === 'journal' && <JournalTab />}
-          </div>
-          <div className="panel-tabs">
-            {tabs.map((candidate) => (
-              <button key={candidate.key} className={tab === candidate.key ? 'is-active' : ''} onClick={() => showToolbox(candidate.key)}>
-                {candidate.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
-    </>
   );
 }

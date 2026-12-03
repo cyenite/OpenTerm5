@@ -6,6 +6,7 @@ import type { ChartSettings, InputValue } from '@meridian/charts';
 import { restoreSettings, withThemeColors } from '@meridian/charts/settings';
 import type { Drawing, IndicatorConfig } from './chart-model';
 import { Store } from './store';
+import { showAccountsView } from './accounts-page';
 import { instrumentKey } from '../../shared/symbol-match';
 import { drawingSyncs, type DrawingSync, type LayoutKey, type LayoutSync, type LinkGroup, type SplitSizes } from './chart-layouts';
 import { copiedTab, hasSync, makeTab, steppedChartId, syncPeers, tabActiveChartId, visibleChartIds, withChartMoved, withLayout, withoutChart, type ChartTab } from './chart-tabs';
@@ -13,6 +14,7 @@ import { replayModes, replaySpeeds, type ReplayMode, type ReplaySpeed } from './
 import { isReplayingChart, replay, replayTradingHint } from './replay-session';
 import { applyTemplate, captureProfile, captureTemplate, restoreProfiles, restoreTemplates, restoreWorkspaceCharts, type ChartProfile, type ChartTemplate } from './presets';
 import type { IndicatorSection } from './indicator-catalog';
+import { defaultLook, restoreLook, type Look } from './look';
 import { clampDockWidth, clampToolboxHeight, defaultDockLayout, dockPanels, restoreDockLayout, withoutWeights, type DockLayout, type DockPanel, type DockSide, type StackItem } from './dock';
 
 export type { Drawing, IndicatorConfig } from './chart-model';
@@ -62,17 +64,86 @@ export interface ChartConfig {
   linkGroup?: LinkGroup;
 }
 
-export type ToolboxTab = 'trade' | 'exposure' | 'history' | 'journal';
+// The Trades view of the trading panel: what the old Toolbox tabs held, with open positions and
+// pending orders apart. `journal` is the application log, which the panel shows as its own tab.
+export const tradeLists = [
+  { key: 'trade', label: 'Positions' },
+  { key: 'orders', label: 'Orders' },
+  { key: 'history', label: 'History' },
+  { key: 'exposure', label: 'Exposure' },
+] as const;
 
+export type ToolboxTab = (typeof tradeLists)[number]['key'] | 'journal';
+
+// Ctrl+1 to Ctrl+9 follow this order. The first five are the working pages the side panel lists;
+// Accounts and Settings are reached from the account chip, the status line and the palette.
 export const pages = [
-  { key: 'trading', label: 'Trading', shortcut: 'Ctrl+1' },
-  { key: 'copier', label: 'Trade Copier', shortcut: 'Ctrl+2' },
-  { key: 'signals', label: 'Signals', shortcut: 'Ctrl+3' },
-  { key: 'automation', label: 'Automation', shortcut: 'Ctrl+4' },
-  { key: 'journaling', label: 'Journaling', shortcut: 'Ctrl+5' },
+  { key: 'trading', label: 'Trading', shortcut: 'Ctrl+1', isUtility: false },
+  { key: 'copier', label: 'Trade Copier', shortcut: 'Ctrl+2', isUtility: false },
+  { key: 'signals', label: 'Signals', shortcut: 'Ctrl+3', isUtility: false },
+  { key: 'automation', label: 'Automation', shortcut: 'Ctrl+4', isUtility: false },
+  { key: 'journaling', label: 'Journal', shortcut: 'Ctrl+5', isUtility: false },
+  { key: 'accounts', label: 'Accounts', shortcut: 'Ctrl+6', isUtility: true },
+  { key: 'settings', label: 'Settings', shortcut: 'Ctrl+7', isUtility: true },
 ] as const;
 
 export type Page = (typeof pages)[number]['key'];
+
+export const sideTabs = [
+  { key: 'watch', label: 'Watchlist', shortcut: 'Ctrl+M' },
+  { key: 'navigator', label: 'Navigator', shortcut: 'Ctrl+N' },
+  { key: 'data', label: 'Data', shortcut: 'Ctrl+D' },
+] as const;
+
+export type SideTab = (typeof sideTabs)[number]['key'];
+
+export const inspectorTabs = [
+  { key: 'trades', label: 'Trades' },
+  { key: 'depth', label: 'Depth' },
+  { key: 'assist', label: 'Assist' },
+  { key: 'log', label: 'Log' },
+] as const;
+
+export type InspectorTab = (typeof inspectorTabs)[number]['key'];
+
+export const settingsSections = [
+  { key: 'appearance', label: 'Appearance' },
+  { key: 'chart', label: 'Chart' },
+  { key: 'tradingview', label: 'TradingView' },
+  { key: 'sync', label: 'Sync' },
+  { key: 'connection', label: 'Connection' },
+  { key: 'updates', label: 'Updates' },
+  { key: 'shortcuts', label: 'Shortcuts' },
+  { key: 'about', label: 'About' },
+] as const;
+
+export type SettingsSection = (typeof settingsSections)[number]['key'];
+
+// The three panels a person can drag wider or narrower, with the limits layout.md gives them.
+export const panelSizes = {
+  side: { start: 280, min: 240, max: 420 },
+  inspector: { start: 348, min: 300, max: 520 },
+  agent: { start: 468, min: 380, max: 720 },
+} as const;
+
+export type SizedPanel = keyof typeof panelSizes;
+export type PanelWidths = Readonly<Record<SizedPanel, number>>;
+
+export const stageMinWidth = 640;
+
+export const defaultPanelWidths: PanelWidths = { side: panelSizes.side.start, inspector: panelSizes.inspector.start, agent: panelSizes.agent.start };
+
+// `room` is the window width left for this panel once the chart has kept its minimum.
+export function clampPanelWidth(panel: SizedPanel, width: number, room = Number.POSITIVE_INFINITY): number {
+  const { min, max } = panelSizes[panel];
+  return Math.round(Math.max(min, Math.min(max, room, width)));
+}
+
+export function restorePanelWidths(value: unknown): PanelWidths {
+  const raw = (value && typeof value === 'object' ? value : {}) as Partial<Record<SizedPanel, unknown>>;
+  const width = (panel: SizedPanel) => typeof raw[panel] === 'number' && Number.isFinite(raw[panel]) ? clampPanelWidth(panel, raw[panel] as number) : panelSizes[panel].start;
+  return { side: width('side'), inspector: width('inspector'), agent: width('agent') };
+}
 
 export type Dialog =
   // `chartId` is the chart the ticket was opened from, so a replaying chart can refuse it.
@@ -84,20 +155,33 @@ export type Dialog =
   | { kind: 'symbols' }
   | { kind: 'specification'; symbol: string }
   | { kind: 'objects'; chartId: string }
-  | { kind: 'connection' }
-  | { kind: 'login'; profileId?: string }
-  | { kind: 'accounts' }
   | { kind: 'alerts' }
   | { kind: 'profile' }
   | { kind: 'template'; chartId: string }
-  | { kind: 'tradingview' }
   | { kind: 'indicators'; section?: IndicatorSection }
   | { kind: 'backtests' }
   // Backtest dialogs change the simulated account, so analysis mode does not withhold them.
   | { kind: 'backtestPosition'; ticket: number }
-  | { kind: 'backtestOrderEdit'; ticket: number }
+  | { kind: 'backtestOrderEdit'; ticket: number };
+
+// Former dialogs that are now places on the Accounts and Settings pages. `openDialog` takes them
+// there, so secrets are never typed in a dialog over the chart.
+export type PageDialog =
+  | { kind: 'login'; profileId?: string }
+  | { kind: 'accounts' }
+  | { kind: 'connection' }
+  | { kind: 'tradingview' }
   | { kind: 'sync' }
   | { kind: 'about' };
+
+const pageDialogSections: Readonly<Record<Exclude<PageDialog['kind'], 'login' | 'accounts'>, SettingsSection>> = {
+  connection: 'connection',
+  tradingview: 'tradingview',
+  sync: 'sync',
+  about: 'about',
+};
+
+const isPageDialog = (dialog: Dialog | PageDialog): dialog is PageDialog => dialog.kind in pageDialogSections || dialog.kind === 'login' || dialog.kind === 'accounts';
 
 export interface WorkspaceState {
   page: Page;
@@ -106,8 +190,14 @@ export interface WorkspaceState {
   market: Market;
   activeTabId: string;
   toolboxTab: ToolboxTab;
+  sideTab: SideTab;
+  inspectorTab: InspectorTab;
+  settingsSection: SettingsSection;
+  panelWidths: PanelWidths;
   // A Meridian theme id, or 'system' to follow the operating system.
   theme: string;
+  // Accent, candle palette, corners, typeface, glass, grid and motion; see `look.ts`.
+  look: Look;
   depthSymbol: string | null;
   dialog: Dialog | null;
   drawingSync: DrawingSync;
@@ -122,7 +212,10 @@ export interface WorkspaceState {
   profiles: ChartProfile[];
   templates: ChartTemplate[];
   activeProfile: string;
+  // The trading panel on the right in Trade mode (the old Toolbox flag keeps its name and shortcut).
   isToolboxShown: boolean;
+  // The side panel: account, pages and the watchlist in Trade mode, the watchlist in Analysis mode.
+  isSideShown: boolean;
   isNavigatorShown: boolean;
   isStatusBarShown: boolean;
   isDataWindowShown: boolean;
@@ -130,8 +223,9 @@ export interface WorkspaceState {
   isMarketWatchShown: boolean;
   isTradeAssistantShown: boolean;
   isBacktestPanelShown: boolean;
+  isAgentPanelShown: boolean;
   // Backtest mode: the interface given over to backtesting, set and cleared by the backtest runtime
-  // (which keeps the settings it replaced); not saved, so OpenTerm5 always starts outside it.
+  // (which keeps the settings it replaced); not saved, so OpenTerm always starts outside it.
   isBacktestMode: boolean;
   // Trade mode keeps the chart's drawing rail closed unless asked; analysis mode always shows it.
   isTradeDrawingToolbarShown: boolean;
@@ -188,7 +282,12 @@ function initialState(): WorkspaceState {
     market: 'fx',
     activeTabId: tab.id,
     toolboxTab: 'trade',
+    sideTab: 'watch',
+    inspectorTab: 'trades',
+    settingsSection: 'appearance',
+    panelWidths: defaultPanelWidths,
     theme: defaultThemeId,
+    look: defaultLook,
     depthSymbol: null,
     dialog: null,
     drawingSync: 'layout',
@@ -202,6 +301,7 @@ function initialState(): WorkspaceState {
     templates: [],
     activeProfile: 'Default',
     isToolboxShown: true,
+    isSideShown: true,
     isNavigatorShown: true,
     isStatusBarShown: true,
     isDataWindowShown: false,
@@ -209,6 +309,7 @@ function initialState(): WorkspaceState {
     isMarketWatchShown: true,
     isTradeAssistantShown: false,
     isBacktestPanelShown: false,
+    isAgentPanelShown: false,
     isBacktestMode: false,
     isTradeDrawingToolbarShown: false,
     isOneClickEnabled: false,
@@ -230,8 +331,9 @@ function initialState(): WorkspaceState {
       const replayMode = replayModes.find((candidate) => candidate.key === saved.replayMode)?.key ?? defaults.replayMode;
       const replaySpeed = replaySpeeds.find((candidate) => candidate.key === saved.replaySpeed)?.key ?? defaults.replaySpeed;
       const market = markets.find((candidate) => candidate.key === saved.market)?.key ?? defaults.market;
+      const page = pages.find((candidate) => candidate.key === saved.page)?.key ?? defaults.page;
       const marketTabIds = Object.fromEntries(markets.flatMap(({ key }) => typeof saved.marketTabIds?.[key] === 'string' ? [[key, saved.marketTabIds[key]]] : []));
-      const restored = { ...defaults, ...saved, ...charts, market, marketTabIds, drawingSync, dock: restoreDockLayout(saved.dock), replayMode, replaySpeed, profiles: restoreProfiles(saved.profiles), templates: restoreTemplates(saved.templates), dialog: null, depthSymbol: null, tool: 'cursor' as const, isChartMaximized: false, isBacktestMode: false };
+      const restored = { ...defaults, ...saved, ...charts, page, market, marketTabIds, drawingSync, dock: restoreDockLayout(saved.dock), look: restoreLook(saved.look), panelWidths: restorePanelWidths(saved.panelWidths), sideTab: sideTabs.find((candidate) => candidate.key === saved.sideTab)?.key ?? defaults.sideTab, inspectorTab: inspectorTabs.find((candidate) => candidate.key === saved.inspectorTab)?.key ?? defaults.inspectorTab, settingsSection: settingsSections.find((candidate) => candidate.key === saved.settingsSection)?.key ?? defaults.settingsSection, toolboxTab: saved.toolboxTab === 'journal' || tradeLists.some((candidate) => candidate.key === saved.toolboxTab) ? saved.toolboxTab as ToolboxTab : defaults.toolboxTab, replayMode, replaySpeed, profiles: restoreProfiles(saved.profiles), templates: restoreTemplates(saved.templates), dialog: null, depthSymbol: null, tool: 'cursor' as const, isChartMaximized: false, isBacktestMode: false };
       if (!restored.profiles.some((profile) => profile.name === restored.activeProfile)) restored.activeProfile = 'Default';
       if (!restored.profiles.some((profile) => profile.name === 'Default')) restored.profiles = [captureProfile(restored, 'Default'), ...restored.profiles];
       if (saved.defaultChartSettings === undefined) delete restored.defaultChartSettings;
@@ -487,6 +589,12 @@ export function setTabLayout(tabId: string, layout: LayoutKey): void {
   });
 }
 
+// The tab's layout, its charts in slot order (the first ones fill the slots, the rest stay hidden)
+// and that layout's divider sizes, in one change.
+export function arrangeTab(tabId: string, layout: LayoutKey, chartIds: readonly string[], sizes: SplitSizes): void {
+  updateTab(tabId, (tab) => ({ layout, chartIds: [...chartIds, ...tab.chartIds.filter((id) => !chartIds.includes(id))], sizes: { ...tab.sizes, [layout]: sizes } }));
+}
+
 export function setTabSizes(tabId: string, sizes: SplitSizes): void {
   updateTab(tabId, (tab) => ({ sizes: { ...tab.sizes, [tab.layout]: sizes } }));
 }
@@ -578,7 +686,14 @@ export function isTradeDialog(dialog: Dialog): boolean {
   return tradeDialogs.has(dialog.kind);
 }
 
-export function openDialog(dialog: Dialog): void {
+export function openDialog(dialog: Dialog | PageDialog): void {
+  if (isPageDialog(dialog)) {
+    if (dialog.kind === 'login' || dialog.kind === 'accounts') {
+      showAccountsView(dialog.kind === 'login' ? { kind: 'signIn', ...(dialog.profileId ? { profileId: dialog.profileId } : {}) } : null);
+      workspace.set({ page: 'accounts' });
+    } else openSettings(pageDialogSections[dialog.kind]);
+    return;
+  }
   // Every trading entry point reaches the tickets through here, so this is the one gate that
   // keeps analysis mode from placing or changing trades, whatever menu or shortcut asked. A ticket
   // opened from a replaying chart is refused too; the reason shows in the replay toolbar. So is one for
@@ -613,6 +728,14 @@ export function setDockWeights(weights: DockLayout['weights']): void {
 
 export function resetDockWeights(items: readonly StackItem[]): void {
   setDock((dock) => ({ weights: withoutWeights(dock.weights, items) }));
+}
+
+export function setPanelWidth(panel: SizedPanel, width: number, room?: number): void {
+  workspace.set((state) => ({ panelWidths: { ...state.panelWidths, [panel]: clampPanelWidth(panel, width, room) } }));
+}
+
+export function openSettings(section?: SettingsSection): void {
+  workspace.set({ page: 'settings', ...(section ? { settingsSection: section } : {}) });
 }
 
 export function setToolboxHeight(height: number, available?: number): void {

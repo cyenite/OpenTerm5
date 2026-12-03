@@ -1,0 +1,288 @@
+/* Sending orders: the sheet every dialog opens in, the order ticket, and the forms that change a
+   trade. Values are the Order board's. */
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dialog);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--scrim);
+}
+
+.dialog {
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 0;
+  border-radius: calc(var(--radius-panel-lg) * var(--rs));
+  background: var(--solid);
+  box-shadow: var(--glass-edge);
+}
+
+.dialog-title {
+  position: static;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-10);
+  padding: 16px 12px 8px 20px;
+  background: none;
+  border: 0;
+}
+
+.dialog-title.is-draggable, .dialog-handle.is-draggable { cursor: grab; }
+.dialog-body { flex: 1; min-height: 0; overflow: auto; padding: 6px 20px 20px; }
+.dialog.is-sheet .dialog-body { padding: 0; }
+.dialog-body p { margin: 0 0 var(--space-8); }
+
+/* Rows of a plain form inside a sheet: the label on the left, the value on the right. */
+.form-line {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-10);
+  min-height: 40px;
+  font-weight: 500;
+}
+
+.form-line > span:first-child { color: var(--label2); font-weight: 400; }
+.form-line input, .form-line select { width: 100%; height: 32px; border-radius: calc(var(--radius-field) * var(--rs)); }
+.field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-10); }
+.field-pair .form-line { grid-template-columns: 1fr; gap: 2px; }
+
+.dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-8); margin-top: var(--space-16); }
+.dialog-actions.is-split > button { flex: 1; }
+
+.dialog-actions button {
+  height: 36px;
+  min-width: 96px;
+  padding: 0 var(--space-16);
+  border: 0;
+  border-radius: calc(18px * var(--rs));
+  background: var(--fill);
+  box-shadow: none;
+  color: var(--label);
+  font-weight: 600;
+}
+
+.dialog-actions button.is-primary { background: var(--accent); color: var(--on-accent); }
+.dialog-actions button.is-buy { background: var(--up); color: var(--on-signal); }
+.dialog-actions button.is-sell { background: var(--down); color: var(--on-signal); }
+.dialog-actions button.is-danger { background: var(--down-soft); color: var(--down-t); }
+
+/* The order ticket */
+
+.ticket-head { flex: 1; display: flex; align-items: flex-start; gap: var(--space-10); padding: 18px 18px 12px; }
+.ticket-head-main { flex: 1; min-width: 0; }
+.ticket-head-cap { font-size: 12px; font-weight: 600; color: var(--label2); }
+.ticket-head-sub { font-size: 12px; color: var(--label2); }
+.ticket-head-quote { text-align: right; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.ticket-head .kbd { margin-top: 2px; }
+.ticket-symbol { display: inline-flex; align-items: center; gap: var(--space-6); }
+.ticket-symbol select { appearance: none; border: 0; background: none; color: inherit; padding: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.022em; cursor: pointer; }
+.ticket-symbol .ic { color: var(--label2); }
+
+.ticket { display: flex; flex-direction: column; }
+.ticket-form { display: flex; flex-direction: column; }
+.ticket-pad { padding: 0 18px; display: flex; flex-direction: column; gap: var(--space-10); }
+.ticket > .ticket-pad { margin-bottom: var(--space-10); }
+
+.tick-chart { display: block; width: calc(100% - 36px); height: 64px; margin: 0 18px 10px; border: 0; border-radius: calc(var(--radius-item) * var(--rs)); background: var(--card); }
+.tick-chart.is-empty { display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--label2); }
+.tick-chart polyline { fill: none; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.tick-chart .tick-bid { stroke: var(--up); }
+.tick-chart .tick-ask { stroke: var(--down); }
+.tick-chart text { font-size: 9px; fill: var(--label2); }
+
+.a5 .ticket-side { height: 36px; border-radius: calc(11px * var(--rs)); }
+.a5 .ticket-side .seg { font-size: 14px; }
+.a5 .ticket-side .thumb { border-radius: calc(9px * var(--rs)); }
+.a5 .ticket-side.is-buy .thumb { background: var(--up); }
+.a5 .ticket-side.is-sell .thumb { background: var(--down); }
+.a5 .ticket-side .seg.is-on { color: var(--on-signal); }
+
+.ticket-card { margin: 14px 18px 0; padding: 2px 14px; border-radius: calc(var(--radius-card) * var(--rs)); background: var(--card); }
+.ticket-line { padding: 11px 0; border-bottom: 1px solid var(--sep); }
+.ticket-card > :last-child { border-bottom: 0; }
+.ticket-sub { margin-top: var(--space-10); }
+.a5 .ticket-sub > span:first-child { font-weight: 400; color: var(--label2); }
+.ticket-sizes { width: 252px; }
+.a5 .ticket-sizes .seg, .a5 .ticket-units .seg { font-size: 12px; }
+.a5 .ticket-sizes .segs { border-radius: calc(var(--radius-control) * var(--rs)); }
+.ticket-units { margin-top: var(--space-8); }
+.ticket-stop { display: flex; flex-direction: column; }
+.ticket-stop > span:last-child { font-size: 12px; font-weight: 400; color: var(--label2); }
+.ticket-number { width: 78px; height: 28px; text-align: center; font-size: 15px; font-weight: 700; outline-offset: 2px; appearance: textfield; -moz-appearance: textfield; }
+.ticket-number::-webkit-inner-spin-button { appearance: none; }
+.ticket-value { display: inline-flex; align-items: baseline; justify-content: center; min-width: 78px; font-size: 15px; font-weight: 700; }
+.ticket-value > .ticket-number { width: 46px; text-align: right; }
+.ticket-value > i { margin-left: 3px; font-style: normal; }
+.ticket-block .nrow { padding: 0; }
+.ticket-hint { margin-top: var(--space-4); font-size: 12px; color: var(--label2); }
+.ticket-pills { display: flex; flex-wrap: wrap; gap: var(--space-8); margin-top: var(--space-8); }
+.ticket-pill { height: 28px; padding: 0 var(--space-12); border-radius: calc(14px * var(--rs)); background: var(--fill); font-size: 12.5px; font-weight: 600; }
+.ticket-pill.is-go { background: var(--accent); color: var(--on-accent); }
+
+.ticket-cap { display: flex; align-items: center; padding: 14px 20px 6px; font-size: 12px; font-weight: 600; color: var(--label2); }
+.ticket-cap > span { flex: 1; }
+.ticket-link { font-size: 12.5px; font-weight: 600; color: var(--accent-ink); }
+.ticket-cap + .ticket-card { margin-top: 0; }
+.ticket-none { margin: 0; padding: 10px 0; font-size: 12.5px; color: var(--label2); }
+.ticket-target { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto 24px; column-gap: var(--space-10); align-items: center; padding: 10px 0; border-top: 1px solid var(--sep); }
+.ticket-target:first-child { border-top: 0; }
+.ticket-target > span { color: var(--label2); }
+.ticket-target b { font-weight: 600; color: var(--label); }
+.ticket-target > .is-profit { font-weight: 600; color: var(--up-t); }
+.ticket-r { width: 44px; font-weight: 700; color: var(--up-t); appearance: textfield; -moz-appearance: textfield; }
+.ticket-r::-webkit-inner-spin-button { appearance: none; }
+
+.ticket-more { margin: 10px 18px 0; }
+.ticket-more > summary { padding: 4px 2px; font-size: 12px; font-weight: 600; color: var(--label2); cursor: pointer; list-style-position: inside; }
+.ticket-more > .ticket-card { margin: 6px 0 0; padding: 6px; display: flex; flex-direction: column; gap: var(--space-4); }
+.ticket-group { margin: 14px 18px 0; }
+.a5 .ticket-group .field label, .a5 .ticket-group .field > span:first-child { width: 130px; flex: none; font-weight: 500; }
+
+.ticket-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-10); padding: 16px 20px 6px; }
+.ticket-summary span { display: block; font-size: 12px; color: var(--label2); }
+.ticket-summary b { display: block; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.ticket-note { display: flex; align-items: center; gap: 7px; padding: 2px 20px 0; font-size: 12px; color: var(--label2); }
+.ticket-note > i { width: 7px; height: 7px; flex: none; border-radius: 4px; background: var(--good); }
+.ticket-note > i.is-warn { background: var(--orange); }
+.ticket-form > .ticket-note:first-of-type { margin-top: var(--space-12); }
+.ticket-margin { padding: 6px 20px 0; font-size: 12.5px; color: var(--label2); }
+.ticket-margin b { color: var(--label); }
+.ticket-alert { margin: 8px 18px 0; padding: 9px 12px; border-radius: calc(var(--radius-item) * var(--rs)); font-size: 12.5px; }
+.ticket-block > .ticket-alert { margin: 8px 0 0; }
+.ticket-alert.is-bad { background: var(--down-soft); color: var(--down-t); }
+.ticket-alert.is-warn { background: var(--orange-soft); color: var(--orange-t); }
+
+.ticket-foot { padding: 16px 18px 18px; }
+.ticket-foot > .ticket-off { margin: var(--space-8) 2px 0; }
+
+.ticket-submit {
+  width: 100%;
+  height: 44px;
+  border-radius: calc(22px * var(--rs));
+  color: var(--on-signal);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ticket-submit.is-buy { background: var(--up); }
+.ticket-submit.is-sell { background: var(--down); }
+.ticket-submit[aria-disabled="true"] { opacity: var(--alpha-disabled); cursor: default; }
+.ticket-sending { display: flex; align-items: center; justify-content: center; gap: var(--space-10); height: 44px; border-radius: calc(22px * var(--rs)); background: var(--card); font-weight: 600; }
+.ticket-sending > span:last-child { font-weight: 500; color: var(--label2); }
+.a5 .result > h2 { font-size: 15px; }
+.a5 .result > .acts > button { flex: 1; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: calc(18px * var(--rs)); }
+
+/* Depth of Market and the Trade Assistant inside the trading panel. */
+.order-result { padding: var(--space-8) 0; }
+
+.depth-head { flex: none; display: flex; align-items: baseline; gap: var(--space-8); padding: 16px 18px 8px; }
+.depth-head .h2 { flex: 1; }
+.depth-head > span { font-size: 12px; color: var(--label2); }
+.depth-actions { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); padding: 0 12px 10px; }
+.depth-side { height: 32px; border-radius: calc(16px * var(--rs)); font-weight: 700; }
+.depth-side.is-sell { background: var(--down-soft); color: var(--down-t); }
+.depth-side.is-buy { background: var(--up-soft); color: var(--up-t); }
+.depth-side[aria-disabled="true"] { opacity: var(--alpha-disabled); cursor: default; }
+.depth-cols { flex: none; display: flex; justify-content: space-between; padding: 0 22px 4px; font-size: 11.5px; color: var(--label2); }
+.depth-list { padding: 0 12px 10px; }
+.depth-row { position: relative; width: 100%; display: flex; justify-content: space-between; align-items: center; height: 27px; padding: 0 10px; border-radius: calc(var(--radius-step) * var(--rs)); }
+.depth-bar { position: absolute; right: 0; top: 2px; bottom: 2px; border-radius: calc(var(--radius-tag) * var(--rs)); }
+.depth-row.is-ask .depth-bar { background: var(--down-soft); }
+.depth-row.is-bid .depth-bar { background: var(--up-soft); }
+.depth-price { position: relative; font-weight: 600; }
+.depth-row.is-ask .depth-price { color: var(--down-t); }
+.depth-row.is-bid .depth-price { color: var(--up-t); }
+.depth-size { position: relative; }
+.depth-row[aria-disabled="true"] { cursor: default; }
+.depth-mid { display: flex; align-items: baseline; gap: var(--space-8); margin: 6px 0; padding: 8px 10px; border-radius: calc(var(--radius-item) * var(--rs)); background: var(--card); }
+.depth-mid > strong { font-size: 17px; font-weight: 700; letter-spacing: -0.015em; }
+.depth-mid > span { font-size: 12px; color: var(--label2); }
+.depth-mid > span:last-child { margin-left: auto; }
+.depth-note { margin: var(--space-8) 6px 0; }
+
+/* Trade Assistant inside the trading panel. */
+.trade-assistant { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.trade-assistant > .scroll { flex: 1; min-height: 0; overflow: auto; }
+.assistant-tabs { flex: none; padding: 0 12px 4px; }
+.assistant-summary { flex: none; padding: 12px 18px 8px; display: flex; flex-direction: column; gap: 2px; }
+.assistant-summary > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-8); font-size: 12px; color: var(--label2); }
+.assistant-summary strong { font-size: 17px; font-weight: 700; letter-spacing: -0.015em; color: var(--label); }
+.assistant-section { display: flex; flex-direction: column; gap: var(--space-10); padding: 4px 12px 12px; }
+.assistant-note { margin: 0; padding: 0 var(--space-6); font-size: 12px; color: var(--label2); }
+.a5 .assistant-fields { padding: 2px 12px; border-radius: calc(var(--radius-card) * var(--rs)); }
+.a5 .assistant-fields .frow, .a5 .assistant-fields > .swrow { gap: var(--space-10); padding: 9px 0; }
+.a5 .assistant-fields .frow-label, .a5 .assistant-fields > .swrow .swrow-text > span { font-size: 13px; }
+.a5 .assistant-fields .frow-hint, .a5 .assistant-fields > .swrow .swrow-text > small { font-size: 11.5px; }
+.a5 .assistant-fields .fbox.is-text { width: 112px; }
+.a5 .assistant-fields .fbox.is-select { width: 124px; }
+.a5 .assistant-fields .fbox.is-number { width: 76px; }
+.a5 .assistant-fields .frow-unit { min-width: 0; font-size: 12px; }
+.assistant-lines { display: flex; align-items: center; gap: var(--space-10); padding: 0 var(--space-6); font-weight: 500; }
+.assistant-lines > span { flex: 1; }
+.assistant-lines > .segs { width: 168px; }
+.assistant-preview { padding: var(--space-4) var(--space-6); border-radius: calc(var(--radius-card) * var(--rs)); background: var(--card); }
+.assistant-preview th { position: static; backdrop-filter: none; }
+.assistant-preview td { height: 26px; white-space: pre-line; }
+.assistant-preview small { display: block; padding: var(--space-4) var(--space-8); font-size: 11.5px; color: var(--orange-t); }
+.assistant-preview small.is-bad { color: var(--down-t); }
+/* Sell and Buy stay in reach however long the form above them is. */
+.assistant-actions { position: sticky; bottom: 0; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); margin: 0 -12px; padding: var(--space-8) 12px; background: var(--solid); }
+.assistant-side { min-height: 0; padding: 7px 12px; border-radius: calc(13px * var(--rs)); display: flex; flex-direction: column; text-align: left; }
+.assistant-side > span { font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.assistant-side > strong { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.assistant-side.is-sell { background: var(--down-soft); color: var(--down-t); }
+.assistant-side.is-buy { background: var(--up-soft); color: var(--up-t); text-align: right; align-items: flex-end; }
+.assistant-side:disabled { opacity: var(--alpha-disabled); cursor: default; }
+.a5 .assistant-plan { height: 32px; border-radius: calc(16px * var(--rs)); background: var(--fill); font-weight: 600; }
+.a5 .assistant-plan:disabled, .a5 .assistant-bulk:disabled { opacity: var(--alpha-disabled); cursor: default; }
+.assistant-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); }
+.a5 .assistant-bulk { height: 32px; border-radius: calc(16px * var(--rs)); background: var(--fill); font-size: 12.5px; font-weight: 600; }
+.a5 .assistant-bulk.is-danger { background: var(--down-soft); color: var(--down-t); }
+.a5 .assistant-callout { margin: 0 12px var(--space-8); }
+.side-buy { color: var(--up-t); }
+.side-sell { color: var(--down-t); }
+
+/* A position and a pending order: the ticket's pieces, for something that already exists. */
+
+.position-name { display: flex; align-items: center; gap: var(--space-8); }
+.position-name > b { font-size: 22px; font-weight: 700; letter-spacing: -0.022em; }
+.position-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-10); margin: 0; padding: 0 20px; }
+.position-figures dt { font-size: 12px; color: var(--label2); }
+.position-figures dd { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.position-note { margin: var(--space-6) 0 0; padding: 0 20px; font-size: 12px; color: var(--label2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.level-modes { width: 186px; }
+.a5 .level-modes .seg { font-size: 12px; }
+.level-name { flex: 1; display: flex; align-items: center; gap: var(--space-8); font-weight: 500; }
+.level-name > i { width: 7px; height: 7px; flex: none; border-radius: 4px; background: var(--down); }
+.level-line.is-tp .level-name > i { background: var(--up); }
+.ticket-value > .level-number { width: 92px; }
+.level-meta { display: flex; align-items: center; gap: var(--space-8); min-height: 24px; margin-top: var(--space-6); font-size: 12px; color: var(--label2); }
+.level-meta.is-error { color: var(--down-t); }
+.level-facts { flex: 1; display: flex; flex-wrap: wrap; gap: 2px var(--space-8); }
+.level-presets { display: inline-flex; gap: var(--space-4); }
+.a5 .level-pill { height: 24px; padding: 0 var(--space-10); font-size: 12px; }
+.a5 .level-pill.is-on { background: var(--card-hi); color: var(--label); }
+.position-actions { display: flex; gap: var(--space-8); padding: 12px 18px 0; }
+.position-actions.is-last { padding-bottom: 18px; padding-top: 16px; }
+.a5 .position-actions > .btn { flex: 1; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: calc(18px * var(--rs)); background: var(--fill); font-weight: 600; }
+.a5 .position-actions > .btn.is-primary { background: var(--accent); color: var(--on-accent); }
+.a5 .position-actions > .btn.is-danger { background: var(--down-soft); color: var(--down-t); }
+.a5 .position-actions > .btn:disabled { opacity: var(--alpha-disabled); cursor: default; }
+.ticket-cap > .close-share { flex: none; font-weight: 400; }
+.close-row { display: flex; align-items: center; gap: var(--space-12); }
+.close-row input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); }
+.close-shares { display: flex; gap: var(--space-6); }
+.close-shares > .level-pill { flex: 1; }
+.a5 .ticket-submit > small { margin-left: var(--space-8); font-size: 13px; font-weight: 600; opacity: 0.85; }
+.a5 .ticket-submit:disabled { opacity: var(--alpha-disabled); cursor: default; }
+.position-dialog > .ticket-foot { padding-top: 12px; padding-bottom: 12px; }
+.position-tools { display: flex; flex-wrap: wrap; gap: var(--space-6) var(--space-16); padding: 12px 20px 18px; border-top: 1px solid var(--sep); }

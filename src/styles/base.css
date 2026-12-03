@@ -1,0 +1,196 @@
+/* What the application adds to the design system's tokens. It joins the same layer, so the candle
+   palette and theme rules there keep their order of precedence. */
+@layer ds {
+  :root {
+    --good-t: var(--good);
+    --on-text-fill: #000000;
+    --accent-soft-mix: 18%;
+    --layer-notice: 45;
+    --font-inter: 'Inter Variable', Inter, system-ui, sans-serif;
+    --font-geist: 'Geist Variable', Geist, 'Inter Variable', system-ui, sans-serif;
+    --font-rounded: ui-rounded, 'SF Pro Rounded', 'Nunito Variable', Nunito, system-ui, sans-serif;
+    --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', Inter, Ubuntu, Cantarell, system-ui, sans-serif;
+    --font-mono: 'SF Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+    /* Panel widths the person drags; `shell.css` reads these and nothing else. */
+    --sw: var(--panel-side);
+    --iw: var(--panel-inspector);
+    --aw: var(--panel-agent);
+  }
+
+  [data-theme="light"],
+  [data-theme="paper"] {
+    --good-t: #1d7733;
+    --on-text-fill: #ffffff;
+    --accent-soft-mix: 13%;
+    --focus: var(--accent-blue-ink);
+  }
+
+  /* The pairs accessibility.md lists as under 4.5:1, with the values it gives that pass. */
+  [data-theme="tokyo"] { --label2: #99a2cc; --up-blue-t: #4aa2ff; }
+  [data-theme="nord"] { --label2: #b6c1d1; --up-blue-t: #77bcff; --up-t: #4cd86d; --down-t: #ff968e; --orange-t: #ffad2d; --up-safe-t: #7ec9f2; --down-safe-t: #f2a882; }
+  [data-theme="mocha"] { --up-blue-t: #459fff; --down-t: #ff6e66; }
+  [data-theme="contrast"] { --thumb: #6e6e75; }
+  [data-theme="light"] { --up: #1f9d45; --up-t: #1d7733; --down-t: #d20015; }
+  [data-theme="paper"] { --label2: #625b4e; --up: #1f9d45; --up-blue-t: #005dbd; --up-t: #1b6f2f; --down-t: #c30013; --orange-t: #905500; --down-safe-t: #9e4600; }
+
+  [data-accent="indigo"] { --accent: var(--accent-indigo); --accent-ink: var(--accent-indigo-ink); --accent-soft: color-mix(in srgb, var(--accent-indigo-ink) var(--accent-soft-mix), transparent); }
+  [data-accent="purple"] { --accent: var(--accent-purple); --accent-ink: var(--accent-purple-ink); --accent-soft: color-mix(in srgb, var(--accent-purple-ink) var(--accent-soft-mix), transparent); }
+  [data-accent="pink"] { --accent: var(--accent-pink); --accent-ink: var(--accent-pink-ink); --accent-soft: color-mix(in srgb, var(--accent-pink-ink) var(--accent-soft-mix), transparent); }
+  [data-accent="orange"] { --accent: var(--accent-orange); --accent-ink: var(--accent-orange-ink); --accent-soft: color-mix(in srgb, var(--accent-orange-ink) var(--accent-soft-mix), transparent); }
+  [data-accent="green"] { --accent: var(--accent-green); --accent-ink: var(--accent-green-ink); --accent-soft: color-mix(in srgb, var(--accent-green-ink) var(--accent-soft-mix), transparent); }
+  [data-accent="teal"] { --accent: var(--accent-teal); --accent-ink: var(--accent-teal-ink); --accent-soft: color-mix(in srgb, var(--accent-teal-ink) var(--accent-soft-mix), transparent); }
+  [data-accent="graphite"] { --accent: var(--accent-graphite); --accent-ink: var(--accent-graphite-ink); --accent-soft: color-mix(in srgb, var(--accent-graphite-ink) var(--accent-soft-mix), transparent); }
+
+  .a5 .tag.is-good { background: color-mix(in srgb, var(--good) 17%, transparent); color: var(--good-t); }
+  .a5 .dot.is-off { background: var(--fill); }
+}
+
+/* The names `styles.css` was written against, kept while screens move to the tokens. They are
+   declared wherever a theme is, so a chart with its own theme resolves them to that theme. */
+.a5 {
+  --font: inherit;
+  --mono: var(--font-mono);
+  --surface: var(--bg);
+  --chrome: var(--solid);
+  --chrome-blur: var(--glass);
+  --surface-alt: color-mix(in srgb, var(--label) 5%, var(--solid));
+  --surface-raised: var(--menu);
+  --border: var(--sep);
+  --border-soft: var(--sep);
+  --text: var(--label);
+  --muted: var(--label2);
+  --accent-text: var(--on-accent);
+  --selection: var(--card-hi);
+  --hover: var(--card);
+  --buy: var(--up);
+  --sell: var(--down);
+  --profit: var(--up-t);
+  --loss: var(--down-t);
+  --warn: var(--orange-t);
+  --bad: var(--down-t);
+  --switch-on: var(--good);
+  --buy-text: var(--on-signal);
+  --sell-text: var(--on-signal);
+  --line-text: var(--on-signal);
+  --profit-text: var(--on-text-fill);
+  --loss-text: var(--on-text-fill);
+  --warn-text: var(--on-text-fill);
+  --bad-text: var(--on-text-fill);
+  --radius-small: calc(var(--radius-key) * var(--rs));
+  --radius: calc(var(--radius-control) * var(--rs));
+  --radius-large: calc(var(--radius-menu) * var(--rs));
+  --control-shadow: 0 0 0 0 transparent;
+  --shadow: var(--menu-shadow);
+  --focus-ring: 0 0 0 2px var(--focus);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Controls without a design-system class keep one shared look: a flat fill, no outline. A control
+   that carries one of the classes below is styled by that class alone. */
+button:where(:not(.tbtn, .btn, .pill, .chip, .seg, .swrow, .opt, .row, .mi, .wmain, .wx, .step, .sugg, .cap-tile, .skin, .send, .nudge, .tap, .plain)) {
+  border: none;
+  border-radius: var(--radius);
+  background: var(--fill);
+  padding: 4px 11px;
+  min-height: 26px;
+  font-weight: 500;
+  cursor: default;
+}
+
+button:where(:not(.tbtn, .btn, .pill, .chip, .seg, .swrow, .opt, .row, .mi, .wmain, .wx, .step, .sugg, .cap-tile, .skin, .send, .nudge, .tap, .plain)):active:not(:disabled) {
+  filter: brightness(0.94);
+}
+
+button:disabled,
+button[aria-disabled="true"] {
+  opacity: var(--alpha-disabled);
+  cursor: default;
+}
+
+:where(input, select, textarea):where(:not(.rn, .hue, .plain, .inp input, .field input, .composer textarea, [type="checkbox"], [type="radio"], [type="range"])) {
+  background: var(--fill);
+  border: none;
+  border-radius: var(--radius);
+  padding: 4px 9px;
+  min-height: 26px;
+  user-select: text;
+}
+
+textarea:where(:not(.plain, .composer textarea)) {
+  resize: vertical;
+  width: 100%;
+}
+
+/* A field that wraps its input draws the ring itself, around the whole field. */
+:where(input, select, textarea):where(:not(.inp input, .field input)):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+select {
+  color: inherit;
+  font: inherit;
+}
+
+option {
+  background: var(--menu);
+  color: var(--label);
+}
+
+:where(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--accent);
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+/* Keyboard users land here first, on every page. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Status words in tables and lists: the design system's tag, with the tones the app reports. */
+.a5 .tag.is-neutral { color: var(--label2); }
+.state-tag { display: inline-flex; align-items: center; height: var(--size-tag); padding: 0 var(--space-8); border-radius: calc(var(--radius-field) * var(--rs)); background: var(--fill); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.state-tag.is-good { background: color-mix(in srgb, var(--good) 17%, transparent); color: var(--good-t); }
+.state-tag.is-warn { background: var(--orange-soft); color: var(--orange-t); }
+.state-tag.is-bad { background: var(--down-soft); color: var(--down-t); }
+.state-tag.is-neutral { color: var(--label2); }
+p.callout { margin: 0 0 var(--space-10); }
+
+/* Reduced motion. The design system's rule expects the attribute on an ancestor of `.a5`; here
+   both sit on the root element, so the rule is repeated for that case. */
+.a5[data-motion="reduced"] *,
+.a5[data-motion="reduced"] *::before,
+.a5[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}

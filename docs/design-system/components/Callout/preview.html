@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+<script src="../../preview.js"></script>
+<title>Callout</title>
+<style>
+html,body{margin:0}
+body{background:var(--bg)}
+.demo{box-sizing:border-box;position:relative;min-height:250px;padding:16px;display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px}
+.note{font-size:11.5px;color:var(--label2)}
+.col{width:420px;display:flex;flex-direction:column;gap:10px}
+</style>
+</head>
+<body>
+<div class="a5 demo">
+<div class="col">
+<div class="callout is-warn" role="status" style="color:var(--orange-t)"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13zM8 6.5v3.5M8 12v.2"></path></svg><span><b>Access was granted view only</b>Charts and history work, orders are refused. Sign in again and allow trading to place orders.</span></div>
+<div class="callout is-warn" role="alert" style="align-items:center;color:var(--orange-t)"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13zM8 6.5v3.5M8 12v.2"></path></svg><span style="flex:1"><b>This address could not be verified</b>Your password is not sent anywhere until you approve it.</span><button class="tap pill" style="background:var(--orange);color:var(--on-signal)">Approve</button></div>
+<div class="callout is-bad" role="alert">At 100x the estimated liquidation price 67,075.9 comes before the stop loss 67,013.0. Use 71.94x or less, or move the stop closer to the entry.</div>
+<div class="callout is-plain"><span>The client id and redirect URI are remembered on this computer. The client secret is not.</span></div>
+</div>
+</div>
+</body>
+</html>

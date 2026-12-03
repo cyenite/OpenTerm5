@@ -6,8 +6,29 @@ import type { ChartConfig } from './workspace';
 // A tab in the chart bar holds one multi-chart layout. Its charts fill the layout's slots in
 // `chartIds` order; charts past the slot count stay saved but hidden, and come back when the
 // layout grows again.
+// A workspace can carry one of these colours as its mark in the tab strip and the workspace menu.
+export const workspaceColors = [
+  { key: 'blue', label: 'Blue', value: 'var(--accent-blue-ink)' },
+  { key: 'purple', label: 'Purple', value: 'var(--purple)' },
+  { key: 'teal', label: 'Teal', value: 'var(--teal)' },
+  { key: 'pink', label: 'Pink', value: 'var(--pink)' },
+  { key: 'orange', label: 'Orange', value: 'var(--orange)' },
+  { key: 'green', label: 'Green', value: 'var(--good)' },
+  { key: 'graphite', label: 'Graphite', value: 'var(--label2)' },
+] as const;
+
+export type WorkspaceColor = (typeof workspaceColors)[number]['key'];
+
+// A tab without a colour takes one by its place, so neighbours differ until the person chooses.
+export function workspaceColorOf(tab: ChartTab, index: number): (typeof workspaceColors)[number] {
+  return workspaceColors.find((color) => color.key === tab.color) ?? workspaceColors[index % workspaceColors.length];
+}
+
 export interface ChartTab {
   id: string;
+  // The person's name for the workspace; without one it is named after its active chart.
+  name?: string;
+  color?: WorkspaceColor;
   layout: LayoutKey;
   // Only accounts of this market show the tab; the other market's names would not load there.
   market: Market;

@@ -1,6 +1,6 @@
 # Meridian charts
 
-The chart engine and theme system shared by Meridian and OpenTerm5. It has no runtime
+The chart engine and theme system shared by Meridian and OpenTerm. It has no runtime
 dependencies: charts are drawn on a canvas, and the toolbar, legend and dialogs are plain DOM.
 
 - **`MeridianChart`** (`chart.ts`): a chart fed by a `DataProvider` the host implements
@@ -71,5 +71,5 @@ dependencies: charts are drawn on a canvas, and the toolbar, legend and dialogs 
   `themeCssVariables` also emits `--buy-text`, `--sell-text`, `--profit-text`, `--loss-text`,
   `--warn-text` and `--bad-text`.
 
-The package lives in the OpenTerm5 repository and is imported as `@meridian/charts` through a path
+The package lives in the OpenTerm repository and is imported as `@meridian/charts` through a path
 alias; it has no build step of its own. Run its tests with `npm test` from the repository root.

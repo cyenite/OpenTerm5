@@ -1,12 +1,12 @@
 import type { Bar as ChartBar, DataProvider } from '@meridian/charts';
 import type { Bar, Timeframe } from '../../shared/protocol';
 import { fromChartTimeframe, isSecondsTimeframe, timeframeSeconds, type ChartTimeframe } from './mt5-timeframes';
+import { archivedBars } from './archive-history';
 import { log, session, terminal } from './session';
 import { TickBarBook } from './tick-bars';
 
 const PAGE_BARS = 5000;
 const HISTORY_BARS = 2000;
-const MAX_HISTORY_BARS = 20000;
 
 // Seconds bars for every symbol the terminal receives quotes for, from start-up.
 export const tickBars = new TickBarBook();
@@ -43,8 +43,8 @@ function timeframeOf(value: string): ChartTimeframe {
 
 const isBefore = (bar: ChartBar, to: number | undefined) => to === undefined || bar.time < to;
 
-// cTrader answers at most PAGE_BARS bars before a time, so a deeper load walks back page by page.
-async function pagedBars(symbol: string, timeframe: Timeframe, limit: number, before: number | undefined): Promise<ChartBar[]> {
+// The link answers at most PAGE_BARS bars before a time, so a deeper load walks back page by page.
+async function brokerBars(symbol: string, timeframe: Timeframe, limit: number, before: number | undefined): Promise<ChartBar[]> {
   const pages: ChartBar[][] = [];
   let to = before === undefined ? undefined : Math.ceil(before / 1000);
   for (let left = limit; left > 0;) {
@@ -64,18 +64,17 @@ export const mt5Provider: DataProvider = {
     if (isSecondsTimeframe(timeframe)) {
       return tickBars.bars(ticker, timeframeSeconds(timeframe)).filter((bar) => isBefore(bar, range.to)).slice(-Math.max(range.limit, HISTORY_BARS));
     }
+    // Older pages come from the bar archive where it reaches that far, so a chart (or a replay a year
+    // back) is not held to the weeks a broker serves.
+    if (range.to !== undefined) {
+      const archived = await archivedBars(ticker, timeframeSeconds(timeframe), range.to, range.limit).catch(() => null);
+      if (archived) return archived;
+    }
     await whenLinked();
-    const seconds = timeframeSeconds(timeframe);
     // The first load keeps the depth MT5 users are used to; older pages use the chart's own size.
     const limit = range.to === undefined ? Math.max(range.limit, HISTORY_BARS) : range.limit;
-    // MetaTrader serves the latest bars by count, so reaching back means asking for every bar
-    // since the requested end.
-    const since = range.to ? Math.max(0, Math.ceil((Date.now() - range.to) / 1000 / seconds)) : 0;
-    const count = Math.min(MAX_HISTORY_BARS, since + limit);
     try {
-      if (session.get().status?.mode === 'ctrader') return (await pagedBars(ticker, timeframe, limit, range.to)).filter((bar) => isBefore(bar, range.to));
-      const bars = (await terminal.request('rates.get', { symbol: ticker, timeframe, count })).map(toChartBar);
-      return bars.filter((bar) => isBefore(bar, range.to)).slice(-limit);
+      return await brokerBars(ticker, timeframe, limit, range.to);
     } catch (error) {
       log(`${ticker},${timeframe}: history request failed: ${(error as Error).message}`, 'History');
       throw error;

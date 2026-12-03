@@ -34,7 +34,7 @@ export function grantCode(parent: BrowserWindow | undefined, clientId: string, r
     };
     restrict(child.webContents);
     // Google refuses sign-in from embedded browsers that name themselves (help.ctrader.com).
-    child.webContents.setUserAgent(child.webContents.getUserAgent().replace(/\s(?:Electron|OpenTerm5|openterm5)\/\S+/g, ''));
+    child.webContents.setUserAgent(child.webContents.getUserAgent().replace(/\s(?:Electron|OpenTerm5?|openterm5)\/\S+/g, ''));
     let isDone = false;
     const finish = (outcome: { code: string } | { error: string }) => {
       if (isDone) return;

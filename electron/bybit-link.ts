@@ -140,7 +140,7 @@ export class BybitLink extends EventEmitter {
       const rest = new BybitRest(environment.restUrl, { apiKey, apiSecret }, this.options.fetch, this.options.now);
       await rest.syncClock();
       const key = await rest.get<KeyInfo>('/v5/user/query-api', {}, true);
-      if (key.permissions.Wallet?.includes('Withdraw')) throw new Error('This API key can withdraw funds. Create a Bybit key without the Withdraw permission for OpenTerm5.');
+      if (key.permissions.Wallet?.includes('Withdraw')) throw new Error('This API key can withdraw funds. Create a Bybit key without the Withdraw permission for OpenTerm.');
       const info = await rest.get<{ unifiedMarginStatus: number; marginMode: string }>('/v5/account/info', {}, true);
       if (info.unifiedMarginStatus === 1) throw new Error('This is a classic Bybit account. Upgrade it to the Unified Trading Account on Bybit first.');
       this.guard(epoch);
@@ -234,7 +234,7 @@ export class BybitLink extends EventEmitter {
       }
       case 'symbols.quote': return this.quote(values.symbol);
       case 'symbols.valuation': return this.valuation(values.symbol);
-      case 'rates.get': return this.rates(values.symbol, values.timeframe, values.count);
+      case 'rates.get': return this.rates(values.symbol, values.timeframe, values.count, values.to);
       case 'rates.subscribe': {
         this.spec(values.symbol);
         const key = `${values.symbol}:${values.timeframe}`;
@@ -299,7 +299,7 @@ export class BybitLink extends EventEmitter {
   private status(): TerminalStatus {
     const isTradeAllowed = this.isLoggedIn && !!this.identity?.isTradeAllowed;
     return {
-      mode: 'bybit', name: 'OpenTerm5', company: 'Bybit', isConnected: this.isLoggedIn, isTradeAllowed,
+      mode: 'bybit', name: 'OpenTerm', company: 'Bybit', isConnected: this.isLoggedIn, isTradeAllowed,
       connectionState: this.isLoggedIn ? (this.state.state === 'open' ? 'connected' : 'reconnecting') : this.state.state === 'connecting' ? 'authenticating' : 'disconnected',
       capabilities: { history: true, trading: isTradeAllowed, depth: false },
     };
@@ -545,14 +545,17 @@ export class BybitLink extends EventEmitter {
     return { via: [], rate, calcMode: 0, moneyPerUnit: spec.contractSize * rate, profitCurrency: spec.currencyProfit, accountCurrency: this.identity?.currency ?? 'USD', ...(takerFeeRate ? { takerFeeRate } : {}) };
   }
 
-  private async rates(symbol: string, timeframe: Timeframe, count: number): Promise<Bar[]> {
+  private async rates(symbol: string, timeframe: Timeframe, count: number, to?: number): Promise<Bar[]> {
     if (!Number.isSafeInteger(count) || count < 1 || count > 5000) throw new Error('Chart bar count must be between 1 and 5000');
+    if (to !== undefined && (!Number.isSafeInteger(to) || to <= 0)) throw new Error('Chart history end must be a positive whole number of seconds');
     this.spec(symbol);
     const plan = klinePlan(timeframe);
     const ratio = Math.round(plan.seconds / plan.sourceSeconds);
     const needed = Math.min(20_000, (count + 1) * ratio);
     const rows: Bar[] = [];
-    let end: number | undefined;
+    // An aggregated bucket that straddles `to` would be partial, so it is left out.
+    const before = to === undefined ? Number.POSITIVE_INFINITY : plan.isAggregated ? Math.floor(to / plan.seconds) * plan.seconds : to;
+    let end = to === undefined ? undefined : before * 1000 - 1;
     while (rows.length < needed) {
       const limit = Math.min(MAX_KLINE_PAGE, needed - rows.length);
       const page = await this.api().get<Page<string[]>>('/v5/market/kline', { category: CATEGORY, symbol, interval: plan.interval, limit, end });
@@ -562,8 +565,8 @@ export class BybitLink extends EventEmitter {
       end = Math.min(...bars.map((bar) => bar.time)) * 1000 - 1;
     }
     const ordered = [...new Map(rows.map((bar) => [bar.time, bar])).values()].sort((left, right) => left.time - right.time);
-    const bars = plan.isAggregated ? aggregateBars(ordered, plan.seconds) : ordered;
-    const feed = this.charts.get(`${symbol}:${timeframe}`);
+    const bars = (plan.isAggregated ? aggregateBars(ordered, plan.seconds) : ordered).filter((bar) => bar.time < before);
+    const feed = to === undefined ? this.charts.get(`${symbol}:${timeframe}`) : undefined;
     if (feed && plan.isAggregated) {
       const last = bars.at(-1);
       for (const source of ordered) if (last && source.time >= last.time && !feed.sources.has(source.time)) feed.sources.set(source.time, source);

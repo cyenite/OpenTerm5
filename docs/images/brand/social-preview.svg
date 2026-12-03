@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#17171A"/><stop offset="1" stop-color="#0C0C0E"/></linearGradient>
+    <linearGradient id="fade" x1="0" y1="240" x2="0" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0A84FF" stop-opacity="0.22"/><stop offset="1" stop-color="#0A84FF" stop-opacity="0"/></linearGradient>
+  </defs>
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <g stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="1"><path d="M0 160H1280M0 320H1280M0 480H1280M256 0V640M512 0V640M768 0V640M1024 0V640"/></g>
+  <path d="M0 592 L80 576 L160 585 L240 558 L320 568 L400 540 L480 552 L560 514 L640 526 L720 472 L800 490 L880 422 L960 442 L1040 358 L1120 374 L1200 270 L1280 242 L1280 640 L0 640 Z" fill="url(#fade)"/>
+  <path d="M0 592 L80 576 L160 585 L240 558 L320 568 L400 540 L480 552 L560 514 L640 526 L720 472 L800 490 L880 422 L960 442 L1040 358 L1120 374 L1200 270 L1280 242" fill="none" stroke="#0A84FF" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <g transform="translate(96 150) scale(0.62)"><defs><linearGradient id="gw" gradientUnits="userSpaceOnUse" x1="27" y1="38" x2="121" y2="132"><stop offset="0" stop-color="#4DA8FF"/><stop offset="1" stop-color="#0A84FF"/></linearGradient></defs><path d="M 120.5 78.5 A 47 47 0 1 1 87.0 39.8" fill="none" stroke="url(#gw)" stroke-width="15" stroke-linecap="round"/><circle cx="102.9" cy="48.0" r="8.4" fill="#30D158"/><g fill="none" stroke="#F5F5F7" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M 152 60 V 184"/><circle cx="192" cy="100" r="40"/><path d="M 250 100 H 330 A 40 40 0 1 0 319.7 126.8"/><path d="M 352 60 V 140 M 352 96 A 34 34 0 0 1 420 96 V 140"/><path d="M 446 39 H 546 M 496 39 V 140"/><path d="M 548 100 H 628 A 40 40 0 1 0 617.7 126.8"/><path d="M 652 60 V 140 M 652 97 A 36 36 0 0 1 688 61 H 694"/><path d="M 716 60 V 140 M 716 91 A 30 30 0 0 1 776 91 V 140 M 776 91 A 30 30 0 0 1 836 91 V 140"/></g></g>
+  <text x="100" y="352" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, system-ui, sans-serif" font-size="46" font-weight="700" letter-spacing="-1.2" fill="#F5F5F7">The open trading terminal.</text>
+  <text x="100" y="402" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif" font-size="25" fill="#F5F5F7" fill-opacity="0.62">MetaTrader 5 · cTrader · Bybit · Binance</text>
+  <text x="100" y="446" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif" font-size="21" fill="#F5F5F7" fill-opacity="0.5">Open source for Linux, macOS and Windows</text>
+  <circle cx="1200" cy="270" r="20" fill="#30D158" fill-opacity="0.18"/><circle cx="1200" cy="270" r="9" fill="#30D158"/>
+</svg>

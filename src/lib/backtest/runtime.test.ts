@@ -33,6 +33,7 @@ function fakeEngine(): MeridianChart {
   return {
     canUndo: () => false, canRedo: () => false, isReplaying: () => false, isObjectTreeShown: () => false,
     onHistoryChange: off, onReplayChange: off, onObjectTreeChange: off,
+    ready: async () => undefined,
     loadHistoryTo: async () => T0,
     selectReplayStart: () => { isSelecting = true; },
     cancelReplaySelection: () => { isSelecting = false; },

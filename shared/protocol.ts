@@ -1,4 +1,5 @@
 import type { TradingViewAccount, TradingViewChanges, TradingViewChartSettingsScan, TradingViewDrawings, TradingViewDrawingTemplate, TradingViewPush, TradingViewScan, TradingViewScript, TradingViewScriptPage, TradingViewStreamStatus, TradingViewSymbol, TradingViewWatchedLayout } from './tradingview';
+import type { ArchiveDownload, ArchiveLive, ArchiveProbe, ArchiveRows, ArchiveStatus, ArchiveTimeframe } from './bar-archive';
 import type { FeedQuote, FeedSymbol } from './feeds';
 import type { Valuation } from './valuation';
 import type { ZoomStep } from './zoom';
@@ -444,8 +445,7 @@ export interface TerminalMethods {
   'symbols.list': [Record<string, never>, SymbolSpec[]];
   'symbols.select': [{ symbol: string; isEnabled: boolean }, boolean];
   'ticks.subscribe': [{ symbols: string[] }, (Tick | null)[]];
-  // `count` bars before `to` (bar time, exclusive), or the latest when it is missing. Only cTrader
-  // reads `to` so far (`pagedBars` in mt5-provider.ts); the other links answer with the latest bars.
+  // `count` bars before `to` (bar time, exclusive), or the latest when it is missing.
   'rates.get': [{ symbol: string; timeframe: Timeframe; count: number; to?: number }, Bar[]];
   'rates.subscribe': [{ symbol: string; timeframe: Timeframe }, boolean];
   'rates.unsubscribe': [{ symbol: string; timeframe: Timeframe }, boolean];
@@ -470,6 +470,13 @@ export interface TerminalMethods {
   'feeds.bars': [{ symbol: string; timeframe: Timeframe; count: number; to?: number }, Bar[]];
   'feeds.subscribe': [{ symbol: string; timeframe: Timeframe }, boolean];
   'feeds.unsubscribe': [{ symbol: string; timeframe: Timeframe }, boolean];
+  // Years of the broker's bars kept on disk for research (electron/bar-archive.ts); MT5 and cTrader accounts.
+  'archive.status': [Record<string, never>, ArchiveStatus];
+  'archive.download': [ArchiveDownload, ArchiveStatus];
+  'archive.cancel': [Record<string, never>, boolean];
+  'archive.probe': [{ symbol: string; timeframe: ArchiveTimeframe }, ArchiveProbe];
+  'archive.rows': [{ symbol: string; timeframe: ArchiveTimeframe }, ArchiveRows];
+  'archive.live': [{ symbol: string; timeframe: ArchiveTimeframe }, ArchiveLive];
 }
 
 export type TerminalMethod = keyof TerminalMethods;
@@ -483,12 +490,14 @@ export interface TerminalEvents {
   bar: { symbol: string; timeframe: Timeframe; bar: Bar };
   feedBar: { symbol: string; timeframe: Timeframe; bar: Bar };
   feedQuote: FeedQuote;
+  archive: ArchiveStatus;
   book: Book;
   tick: Tick;
   trade: TradeSnapshot;
   journal: JournalEntry;
   link: LinkState;
   fullScreen: boolean;
+  maximised: boolean;
   // The interface zoom factor, sent on every page load and change.
   zoom: number;
   tradingViewChanges: TradingViewChanges;
@@ -568,6 +577,11 @@ export interface ResolvedServer {
   readonly source: ServerSource;
 }
 
+// What the app's own window buttons ask for, in the order they are drawn. Linux and Windows have
+// no title bar, so the app draws them; macOS keeps its own.
+export const windowActions = ['minimise', 'maximise', 'close'] as const;
+export type WindowAction = (typeof windowActions)[number];
+
 export interface TerminalApi {
   request<M extends TerminalMethod>(method: M, params: TerminalMethods[M][0]): Promise<TerminalMethods[M][1]>;
   on<E extends TerminalEvent>(event: E, listener: (data: TerminalEvents[E]) => void): () => void;
@@ -576,5 +590,7 @@ export interface TerminalApi {
   saveSettings(settings: ConnectionSettings): Promise<LinkState>;
   // Steps the interface zoom and resolves with the new factor.
   zoom(step: ZoomStep): Promise<number>;
+  // "maximise" restores a window that is already maximised or full screen.
+  windowAction(action: WindowAction): Promise<void>;
   platform: string;
 }

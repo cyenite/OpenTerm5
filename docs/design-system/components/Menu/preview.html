@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+<script src="../../preview.js"></script>
+<title>Menu</title>
+<style>
+html,body{margin:0}
+body{background:var(--bg)}
+.demo{box-sizing:border-box;position:relative;min-height:230px;padding:16px;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.note{font-size:11.5px;color:var(--label2)}
+
+</style>
+</head>
+<body>
+<div class="a5 demo" style="align-items:flex-start">
+<div class="menu pop" role="menu" aria-label="Pages" style="width:250px;padding:6px">
+<button class="tap row is-sel" role="menuitem" style="width:100%;display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;text-align:left;font-weight:500"><span style="flex:1">Trade Copier</span><span class="note">1 running</span></button>
+<button class="tap row" role="menuitem" style="width:100%;display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;text-align:left;font-weight:500"><span style="flex:1">Signals</span><span class="note">Listening</span></button>
+<button class="tap row" role="menuitem" style="width:100%;display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;text-align:left;font-weight:500"><span style="flex:1">AI Agent</span><span class="kbd">Ctrl I</span></button>
+<div style="height:1px;margin:6px 8px;background:var(--sep)"></div>
+<button class="tap row" role="menuitem" style="width:100%;display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;text-align:left;font-weight:500"><span style="flex:1">Settings</span></button>
+</div>
+<p class="note" style="margin:8px 0 0;max-width:220px">Opaque, with menu-shadow. Rows are 30px with radius-control.</p>
+</div>
+</body>
+</html>

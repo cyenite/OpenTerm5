@@ -221,7 +221,7 @@ async function moveTo(id: string, to: number): Promise<void> {
     if (bid !== null) bids[symbol] = bid;
   }
   if (book.trades.length > current.book.trades.length || book.journal.length !== current.book.journal.length) {
-    for (const line of book.journal.slice(current.book.journal.length)) log(line.message, 'Backtest');
+    for (const line of book.journal.slice(current.book.journal.length)) log(`Simulated: ${line.message}`, 'Backtest');
   }
   updateSession(id, { book }, { bids });
 }
@@ -267,7 +267,7 @@ terminal.on('accountChanged', () => {
 // interface over to backtesting: Analysis mode's chart-first layout without the watchlist, the
 // Backtest panel open and the backtest's controls on the charts. The settings it replaced are kept,
 // on disk too, and put back when the mode ends (with the session, or by choosing another mode), or
-// at the next start if OpenTerm5 closed during it.
+// at the next start if OpenTerm closed during it.
 export const interfaceModes = [
   { key: 'trade', label: 'Trade', icon: 'trade', description: 'The full terminal: order tickets, one-click trading, the toolbox and every workspace.' },
   { key: 'analysis', label: 'Analysis', icon: 'analysis', description: 'A chart-first layout without trading controls. Accounts, copiers and signals keep running.' },
@@ -464,7 +464,7 @@ function act(apply: (book: Book, current: BacktestSession) => engine.Outcome): s
   const outcome = apply(current.book, current);
   if (outcome.error) return outcome.error;
   updateSession(current.id, { book: outcome.book });
-  for (const line of outcome.book.journal.slice(current.book.journal.length)) log(line.message, 'Backtest');
+  for (const line of outcome.book.journal.slice(current.book.journal.length)) log(`Simulated: ${line.message}`, 'Backtest');
   return null;
 }
 
@@ -616,7 +616,7 @@ export async function backtestBulk(request: BulkRequest): Promise<BulkOutcome[]>
   const { book, results } = engine.bulkAction(current.book, simulationOf(current), backtest.get().bids, request.kind, request.symbol, request.ticket);
   if (book !== current.book) {
     updateSession(current.id, { book });
-    for (const line of book.journal.slice(current.book.journal.length)) log(line.message, 'Backtest');
+    for (const line of book.journal.slice(current.book.journal.length)) log(`Simulated: ${line.message}`, 'Backtest');
   }
   return results.map((result) => ({ ticket: result.ticket, symbol: result.symbol, result: tradeResult(result.error) }));
 }

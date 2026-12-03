@@ -125,14 +125,14 @@ export class UpdateService {
     const isDownloading = this.options.updater.autoDownload;
     this.journaledQuarter = 0;
     this.set({ phase: isDownloading ? 'downloading' : 'available', version: info.version, percent: 0, releaseUrl: releaseUrl(info.version), error: null });
-    const next = `OpenTerm5 ${info.version} is available`;
+    const next = `OpenTerm ${info.version} is available`;
     if (!this.options.canInstall) this.options.journal(`${next}. Download it from ${releaseUrl(info.version)}.`);
     else this.options.journal(isDownloading ? `${next}. Downloading it in the background.` : `${next}. Download it from the status bar.`);
   }
 
   private onCurrent(): void {
     this.set({ phase: 'current', error: null });
-    if (this.isManualCheck) this.options.journal('OpenTerm5 is up to date.');
+    if (this.isManualCheck) this.options.journal('OpenTerm is up to date.');
   }
 
   private onProgress(percent: number): void {
@@ -140,13 +140,13 @@ export class UpdateService {
     const quarter = Math.floor(percent / 25);
     if (quarter <= this.journaledQuarter || quarter >= 4) return;
     this.journaledQuarter = quarter;
-    this.options.journal(`Downloading OpenTerm5 ${this.state.version}: ${quarter * 25}%.`);
+    this.options.journal(`Downloading OpenTerm ${this.state.version}: ${quarter * 25}%.`);
   }
 
   private onDownloaded(info: UpdateInfo): void {
     this.set({ phase: 'downloaded', version: info.version, percent: 100, releaseUrl: releaseUrl(info.version), error: null });
     const password = this.options.isPasswordAsked ? ' Installing asks for your administrator password.' : '';
-    this.options.journal(`OpenTerm5 ${info.version} is downloaded. Choose Restart to update, or it installs when you quit.${password}`);
+    this.options.journal(`OpenTerm ${info.version} is downloaded. Choose Restart to update, or it installs when you quit.${password}`);
   }
 
   private onError(error: Error): void {

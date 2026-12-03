@@ -1,6 +1,6 @@
 # Keyboard shortcuts
 
-OpenTerm5 follows MetaTrader 5's shortcuts where they exist. On macOS, use **Cmd** where this page says
+OpenTerm follows MetaTrader 5's shortcuts where they exist. On macOS, use **Cmd** where this page says
 **Ctrl**. Shortcuts are ignored while you type in a text field.
 
 ## General
@@ -9,7 +9,7 @@ OpenTerm5 follows MetaTrader 5's shortcuts where they exist. On macOS, use **Cmd
 |---|---|
 | F9 | New order |
 | F11 | Full screen |
-| Ctrl+1 to Ctrl+5 | Switch workspace: Trading, Trade Copier, Signals, Automation, Journaling |
+| Ctrl+1 to Ctrl+6 | Switch workspace: Trading, Trade Copier, Signals, Automation, Journaling, Study |
 | Ctrl+O | Options (connection) |
 | Ctrl+Shift+A | Switch between trading and analysis mode |
 | Ctrl+= and Ctrl+− | Zoom the whole interface in and out, from 50% to 200%. Works in dialogs and text fields too |
@@ -24,6 +24,7 @@ OpenTerm5 follows MetaTrader 5's shortcuts where they exist. On macOS, use **Cmd
 | Ctrl+N | Show or hide the Navigator |
 | Ctrl+T | Show or hide the Toolbox |
 | Ctrl+D | Show or hide the Data Window |
+| Ctrl+I | Show or hide the AI Agent panel |
 | Alt+B | Show or hide Depth of Market |
 | Ctrl+U | Symbols |
 

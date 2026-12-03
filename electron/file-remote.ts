@@ -73,9 +73,9 @@ export class FileRemote implements SyncRemote {
       throw new SyncFileUnavailableError(`The sync file ${path.basename(this.file)} is not available. Is its drive or folder connected?`);
     }
     let value: Partial<SyncFile>;
-    try { value = JSON.parse(text) as Partial<SyncFile>; } catch { throw new SyncFileDamagedError('That file is not an OpenTerm5 sync file, or it is damaged.'); }
+    try { value = JSON.parse(text) as Partial<SyncFile>; } catch { throw new SyncFileDamagedError('That file is not an OpenTerm sync file, or it is damaged.'); }
     if (value.format !== FORMAT || value.version !== 1 || typeof value.head !== 'string' || !value.files || typeof value.files !== 'object') {
-      throw new SyncFileDamagedError('That file is not an OpenTerm5 sync file, or it is damaged.');
+      throw new SyncFileDamagedError('That file is not an OpenTerm sync file, or it is damaged.');
     }
     return value as SyncFile;
   }

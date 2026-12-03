@@ -4,7 +4,7 @@ import type { MeridianChart } from '@meridian/charts';
 import { registerChart } from './chart-instances';
 import { makeTab } from './chart-tabs';
 import type { ChartTimeframe } from './mt5-timeframes';
-import { exitReplay, followReplay, pickReplayStart, replay, replayInterval, setReplayInterval, startReplay, startReplayAt, stepReplay } from './replay';
+import { attachReplay, exitReplay, followReplay, pickReplayStart, replay, replayFrom, replayInterval, setReplayInterval, startReplay, startReplayAt, stepReplay } from './replay';
 import { updateInterval, updateIntervals } from './replay-model';
 import { makeChart, workspace } from './workspace';
 
@@ -22,12 +22,14 @@ test('update intervals fit every chart of the layout, and auto picks the largest
 interface FakeEngine {
   readonly calls: string[];
   earliest: number | null;
+  // How far back paging reaches: the history a broker or the archive holds.
+  reach: number | null;
   next: (after: number) => number | null;
   isSelecting: boolean;
 }
 
 function fakeEngine(earliest: number, next: (after: number) => number | null): { engine: MeridianChart; fake: FakeEngine } {
-  const fake: FakeEngine = { calls: [], earliest, next, isSelecting: false };
+  const fake: FakeEngine = { calls: [], earliest, reach: null, next, isSelecting: false };
   const off = () => () => undefined;
   const engine = {
     canUndo: () => false, canRedo: () => false, isReplaying: () => false, isObjectTreeShown: () => false,
@@ -38,6 +40,15 @@ function fakeEngine(earliest: number, next: (after: number) => number | null): {
     setReplay: (state: { time: number; step: string | null } | null) => { fake.isSelecting = false; fake.calls.push(state ? `replay ${state.time} ${state.step}` : 'live'); },
     earliestReplayTime: () => fake.earliest,
     nextReplayTime: (after: number) => fake.next(after),
+    loadHistoryTo: async (time: number) => {
+      fake.calls.push(`history ${time}`);
+      if (fake.reach !== null && fake.earliest !== null) fake.earliest = Math.max(fake.reach, Math.min(fake.earliest, time));
+      return fake.earliest;
+    },
+    ready: async () => undefined,
+    setReplayHosted: () => undefined,
+    onReplayRequest: off,
+    onReplayPick: off,
   };
   return { engine: engine as unknown as MeridianChart, fake };
 }
@@ -80,7 +91,7 @@ test('one clock drives every chart: the pick clamps to data all charts have, and
   unregister.forEach((off) => off());
 });
 
-test('active chart mode replays one chart, and a chart without data that far back goes live', () => {
+test('active chart mode replays one chart, and a chart without data that far back goes live', async () => {
   const [left, right] = layout(['M15', 'M15']);
   const minute = 60_000;
   const leftEngine = fakeEngine(0, (after) => after + 15 * minute);
@@ -98,11 +109,63 @@ test('active chart mode replays one chart, and a chart without data that far bac
   startReplay();
   pickReplayStart(60 * minute);
   rightEngine.fake.earliest = 90 * minute;
-  followReplay(right);
+  await followReplay(right);
   const session = replay.get().session!;
   assert.deepEqual(session.chartIds, [left]);
   assert.match(session.notice ?? '', /stays live/);
   assert.equal(rightEngine.fake.calls.at(-1), 'live');
+  exitReplay();
+  unregister.forEach((off) => off());
+});
+
+test('a chart that pages its history back to the clock stays in the replay', async () => {
+  const [left, right] = layout(['M15', 'H4']);
+  const minute = 60_000;
+  const leftEngine = fakeEngine(0, (after) => after + 15 * minute);
+  const rightEngine = fakeEngine(0, (after) => after + 240 * minute);
+  const unregister = [registerChart(left, leftEngine.engine), registerChart(right, rightEngine.engine)];
+  startReplay();
+  pickReplayStart(600 * minute);
+  rightEngine.fake.earliest = 900 * minute;
+  rightEngine.fake.reach = 0;
+  await followReplay(right);
+  const session = replay.get().session!;
+  assert.deepEqual(session.chartIds, [left, right]);
+  assert.equal(session.notice, null);
+  assert.ok(rightEngine.fake.calls.includes(`history ${600 * minute}`));
+  assert.ok(!rightEngine.fake.calls.includes('live'));
+  exitReplay();
+  unregister.forEach((off) => off());
+});
+
+test('a backtest keeps a chart without bars that far back, empty, instead of showing it live', async () => {
+  const [left, right] = layout(['M15', 'M15']);
+  const minute = 60_000;
+  const leftEngine = fakeEngine(0, (after) => after + 15 * minute);
+  const rightEngine = fakeEngine(0, (after) => after + 15 * minute);
+  const unregister = [registerChart(left, leftEngine.engine), registerChart(right, rightEngine.engine)];
+  await replayFrom(60 * minute, null, 'backtest');
+  rightEngine.fake.earliest = 90 * minute;
+  await followReplay(right);
+  const session = replay.get().session!;
+  assert.deepEqual(session.chartIds, [left, right]);
+  assert.match(session.notice ?? '', /stays empty until the clock reaches its first bar/);
+  assert.ok(!rightEngine.fake.calls.includes('live'));
+  exitReplay();
+  unregister.forEach((off) => off());
+});
+
+test('a chart that joins a running replay enters it before its bars load', async () => {
+  const [left, right] = layout(['M15', 'M15']);
+  const minute = 60_000;
+  const leftEngine = fakeEngine(0, (after) => after + 15 * minute);
+  const unregister = [registerChart(left, leftEngine.engine)];
+  startReplay();
+  pickReplayStart(60 * minute);
+  const joining = fakeEngine(0, (after) => after + 15 * minute);
+  const detach = attachReplay(right, joining.engine);
+  assert.deepEqual(joining.fake.calls, [`replay ${60 * minute} null`], 'in the replay at its clock before anything loads');
+  detach();
   exitReplay();
   unregister.forEach((off) => off());
 });

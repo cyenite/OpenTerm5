@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+<script src="../../preview.js"></script>
+<title>Progress</title>
+<style>
+html,body{margin:0}
+body{background:var(--bg)}
+.demo{box-sizing:border-box;position:relative;min-height:90px;padding:16px;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.note{font-size:11.5px;color:var(--label2)}
+.a5 .prog>.knob{box-shadow:0 0 0 2px var(--bg)}
+</style>
+</head>
+<body>
+<div class="a5 demo"><div style="width:380px"><div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="46" aria-label="Run progress">
+<span style="width:46%"></span><i class="knob" title="Mon 09:20 · T1 +2.0R" style="left:9%;background:var(--up)"></i><i class="knob" title="Tue 08:05 · no trade" style="left:27%;background:var(--label2)"></i><i class="knob" title="Wed 08:40 · T2 -1.0R" style="left:44%;background:var(--down)"></i>
+</div><div style="display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--label2)"><span>Mon 23 Nov</span><span>Day 3 of 5</span><span>Fri 27 Nov</span></div></div></div>
+</body>
+</html>

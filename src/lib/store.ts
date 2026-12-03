@@ -12,6 +12,9 @@ export class Store<T extends object> {
 
   set(patch: Partial<T> | ((state: T) => Partial<T>)): void {
     const next = typeof patch === 'function' ? patch(this.state) : patch;
+    // Setters return an empty patch for "no change" (setMarket does on every tick); telling every
+    // listener anyway re-saved the whole workspace dozens of times a second.
+    if (!Object.keys(next).length) return;
     this.state = { ...this.state, ...next };
     this.listeners.forEach((listener) => listener());
   }

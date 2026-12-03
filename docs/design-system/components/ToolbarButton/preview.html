@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+<script src="../../preview.js"></script>
+<title>Toolbar button</title>
+<style>
+html,body{margin:0}
+body{background:var(--bg)}
+.demo{box-sizing:border-box;position:relative;min-height:90px;padding:16px;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.note{font-size:11.5px;color:var(--label2)}
+
+</style>
+</head>
+<body>
+<div class="a5 demo">
+<div class="glass-s" role="toolbar" aria-label="Timeframe" style="display:flex;gap:2px;padding:4px"><button class="tap tbtn" aria-pressed="false">M1</button><button class="tap tbtn is-on" aria-pressed="true">M5</button><button class="tap tbtn" aria-pressed="false">H1</button><button class="tap tbtn" aria-pressed="false">D1</button></div>
+<button class="tap tbtn is-on" aria-pressed="true"><svg class="ic" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l1.6 4.9 4.9 1.6-4.9 1.6L8 14.5l-1.6-4.9L1.5 8l4.9-1.6z"></path></svg>AI Agent<span class="kbd">Ctrl I</span></button>
+<button class="tap tbtn" aria-label="New chat" style="width:30px;height:30px;padding:0"><svg class="ic" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"></path></svg></button>
+<button class="tap tbtn" style="height:24px;font-size:12px;color:var(--down-t)">Remove</button>
+</div>
+<script>
+document.querySelector("[role=toolbar]").addEventListener("click",function(e){var b=e.target.closest(".tbtn");if(!b)return;this.querySelectorAll(".tbtn").forEach(function(x){x.classList.toggle("is-on",x===b);x.setAttribute("aria-pressed",x===b)})});
+</script>
+</body>
+</html>

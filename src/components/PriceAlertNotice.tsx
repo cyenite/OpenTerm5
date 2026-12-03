@@ -2,6 +2,7 @@ import { Component } from 'react';
 import { alertConditions } from '../lib/price-alerts-model';
 import { priceAlerts } from '../lib/price-alerts';
 import { openDialog } from '../lib/workspace';
+import { Glyph } from './ui/Glyph';
 
 export class PriceAlertNotice extends Component<Record<string, never>, { message: string }> {
   state = { message: '' };
@@ -20,6 +21,14 @@ export class PriceAlertNotice extends Component<Record<string, never>, { message
   componentWillUnmount(): void { this.unsubscribe?.(); }
 
   render() {
-    return this.state.message ? <aside className="price-alert-notice" role="status" aria-live="polite"><strong>Price alert</strong><span>{this.state.message}</span><button onClick={() => openDialog({ kind: 'alerts' })}>View alerts</button><button aria-label="Dismiss price alert" onClick={() => this.setState({ message: '' })}>×</button></aside> : null;
+    if (!this.state.message) return null;
+    return (
+      <aside className="glass-s notice-chip pop toast-chip is-alert" role="status" aria-live="polite">
+        <Glyph name="alert" size={13} />
+        <span><b>Price alert</b> {this.state.message}</span>
+        <button type="button" className="pill tap" onClick={() => openDialog({ kind: 'alerts' })}>View alerts</button>
+        <button type="button" className="tbtn tap icon-button" aria-label="Dismiss price alert" title="Dismiss" onClick={() => this.setState({ message: '' })}><Glyph name="close" size={12} /></button>
+      </aside>
+    );
   }
 }

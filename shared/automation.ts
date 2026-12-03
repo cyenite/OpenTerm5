@@ -447,6 +447,7 @@ export interface AutomationMethods {
   'copier.symbols': [{ accountId: string }, string[]];
   'copier.exportAudit': [{ copierId?: string }, AuditExportResult];
   'news.view': [Record<string, never>, NewsView];
+  'news.week': [Record<string, never>, NewsView];
   'news.refresh': [Record<string, never>, NewsView];
   'accounts.unlock': [{ id: string; password: string }, boolean];
   'webhooks.view': [Record<string, never>, WebhookView];

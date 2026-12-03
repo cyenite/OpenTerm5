@@ -1,20 +1,35 @@
 import type { ChartTimeframe } from './mt5-timeframes';
 import { canTradeSymbol } from '../../shared/feeds';
 import { defaultSymbol } from './broker-symbols';
+import { confirmAction } from './confirm';
 import { cancelReplaySelection, replay, stepReplay, toggleReplayPlay } from './replay';
 import { chooseMode, isBacktestingChart, modeOf } from './backtest/runtime';
 import { openTimeframePrompt } from './timeframe-prompt';
 import { openSymbolPrompt } from './symbol-prompt';
-import { activeChart, closeChart, openChart, openDialog, pages, setChartSymbol, setChartTimeframe, stepChart, toggleMaximized, updateActiveChart, workspace, type ChartType, type ToolboxTab, type WorkspaceState } from './workspace';
+import { activeChart, closeChart, openChart, openDialog, openSettings, pages, setChartSymbol, setChartTimeframe, stepChart, toggleMaximized, updateActiveChart, workspace, type ChartType, type InspectorTab, type SideTab, type ToolboxTab, type WorkspaceState } from './workspace';
 
-type PanelFlag = 'isMarketWatchShown' | 'isNavigatorShown' | 'isToolboxShown' | 'isDataWindowShown' | 'isStatusBarShown' | 'isChartBarShown' | 'isTradeAssistantShown' | 'isBacktestPanelShown' | 'isTradeDrawingToolbarShown';
+type PanelFlag = 'isSideShown' | 'isMarketWatchShown' | 'isNavigatorShown' | 'isToolboxShown' | 'isDataWindowShown' | 'isStatusBarShown' | 'isChartBarShown' | 'isTradeAssistantShown' | 'isBacktestPanelShown' | 'isAgentPanelShown' | 'isTradeDrawingToolbarShown';
 
 export function togglePanel(flag: PanelFlag): void {
   workspace.set((state) => ({ [flag]: !state[flag] }) as Partial<WorkspaceState>);
 }
 
+// The trading panel's Trades lists, and the application log, which is a tab of its own there.
 export function showToolbox(tab: ToolboxTab): void {
-  workspace.set({ isToolboxShown: true, toolboxTab: tab });
+  workspace.set({ isToolboxShown: true, toolboxTab: tab, inspectorTab: tab === 'journal' ? 'log' : 'trades' });
+}
+
+// Brings a tab of the trading panel forward; asking for the tab already in front hides the panel.
+export function showInspector(tab: InspectorTab, isToggle = false): void {
+  workspace.set((state) => isToggle && state.isToolboxShown && state.inspectorTab === tab ? { isToolboxShown: false } : { isToolboxShown: true, inspectorTab: tab });
+}
+
+export function showSide(tab: SideTab, isToggle = false): void {
+  workspace.set((state) => isToggle && state.isSideShown && state.sideTab === tab ? { isSideShown: false } : { isSideShown: true, sideTab: tab });
+}
+
+export function openApplicationLog(): void {
+  workspace.set((state) => ({ isToolboxShown: true, inspectorTab: 'log', ...(state.isAnalysisMode || state.page !== 'trading' ? { page: 'trading' as const, isAnalysisMode: state.isBacktestMode ? state.isAnalysisMode : false } : {}) }));
 }
 
 // A backtest's orders are planned on the chart with the Risk Order tool: the entry, stop loss and
@@ -51,12 +66,14 @@ export function zoom(factor: number): void {
 export function toggleDepth(symbol?: string): void {
   if (workspace.get().isAnalysisMode) return;
   workspace.set((state) => {
-    const next = state.depthSymbol && !symbol ? null : symbol ?? activeChart(state)?.symbol ?? null;
-    return { depthSymbol: next !== null && canTradeSymbol(next) ? next : null };
+    const isOpen = state.isToolboxShown && state.inspectorTab === 'depth';
+    const next = isOpen && !symbol ? null : symbol ?? activeChart(state)?.symbol ?? null;
+    const depthSymbol = next !== null && canTradeSymbol(next) ? next : null;
+    return { depthSymbol, ...(depthSymbol ? { isToolboxShown: true, inspectorTab: 'depth' as const } : isOpen ? { inspectorTab: 'trades' as const } : {}) };
   });
 }
 
-export function toggleOneClick(): void {
+export async function toggleOneClick(): Promise<void> {
   const state = workspace.get();
   if (state.isAnalysisMode) return;
   if (state.isOneClickEnabled) {
@@ -64,11 +81,13 @@ export function toggleOneClick(): void {
     return;
   }
   if (!state.hasAcceptedOneClick) {
-    const isAccepted = window.confirm(
-      'One Click Trading sends market orders immediately, without a confirmation dialog. ' +
-        'You accept responsibility for trades placed this way. Enable One Click Trading?',
-    );
-    if (!isAccepted) {
+    const isAccepted = await confirmAction({
+      title: 'Turn on one-click trading?',
+      body: 'Buy and Sell will send a market order the moment you press them, with no ticket and no confirmation. You are responsible for every order sent this way.',
+      keepLabel: 'Not now',
+      goLabel: 'Turn on one-click',
+    });
+    if (!isAccepted || workspace.get().isAnalysisMode) {
       return;
     }
   }
@@ -165,10 +184,13 @@ export function handleShortcut(event: KeyboardEvent): boolean {
     if (key === 'tab' && !isCtrl && !event.altKey && isChartFocus(event.target)) return () => stepChart(event.shiftKey ? -1 : 1);
     const page = isCtrl ? pageForKey(key) : undefined;
     if (page) return () => workspace.set({ page: page.key });
-    if (isCtrl && key === 'm') return () => togglePanel('isMarketWatchShown');
-    if (isCtrl && key === 'n') return () => togglePanel('isNavigatorShown');
+    if (isCtrl && key === 'm') return () => showSide('watch', true);
+    if (isCtrl && key === 'i') return () => togglePanel('isAgentPanelShown');
+    if (isCtrl && key === 'n') return () => showSide('navigator', true);
     if (isCtrl && key === 't') return () => togglePanel('isToolboxShown');
-    if (isCtrl && key === 'd') return () => togglePanel('isDataWindowShown');
+    if (isCtrl && key === 'd') return () => showSide('data', true);
+    if (isCtrl && key === ',') return () => openSettings();
+    if (isCtrl && event.shiftKey && key === 'l') return openApplicationLog;
     if (isCtrl && key === 'g') return () => updateActiveChart((chart) => ({ isGridShown: !chart.isGridShown }));
     if (isCtrl && key === 'l') return () => updateActiveChart((chart) => ({ isVolumeShown: !chart.isVolumeShown }));
     if (isCtrl && key === 'b') return () => { const chart = activeChart(workspace.get()); if (chart) openDialog({ kind: 'objects', chartId: chart.id }); };

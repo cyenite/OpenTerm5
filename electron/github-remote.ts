@@ -3,7 +3,7 @@ import type { SyncRemote } from './sync-engine';
 
 const API_VERSION = '2022-11-28';
 const SEED_PATH = 'README.md';
-const SEED_TEXT = 'Encrypted OpenTerm5 sync data. Do not edit these files by hand.\n';
+const SEED_TEXT = 'Encrypted OpenTerm sync data. Do not edit these files by hand.\n';
 const BLOB_CACHE = 512;
 const READ_CONCURRENCY = 8;
 
@@ -185,7 +185,7 @@ export class GitHubRemote implements SyncRemote {
   }
 
   private async seed(): Promise<string | null> {
-    const reply = await this.api.request('PUT', `${this.base}/contents/${SEED_PATH}`, { message: 'Set up OpenTerm5 sync', content: Buffer.from(SEED_TEXT).toString('base64') });
+    const reply = await this.api.request('PUT', `${this.base}/contents/${SEED_PATH}`, { message: 'Set up OpenTerm sync', content: Buffer.from(SEED_TEXT).toString('base64') });
     if (reply.status === 409 || reply.status === 422) return null;
     const sha = (reply.body.commit as { sha?: unknown } | undefined)?.sha;
     if (reply.status !== 201 || typeof sha !== 'string') throw new GitHubRequestError(reply.status, `GitHub refused to set up the repository (${reply.status}).`);

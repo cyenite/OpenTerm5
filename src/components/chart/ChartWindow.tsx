@@ -10,24 +10,28 @@ import { priceAlerts } from '../../lib/price-alerts';
 import { cursor } from '../../lib/cursor';
 import { tickBars } from '../../lib/mt5-provider';
 import { chartProvider } from '../../lib/feed-provider';
-import { feedSymbols, loadFeedSymbols } from '../../lib/feed-symbols';
+import { feedSymbols, loadFeedSymbols, symbolDigits } from '../../lib/feed-symbols';
 import { canTradeSymbol, dataOnlyHint, feedSymbol, isBrokerSymbol } from '../../../shared/feeds';
 import { isSecondsTimeframe, timeframeSeconds, toChartTimeframe } from '../../lib/mt5-timeframes';
 import { log, requireSymbols, session, signingIn } from '../../lib/session';
 import { useStore } from '../../lib/store';
 import { drawingTemplateStore } from '../../lib/drawing-templates';
 import { drawingsForSymbol, setSymbolDrawings, symbolDrawings } from '../../lib/symbol-drawings';
-import { themeCssVariables } from '@meridian/charts/themes';
-import { chartTheme, themeStore } from '../../lib/theme';
+import { getTheme } from '@meridian/charts/themes';
+import { applySurface, chartTheme, clearSurface, themeStore } from '../../lib/theme';
 import { importedThemes } from '../../lib/custom-themes';
 import { focusChart, isSyncedDrawings, layoutDrawings, setLayoutDrawings, updateChart, workspace, type ChartConfig } from '../../lib/workspace';
 import { chartMenu, liteChartMenu } from '../../lib/chart-menu';
 import { openContextMenu } from '../../lib/context-menu';
 import { OneClickPanel } from './OneClickPanel';
+import { TradeMarks } from './TradeMarks';
+import { WatchLines } from './WatchLines';
+import { WatchMarks } from './WatchMarks';
 import { TradeOverlay } from './TradeOverlay';
 import { SigningIn } from '../ui/SigningIn';
 import { pineScriptsReady } from '../../lib/pine/pine-scripts';
 import { activeBacktest, backtest, useIsBacktestingChart } from '../../lib/backtest/runtime';
+import { ChartStatus } from './ChartStatus';
 import { netOf } from '../../lib/backtest/stats';
 
 interface ChartWindowProps {
@@ -67,12 +71,13 @@ const chartTitle = (chart: ChartConfig, description?: string) => [feedSymbol(cha
 
 // The broker's symbol, or a data feed's market (HYPERLIQUID:BTC) once its list has loaded.
 const descriptionOf = (symbol: string) => session.get().symbols[symbol]?.description ?? feedSymbols.get().symbols[symbol]?.description;
-const digitsOf = (symbol: string) => session.get().symbols[symbol]?.digits ?? feedSymbols.get().symbols[symbol]?.digits ?? 5;
 
 const sameSettings = (left: ChartSettings | undefined, right: ChartSettings | undefined) => JSON.stringify(left ?? defaultSettings) === JSON.stringify(right ?? defaultSettings);
 
 export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProps) {
   const container = useRef<HTMLDivElement>(null);
+  const cell = useRef<HTMLDivElement>(null);
+  const look = useStore(workspace, (state) => state.look);
   const [instance, setInstance] = useState<MeridianChart | null>(null);
   const tool = useStore(workspace, (state) => state.tool);
   const appTheme = useStore(themeStore, (state) => state.theme);
@@ -145,7 +150,7 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
       isVolumeShown: current.isVolumeShown,
       // The layout's one rail (`DrawingRail`) drives every chart; charts show none of their own.
       isDrawingToolbarShown: false,
-      digits: digitsOf(current.symbol),
+      digits: symbolDigits(current.symbol),
       settings: current.settings,
       drawingTemplates: drawingTemplateStore,
     });
@@ -203,7 +208,9 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
       return true;
     });
 
-    // Pine studies are only known once the script store has loaded.
+    // Pine studies are only known once the script store has loaded. An engine torn down before its
+    // bars came (React mounts twice in development) must not become the window's engine after its
+    // successor did.
     void Promise.all([meridian.ready(), pineScriptsReady]).then(() => {
       if (isDisposed) return;
       // Saved studies are added afresh; the chart assigns their ids, written back below.
@@ -222,7 +229,7 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
       saveIndicators();
       saveDrawings();
       setInstance(meridian);
-      followReplay(chartRef.current.id);
+      void followReplay(chartRef.current.id);
     });
     return () => {
       isDisposed = true;
@@ -303,6 +310,14 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
   useEffect(() => instance?.setTitle(chartTitle(chart, description)), [instance, chart, description]);
   useEffect(() => { if (!isBroker) void loadFeedSymbols(); }, [isBroker]);
   useEffect(() => instance?.setTheme(theme), [instance, theme]);
+  // Trading lines and panels over a chart with its own theme resolve every token to that theme.
+  useEffect(() => {
+    const element = cell.current;
+    const own = chart.theme ? getTheme(chart.theme) : undefined;
+    if (!element) return;
+    if (own) applySurface(element, own, look);
+    else clearSurface(element);
+  }, [chart.theme, look, imported]);
   useEffect(() => instance?.setPriceStyle(chart.type), [instance, chart.type]);
   useEffect(() => instance?.setGrid(chart.isGridShown), [instance, chart.isGridShown]);
   useEffect(() => instance?.setVolume(chart.isVolumeShown), [instance, chart.isVolumeShown]);
@@ -364,11 +379,14 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
     <div
       className={`chart-window${isActive ? ' is-active' : ''}`}
       data-chart-id={chart.id}
-      // Trading lines and panels over a chart with its own theme take that theme's colours.
-      style={chart.theme ? themeCssVariables(theme) : undefined}
+      ref={cell}
       onMouseDown={() => focusChart(chart.id)}
     >
       <div className="chart-canvas" ref={container} data-tool={tool} />
+      <ChartStatus chartId={chart.id} isActive={isActive} isBacktesting={isBacktesting} />
+      {isBacktesting && <TradeMarks controller={instance} symbol={chart.symbol} />}
+      {isBacktesting && <WatchLines symbol={chart.symbol} controller={instance} />}
+      {isBacktesting && <WatchMarks controller={instance} />}
       {(isTradeOverlayShown || isBacktesting) && <TradeOverlay chart={instance} symbol={chart.symbol} digits={digits} isReplaying={isReplaying} isBacktesting={isBacktesting} />}
       {isOneClickEnabled && canTradeSymbol(chart.symbol) && (!isReplaying || isBacktesting) && <OneClickPanel symbol={chart.symbol} digits={digits} isBacktesting={isBacktesting} />}
       {isOneClickEnabled && canTradeSymbol(chart.symbol) && isReplaying && !isBacktesting && <div className="one-click-off" role="status">{replayTradingHint}</div>}
@@ -376,7 +394,7 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
       {isBroker && signIn && <div className="chart-status"><SigningIn signIn={signIn} /></div>}
       {isBroker && !signIn && !isLinked && <div className="chart-status">Waiting for connection</div>}
       {!isBroker && isSecondsTimeframe(chart.timeframe) && <div className="chart-status">Hyperliquid charts start at one minute.</div>}
-      {isBroker && !signIn && isLinked && isCollectingTicks && <div className="chart-status">Building {chart.timeframe} bars from live quotes. Seconds charts start when OpenTerm5 receives the symbol's first quotes.</div>}
+      {isBroker && !signIn && isLinked && isCollectingTicks && <div className="chart-status">Building {chart.timeframe} bars from live quotes. Seconds charts start when OpenTerm receives the symbol's first quotes.</div>}
     </div>
   );
 }

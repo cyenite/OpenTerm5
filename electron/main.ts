@@ -1,3 +1,4 @@
+import './storage-identity';
 import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, screen, session, shell, type MenuItemConstructorOptions } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
@@ -29,6 +30,7 @@ import { AutomationHost } from './automation-host';
 import type { AutomationEvent, AutomationMethod } from '../shared/automation';
 import { orderType } from '../shared/protocol';
 import { parseSettings } from './connection-settings';
+import { BarArchive } from './bar-archive';
 import { BrokerDirectory } from './broker-directory';
 import { DeviceIdentity, navigatorPlatform } from './device-identity';
 import { exchangeAccountId, type AccountRegistry } from './account-registry';
@@ -44,6 +46,11 @@ import { mainSyncSources } from './sync-main-sources';
 import { RendererSources } from './sync-renderer';
 import { SyncService, type LiveAccount } from './sync-service';
 import { SYNC_FILE_EXTENSION } from './file-remote';
+import { AgentBridge } from './agent-bridge';
+import { AgentHost } from './agent-host';
+import { fetchSource } from './agent-sources';
+import type { AgentEvents, AgentMethod, AgentToolCall } from '../shared/agent';
+import { AgentMcpServer, agentMcpDefaultPort, claudeAddCommand, loadAgentMcpConfig } from './agent-mcp';
 
 migrateLegacyProfile();
 
@@ -76,6 +83,18 @@ const syncSources = new RendererSources({
     return true;
   },
 });
+// Tools that need the main process run here; the rest run in the window, beside the charts.
+const callAgentTool = (call: AgentToolCall) => (call.name === 'fetch_source' ? fetchSource(call.args) : agentBridge.call(call));
+
+const agentBridge = new AgentBridge({
+  send: (id, call) => {
+    if (!window || window.isDestroyed()) return false;
+    window.webContents.send('agent:tool', id, call);
+    return true;
+  },
+});
+let agentServer: AgentMcpServer | undefined;
+let agentHost: AgentHost | undefined;
 let isSyncFlushed = false;
 let isChanging = false;
 let isWindowLoaded = false;
@@ -107,6 +126,10 @@ function sendJournaling(event: JournalingEvent, data: unknown): void {
   window?.webContents.send('journaling:event', event, data);
 }
 
+function sendAgent<E extends keyof AgentEvents>(event: E, data: AgentEvents[E]): void {
+  window?.webContents.send('agent:event', event, data);
+}
+
 function sendUpdate(state: UpdateState): void {
   window?.webContents.send('updates:event', 'state', state);
 }
@@ -117,8 +140,8 @@ async function confirmRestart(version: string): Promise<boolean> {
     buttons: ['Restart now', 'Later'],
     defaultId: 0,
     cancelId: 1,
-    message: `Restart to install OpenTerm5 ${version}?`,
-    detail: 'The trade copier, signal API and equity guards stop while OpenTerm5 restarts, and run again once it opens. If you choose Later, the update installs when you quit.',
+    message: `Restart to install OpenTerm ${version}?`,
+    detail: 'The trade copier, signal API and equity guards stop while OpenTerm restarts, and run again once it opens. If you choose Later, the update installs when you quit.',
   };
   const { response } = window ? await dialog.showMessageBox(window, options) : await dialog.showMessageBox(options);
   return response === 0;
@@ -199,6 +222,22 @@ function sendSync(view: SyncView): void {
   window?.webContents.send('sync:event', 'view', view);
 }
 
+// Experimental and off unless OPENTERM_AGENT_MCP=1: MCP clients such as Claude Code drive the charts.
+async function startAgentServer(): Promise<void> {
+  if (process.env.OPENTERM_AGENT_MCP !== '1') return;
+  const port = Number(process.env.OPENTERM_AGENT_MCP_PORT) || agentMcpDefaultPort;
+  try {
+    const config = await loadAgentMcpConfig(path.join(app.getPath('userData'), 'agent-mcp.json'), port);
+    agentServer = new AgentMcpServer({ token: config.token, version: app.getVersion(), call: callAgentTool });
+    await agentServer.listen(config.port);
+    journal(`AI agent server listening on http://127.0.0.1:${config.port}/mcp`, 'Agent');
+    console.log(`OpenTerm agent server is up. Connect Claude Code with:\n${claudeAddCommand(config)}`);
+  } catch (error) {
+    agentServer = undefined;
+    journal(`The AI agent server could not start: ${(error as Error).message}`, 'Agent');
+  }
+}
+
 function journal(message: string, source = 'Terminal'): void {
   const entry: JournalEntry = { time: Date.now(), source, message };
   send('journal', entry);
@@ -251,12 +290,13 @@ function createWindow(): void {
     ...windowBounds.options(workAreas, minimumSize),
     minWidth: minimumSize.width,
     minHeight: minimumSize.height,
-    title: 'OpenTerm5',
+    title: 'OpenTerm',
     show: false,
     // macOS takes the icon from the app bundle; Linux and Windows need it on the window.
     ...windowIcon(),
     // On macOS the window controls sit inside the app bar, centred on it, and the bar doubles as the drag region.
-    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: windowButtonPosition(zoom.zoomFactor) } : {}),
+    // Linux and Windows get no title bar at all: the app draws the three window buttons itself.
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: windowButtonPosition(zoom.zoomFactor) } : { frame: false }),
     backgroundColor: '#1e1f22',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -281,6 +321,10 @@ function createWindow(): void {
   window.on('enter-html-full-screen', sendFullScreen);
   window.on('leave-html-full-screen', sendFullScreen);
   window.webContents.on('did-finish-load', sendFullScreen);
+  const sendMaximised = () => send('maximised', !!window?.isMaximized());
+  window.on('maximize', sendMaximised);
+  window.on('unmaximize', sendMaximised);
+  window.webContents.on('did-finish-load', sendMaximised);
   // The renderer draws its own trading menus; text fields and selected text get the native edit menu.
   window.webContents.on('context-menu', (_event, params) => {
     if (!params.isEditable && !params.selectionText.trim()) return;
@@ -293,6 +337,7 @@ function createWindow(): void {
   window.webContents.on('did-start-loading', () => {
     closePopouts();
     syncSources.setReady(false);
+    agentBridge.setReady(false);
   });
   // Edits not yet synced are pushed while the window can still be asked for them.
   window.on('close', (event) => {
@@ -303,6 +348,7 @@ function createWindow(): void {
   });
   window.on('closed', () => {
     syncSources.setReady(false);
+    agentBridge.setReady(false);
     closePopouts();
     window = undefined;
     if (process.platform !== 'darwin') app.quit();
@@ -315,7 +361,7 @@ function createWindow(): void {
         overrideBrowserWindowOptions: {
           minWidth: 280,
           minHeight: 180,
-          title: 'OpenTerm5',
+          title: 'OpenTerm',
           ...windowIcon(),
           // No title bar: Lite shows its strip only at the top edge, Full's toolbar moves the window.
           frame: false,
@@ -359,6 +405,19 @@ function installMenu(): void {
 
 let brokerDirectory: BrokerDirectory | undefined;
 function brokers(): BrokerDirectory { return brokerDirectory ??= new BrokerDirectory(app.getPath('userData'), browserFetch); }
+
+let barArchive: BarArchive | undefined;
+function archive(): BarArchive {
+  return barArchive ??= new BarArchive({
+    dir: path.join(app.getPath('userData'), 'bar-archive'),
+    send: (status) => send('archive', status),
+    journal: (message) => journal(message, 'History'),
+    request: async (method, params) => {
+      await settledConnection();
+      return direct.request(method, params);
+    },
+  });
+}
 
 function accountProfiles() { return (accounts?.list() ?? []).map((profile) => ({ ...profile, isActive: profile.id === activeAccount })); }
 
@@ -637,6 +696,7 @@ ipcMain.handle('terminal:request', async (_event, method: TerminalMethod, params
     if (method === 'feeds.bars') return { result: await hyperliquid.bars(params as TerminalMethods['feeds.bars'][0]) };
     if (method === 'feeds.subscribe') return { result: await hyperliquid.subscribe(params as TerminalMethods['feeds.subscribe'][0]) };
     if (method === 'feeds.unsubscribe') return { result: hyperliquid.unsubscribe(params as TerminalMethods['feeds.unsubscribe'][0]) };
+    if (method.startsWith('archive.')) return { result: await archive().handle(method, params) };
     if (method === 'order.send' && isChanging) throw new Error('Account connection is changing. Send the order again after login completes.');
     await settledConnection();
     if (method === 'order.send') {
@@ -683,6 +743,18 @@ ipcMain.on('sync:source-ready', (event) => {
   sync?.windowLoaded();
 });
 ipcMain.on('sync:source-reply', (event, id: unknown, reply: unknown) => { if (isMainWindow(event.sender) && typeof id === 'number') syncSources.receive(id, reply); });
+ipcMain.handle('agent:request', async (event, method: AgentMethod, params: unknown) => {
+  // Keys and agents are configured from the main window only.
+  if (!isMainWindow(event.sender)) return { error: { code: 0, message: 'Not allowed.' } };
+  try {
+    if (!agentHost) throw new Error('The AI agent is still starting');
+    return { result: await agentHost.handle(method, params as never) };
+  } catch (error) {
+    return { error: { code: 0, message: (error as Error).message } };
+  }
+});
+ipcMain.on('agent:tool-ready', (event) => { if (isMainWindow(event.sender)) agentBridge.setReady(true); });
+ipcMain.on('agent:tool-reply', (event, id: unknown, reply: unknown) => { if (isMainWindow(event.sender) && typeof id === 'number') agentBridge.receive(id, reply); });
 ipcMain.on('sync:changed', (event) => { if (isMainWindow(event.sender)) sync?.noteLocalChange(); });
 ipcMain.handle('updates:request', async (_event, method: UpdateMethod, params: unknown) => {
   try {
@@ -694,6 +766,17 @@ ipcMain.handle('updates:request', async (_event, method: UpdateMethod, params: u
 });
 ipcMain.handle('settings:get', () => settings);
 ipcMain.handle('zoom:step', (_event, step: unknown) => isZoomStep(step) ? zoom.step(step) : 1);
+ipcMain.handle('window:action', (event, action: unknown) => {
+  // Only the main window has these buttons, and only it may ask.
+  if (!window || event.sender !== window.webContents) return;
+  if (action === 'minimise') window.minimize();
+  else if (action === 'close') window.close();
+  else if (action === 'maximise') {
+    if (window.isFullScreen()) window.setFullScreen(false);
+    else if (window.isMaximized()) window.unmaximize();
+    else window.maximize();
+  }
+});
 ipcMain.handle('settings:save', async (_event, next: ConnectionSettings) => changeConnection(async () => {
   await saveSettings(next);
   settings = await loadSettings();
@@ -780,17 +863,35 @@ if (!app.requestSingleInstanceLock()) {
       liveAccounts,
       releaseAccounts,
       chooseFile: async (mode) => {
-        const filters = [{ name: 'OpenTerm5 sync file', extensions: [SYNC_FILE_EXTENSION] }];
+        const filters = [{ name: 'OpenTerm sync file', extensions: [SYNC_FILE_EXTENSION] }];
         if (mode === 'open') {
           const result = window ? await dialog.showOpenDialog(window, { title: 'Open sync file', filters, properties: ['openFile'] }) : null;
           return result && !result.canceled ? result.filePaths[0] ?? null : null;
         }
-        const result = window ? await dialog.showSaveDialog(window, { title: 'Create sync file', defaultPath: `OpenTerm5.${SYNC_FILE_EXTENSION}`, filters }) : null;
+        const result = window ? await dialog.showSaveDialog(window, { title: 'Create sync file', defaultPath: `OpenTerm.${SYNC_FILE_EXTENSION}`, filters }) : null;
         return result && !result.canceled ? result.filePath ?? null : null;
       },
     });
     await sync.init();
     pool.on('state', () => sync?.presenceChanged());
+    // Made before the window, which asks for the agent's state as soon as it loads (the login and
+    // automation below can take a while). Its own in-memory session: no cookie from any other site
+    // rides along to the model provider.
+    const agentSession = session.fromPartition('agent');
+    agentHost = new AgentHost({
+      file: path.join(app.getPath('userData'), 'agent.json'),
+      workDir: path.join(app.getPath('userData'), 'agent-workspace'),
+      version: app.getVersion(),
+      bridge: { command: process.execPath, script: path.join(__dirname, 'agent-mcp-stdio.js'), env: { ELECTRON_RUN_AS_NODE: '1' } },
+      fetch: (url, init) => agentSession.fetch(url, init),
+      cipher: secretCipher,
+      send: sendAgent,
+      journal: (message) => journal(message, 'Agent'),
+      callTool: callAgentTool,
+      openExternal: (url) => shell.openExternal(url),
+    });
+    // Not awaited: the window opens meanwhile, and requests wait for it inside the host.
+    void agentHost.init();
     const recent = accounts?.list()[0];
     const automatic = recent?.isPasswordSaved && recent.hasPassword && (recent.platform !== 'mt5' || recent.webEndpoint === settings.webEndpoint) ? recent : undefined;
     // Announced before the window loads and before the endpoint connects, so the window never looks logged out meanwhile.
@@ -821,6 +922,7 @@ if (!app.requestSingleInstanceLock()) {
       onSecretsSaved: () => sync?.noteLocalChange(),
     });
     await automation.init();
+    archive().startTopUps();
     // Squirrel.Mac only installs signed builds, so macOS checks and links to the release page.
     const isMac = process.platform === 'darwin';
     updates = new UpdateService({
@@ -834,6 +936,7 @@ if (!app.requestSingleInstanceLock()) {
       confirmRestart,
     });
     await updates.init();
+    await startAgentServer();
     // Leaving a computer pushes its edits, and sitting down at one catches it up.
     powerMonitor.on('suspend', () => sync?.wake());
     powerMonitor.on('lock-screen', () => sync?.wake());
@@ -858,6 +961,9 @@ app.on('before-quit', (event) => {
     return;
   }
   updates?.shutdown();
+  barArchive?.stopTopUps();
+  void agentServer?.close();
+  agentHost?.shutdown();
   sync?.shutdown();
   void automation?.shutdown();
   journaling?.shutdown();

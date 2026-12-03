@@ -299,6 +299,7 @@ export class AutomationHost {
       case 'copier.resetProtection': this.copier.resetProtection((params as AutomationMethods['copier.resetProtection'][0]).followerId); return true;
       case 'copier.exportAudit': return this.exportAudit((params as AutomationMethods['copier.exportAudit'][0]).copierId);
       case 'news.view': return this.news.view();
+      case 'news.week': return await this.news.week();
       case 'news.refresh': await this.news.refresh(); return this.news.view();
       case 'copier.symbols': {
         const { accountId } = params as AutomationMethods['copier.symbols'][0];
@@ -344,7 +345,7 @@ export class AutomationHost {
         const target = params as NotificationTarget;
         const problem = validateTarget(target);
         if (problem) throw new Error(problem);
-        return this.notifier.send(target, 'signal', 'OpenTerm5 test', 'Notifications from OpenTerm5 will arrive here.');
+        return this.notifier.send(target, 'signal', 'OpenTerm test', 'Notifications from OpenTerm will arrive here.');
       }
     }
   }

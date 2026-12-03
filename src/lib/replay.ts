@@ -28,7 +28,7 @@ function stopTimer(): void {
 
 function restartTimer(): void {
   stopTimer();
-  const speed = replaySpeeds.find((candidate) => candidate.key === workspace.get().replaySpeed) ?? replaySpeeds[4];
+  const speed = replaySpeeds.find((candidate) => candidate.key === workspace.get().replaySpeed) ?? replaySpeeds.find((candidate) => candidate.key === '1x')!;
   if (current()?.isPlaying) timer = setInterval(stepReplay, speed.delay);
 }
 
@@ -125,9 +125,10 @@ export function stepReplay(): void {
   apply();
 }
 
-// Starts the clock at `time` without a pick, as a backtest does. A replay picks among loaded bars,
-// so each chart first pages in history back to that time; a chart without data that far back
-// starts the clock at its first bar. Resolves with the time the clock starts at.
+// Starts the clock at `time` without a pick, as a backtest does. Each chart enters the replay at
+// that time first, so it pages history back to it as a replay may (deeper than a chart outside one,
+// from the bar archive where it reaches), showing nothing after it meanwhile; a chart without data
+// that far back starts the clock at its first bar. Resolves with the time the clock starts at.
 export async function replayFrom(time: number, limit: number | null = null, purpose: ReplayPurpose = 'replay', chartId?: string): Promise<number | null> {
   const state = workspace.get();
   const tab = chartId ? tabOfChart(state, chartId) : activeTab(state);
@@ -135,7 +136,11 @@ export async function replayFrom(time: number, limit: number | null = null, purp
   exitReplay();
   const chartIds = participants(state, tab, null, chartId, purpose);
   const loaded = chartIds.map((id) => chartInstance(id)).filter((engine): engine is MeridianChart => !!engine);
-  await Promise.all(loaded.map((engine) => engine.loadHistoryTo(time)));
+  await Promise.all(loaded.map(async (engine) => {
+    await engine.ready();
+    engine.setReplay({ time, step: null, isMarked: purpose === 'replay' });
+    await engine.loadHistoryTo(time);
+  }));
   replay.set({ session: { tabId: tab.id, purpose, time: null, notice: null, chartIds, isPlaying: false, isFinished: false, isSelecting: false, chosenInterval: null, limit } });
   pickReplayStart(time);
   return current()?.time ?? null;
@@ -194,9 +199,11 @@ export function isReplaySelecting(tabId: string): boolean {
   return !!session?.isSelecting && session.tabId === tabId;
 }
 
-// A chart that loaded (first mount, or a new symbol or timeframe) joins the replay at its time.
-// Without data that far back it goes live, as TradingView drops such charts.
-export function followReplay(chartId: string): void {
+// A chart that loaded (first mount, or a new symbol or timeframe) joins the replay at its time and
+// pages its history back to it. Without data that far back a replay leaves it live, as TradingView
+// drops such charts; a backtest keeps it, empty until the clock reaches its first bar, since a live
+// chart would show what has not happened yet.
+export async function followReplay(chartId: string): Promise<void> {
   const session = current();
   const engine = chartInstance(chartId);
   const state = workspace.get();
@@ -206,16 +213,30 @@ export function followReplay(chartId: string): void {
   if (session.isSelecting) engine.selectReplayStart();
   if (session.time === null) return;
   apply();
+  const time = session.time;
+  await engine.loadHistoryTo(time);
+  const now = current();
+  if (!now || now.tabId !== session.tabId || !now.chartIds.includes(chartId) || chartInstance(chartId) !== engine) return;
   const earliest = engine.earliestReplayTime();
-  if (earliest !== null && earliest > session.time) {
-    engine.setReplay(null);
-    const symbol = state.charts.find((chart) => chart.id === chartId)?.symbol ?? 'A chart';
-    update({ chartIds: current()!.chartIds.filter((id) => id !== chartId), notice: `${symbol} has no bars that far back, so it stays live.` });
+  if (earliest === null || earliest <= time) return;
+  const chart = workspace.get().charts.find((candidate) => candidate.id === chartId);
+  const name = chart ? `${chart.symbol} ${chart.timeframe}` : 'A chart';
+  if (now.purpose === 'backtest') {
+    update({ notice: `${name} has no bars that far back; it stays empty until the clock reaches its first bar.` });
+    return;
   }
+  engine.setReplay(null);
+  update({ chartIds: now.chartIds.filter((id) => id !== chartId), notice: `${name} has no bars that far back, so it stays live.` });
 }
 
+// A chart that joins a running replay (a layout grew, or it was remounted) enters it before its first
+// bars arrive, so it never shows what came after the clock.
 export function attachReplay(chartId: string, engine: MeridianChart): () => void {
   engine.setReplayHosted(true);
+  const session = current();
+  const state = workspace.get();
+  const tab = state.tabs.find((candidate) => candidate.id === session?.tabId);
+  if (session?.time != null && tab && participants(state, tab, session).includes(chartId)) engine.setReplay({ time: session.time, step: null, isMarked: session.purpose === 'replay' });
   const unsubscribers = [
     engine.onReplayRequest((request) => {
       if (request === 'start') startReplay(chartId);

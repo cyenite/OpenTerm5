@@ -17,7 +17,7 @@ test('links of another shape are not connect links', () => {
 });
 
 test('the link is found among command-line arguments', () => {
-  assert.equal(findConnectLink(['/opt/OpenTerm5/openterm5', '--no-sandbox', 'openterm5://journaling/connect?code=ABCD-EFGH&platform=https://tradescribe.io']), 'openterm5://journaling/connect?code=ABCD-EFGH&platform=https://tradescribe.io');
+  assert.equal(findConnectLink(['/opt/OpenTerm/openterm5', '--no-sandbox', 'openterm5://journaling/connect?code=ABCD-EFGH&platform=https://tradescribe.io']), 'openterm5://journaling/connect?code=ABCD-EFGH&platform=https://tradescribe.io');
   assert.equal(findConnectLink(['electron', '.']), null);
 });
 

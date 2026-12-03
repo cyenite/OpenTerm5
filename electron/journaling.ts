@@ -125,7 +125,7 @@ export class JournalingService {
       this.isReconnectNeeded = true;
       this.error = this.stored.credentials
         ? 'The saved journaling connection could not be read. Reconnect to keep syncing.'
-        : 'This system has no keychain OpenTerm5 can use, so the journaling connection ended when OpenTerm5 closed. Reconnect to keep syncing.';
+        : 'This system has no keychain OpenTerm can use, so the journaling connection ended when OpenTerm closed. Reconnect to keep syncing.';
       this.stored = { ...this.stored, credentials: null };
     }
     await this.persist();
@@ -328,7 +328,7 @@ export class JournalingService {
   }
 
   private async connect(): Promise<JournalingView> {
-    if (this.loopback) throw new Error('OpenTerm5 is already waiting for you to allow it in your browser.');
+    if (this.loopback) throw new Error('OpenTerm is already waiting for you to allow it in your browser.');
     const pkce = createPkce();
     const state = createState();
     const loopback = await startLoopback(state);
@@ -392,7 +392,7 @@ export class JournalingService {
     if (this.credentials) {
       try { await this.client().request({ method: 'DELETE', path: '/keys/current' }); }
       catch (error) {
-        if (!(error instanceof JournalingApiError && error.status === 401)) this.deps.journal(`The journaling key could not be revoked (${(error as Error).message}). Revoke "OpenTerm5 on ${this.deps.deviceName}" on Tradescribe's API page.`);
+        if (!(error instanceof JournalingApiError && error.status === 401)) this.deps.journal(`The journaling key could not be revoked (${(error as Error).message}). Revoke "OpenTerm on ${this.deps.deviceName}" on Tradescribe's API page.`);
       }
     }
     clearTimeout(this.retryTimer);

@@ -76,7 +76,7 @@ test('downloads an update in the background but never restarts on its own', asyn
   assert.equal(updater.installs, 0);
   assert.equal(updater.autoInstallOnAppQuit, true);
   assert.ok(journal.some((line) => line.includes('Restart to update')));
-  assert.deepEqual(journal.filter((line) => line.startsWith('Downloading')), ['Downloading OpenTerm5 0.6.0: 25%.', 'Downloading OpenTerm5 0.6.0: 50%.']);
+  assert.deepEqual(journal.filter((line) => line.startsWith('Downloading')), ['Downloading OpenTerm 0.6.0: 25%.', 'Downloading OpenTerm 0.6.0: 50%.']);
   service.shutdown();
 });
 

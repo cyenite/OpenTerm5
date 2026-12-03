@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { defaultPlatformUrl, parsePlatformUrl } from '../../../shared/journaling';
+import { confirmAction } from '../../lib/confirm';
 import { journaling, journalingStore } from '../../lib/journaling';
 import { useStore } from '../../lib/store';
 
@@ -24,7 +25,13 @@ export function JournalingPlatformField() {
     catch (reason) { setError((reason as Error).message); return; }
     if (next === saved) { setUrl(saved); return; }
     const isLinked = view?.isConnected || view?.isReconnectNeeded;
-    if (isLinked && !window.confirm(`Change the journaling platform to ${next}? Journaling disconnects from ${saved} and you connect again on the new platform.`)) return;
+    if (isLinked && !await confirmAction({
+      title: 'Change the journaling platform?',
+      body: `Journaling disconnects from ${saved} and you connect again on ${next}.`,
+      keepLabel: `Keep ${saved}`,
+      goLabel: 'Change and disconnect',
+      isDanger: true,
+    })) return;
     setIsSaving(true);
     try {
       journalingStore.set({ view: await journaling.request('journaling.setPlatform', { url: next }) });
@@ -34,18 +41,17 @@ export function JournalingPlatformField() {
   };
 
   return (
-    <section className="journal-options" aria-label="Journaling">
-      <label className="field">
-        <span>Journaling platform</span>
-        <input value={url} spellCheck={false} placeholder={defaultPlatformUrl} onChange={(event) => setUrl(event.target.value)} />
-      </label>
-      <p className="is-muted">Where Journaling sends your trades. Change it only if you host Tradescribe yourself; plain http works for localhost.</p>
-      {error && <p role="alert" className="is-loss">{error}</p>}
-      {message && <p role="status" className="is-muted">{message}</p>}
-      <div className="dialog-actions">
-        {url !== defaultPlatformUrl && <button type="button" onClick={() => setUrl(defaultPlatformUrl)}>Use {defaultPlatformUrl}</button>}
-        <button type="button" aria-disabled={!isChanged || isSaving} onClick={save}>Save platform</button>
+    <form className="card st-pad" aria-label="Journaling platform" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+      <div className="st-ttl">Journaling platform</div>
+      <label className="st-lab" htmlFor="journaling-platform">Platform address</label>
+      <input id="journaling-platform" className="st-inp plain is-mono" value={url} spellCheck={false} autoComplete="off" placeholder={defaultPlatformUrl} onChange={(event) => { setUrl(event.target.value); setError(null); setMessage(null); }} />
+      <p className="st-hint">Where Journaling sends your trades. Change it only if you host Tradescribe yourself; plain http works for localhost.</p>
+      {error && <p role="alert" className="st-ban is-bad">{error}</p>}
+      {message && <p role="status" className="st-hint" style={{ color: 'var(--label)' }}>{message}</p>}
+      <div className="st-row">
+        {url !== defaultPlatformUrl && <button type="button" className="pill st-btn tap" onClick={() => { setUrl(defaultPlatformUrl); setError(null); setMessage(null); }}>Use {defaultPlatformUrl}</button>}
+        <button type="submit" className="pill st-btn tap" aria-disabled={!isChanged || isSaving}>Save platform</button>
       </div>
-    </section>
+    </form>
   );
 }

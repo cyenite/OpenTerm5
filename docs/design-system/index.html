@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenTerm design system</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<style>
+html,body{margin:0}
+body{min-height:100vh}
+main{max-width:1000px;margin:0 auto;padding:20px 20px 60px}
+.bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 20px;background:var(--solid);box-shadow:inset 0 -1px 0 var(--sep)}
+.bar h1{flex:1;min-width:200px;margin:0;font-size:17px;font-weight:700;letter-spacing:-0.015em}
+.bar label{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--label2)}
+.bar select{height:28px;padding:0 8px;border:0;border-radius:8px;background:var(--fill);color:var(--label);font:inherit;font-weight:500}
+main .h2{margin:28px 0 10px}
+main .card{margin:0 0 12px;overflow:hidden}
+main .card header{display:flex;align-items:center;gap:10px;padding:9px 14px;font-weight:600}
+main .card header span{flex:1}
+main .card header a{font-size:11.5px;color:var(--label2)}
+main .card header a:hover{color:var(--label)}
+main .card iframe{display:block;width:100%;border:0}
+</style>
+</head>
+<body class="a5">
+<div class="bar">
+<h1>OpenTerm design system</h1>
+<label>Theme<select data-choice="theme"><option value="dark">Meridian Dark</option><option value="midnight">Midnight</option><option value="tokyo">Tokyo Night</option><option value="nord">Nord</option><option value="mocha">Catppuccin</option><option value="contrast">High contrast</option><option value="light">Meridian Light</option><option value="paper">Paper</option></select></label>
+<label>Candles<select data-choice="up"><option value="green">Green / red</option><option value="blue">Blue / red</option><option value="safe">Blue / orange</option></select></label>
+<label>Corners<select data-choice="corners"><option value="round">Rounded</option><option value="sharp">Sharp</option><option value="soft">Soft</option></select></label>
+<label>Panels<select data-choice="glass"><option value="glass">Glass</option><option value="solid">Solid</option></select></label>
+</div>
+<main>
+<p style="margin:0;max-width:65ch;color:var(--label2)">Every component, drawn from <code>tokens.css</code> and <code>components.css</code>. The controls above set the same attributes the app would set on its root element.</p>
+<h2 class="h2">Surfaces</h2>
+<section class="card">
+<header><span>Callout</span><a href="components/Callout/README.md">Guidelines</a></header>
+<iframe title="Callout preview" data-src="components/Callout/preview.html" height="250" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Card</span><a href="components/Card/README.md">Guidelines</a></header>
+<iframe title="Card preview" data-src="components/Card/preview.html" height="170" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Glass Panel</span><a href="components/GlassPanel/README.md">Guidelines</a></header>
+<iframe title="Glass Panel preview" data-src="components/GlassPanel/preview.html" height="250" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Menu</span><a href="components/Menu/README.md">Guidelines</a></header>
+<iframe title="Menu preview" data-src="components/Menu/preview.html" height="230" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Resize Handle</span><a href="components/ResizeHandle/README.md">Guidelines</a></header>
+<iframe title="Resize Handle preview" data-src="components/ResizeHandle/preview.html" height="260" loading="lazy"></iframe>
+</section>
+<h2 class="h2">Navigation</h2>
+<section class="card">
+<header><span>Step Trail</span><a href="components/StepTrail/README.md">Guidelines</a></header>
+<iframe title="Step Trail preview" data-src="components/StepTrail/preview.html" height="150" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Workspace Menu</span><a href="components/WorkspaceMenu/README.md">Guidelines</a></header>
+<iframe title="Workspace Menu preview" data-src="components/WorkspaceMenu/preview.html" height="470" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Workspace Tabs</span><a href="components/WorkspaceTabs/README.md">Guidelines</a></header>
+<iframe title="Workspace Tabs preview" data-src="components/WorkspaceTabs/preview.html" height="150" loading="lazy"></iframe>
+</section>
+<h2 class="h2">Actions</h2>
+<section class="card">
+<header><span>Button</span><a href="components/Button/README.md">Guidelines</a></header>
+<iframe title="Button preview" data-src="components/Button/preview.html" height="100" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Chip</span><a href="components/Chip/README.md">Guidelines</a></header>
+<iframe title="Chip preview" data-src="components/Chip/preview.html" height="90" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Pill</span><a href="components/Pill/README.md">Guidelines</a></header>
+<iframe title="Pill preview" data-src="components/Pill/preview.html" height="90" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Toolbar Button</span><a href="components/ToolbarButton/README.md">Guidelines</a></header>
+<iframe title="Toolbar Button preview" data-src="components/ToolbarButton/preview.html" height="90" loading="lazy"></iframe>
+</section>
+<h2 class="h2">Selection</h2>
+<section class="card">
+<header><span>List Options</span><a href="components/ListOptions/README.md">Guidelines</a></header>
+<iframe title="List Options preview" data-src="components/ListOptions/preview.html" height="380" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Radio Option</span><a href="components/RadioOption/README.md">Guidelines</a></header>
+<iframe title="Radio Option preview" data-src="components/RadioOption/preview.html" height="160" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Row</span><a href="components/Row/README.md">Guidelines</a></header>
+<iframe title="Row preview" data-src="components/Row/preview.html" height="170" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Segmented Control</span><a href="components/SegmentedControl/README.md">Guidelines</a></header>
+<iframe title="Segmented Control preview" data-src="components/SegmentedControl/preview.html" height="100" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Switch</span><a href="components/Switch/README.md">Guidelines</a></header>
+<iframe title="Switch preview" data-src="components/Switch/preview.html" height="170" loading="lazy"></iframe>
+</section>
+<h2 class="h2">Input</h2>
+<section class="card">
+<header><span>Composer</span><a href="components/Composer/README.md">Guidelines</a></header>
+<iframe title="Composer preview" data-src="components/Composer/preview.html" height="160" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Field</span><a href="components/Field/README.md">Guidelines</a></header>
+<iframe title="Field preview" data-src="components/Field/preview.html" height="200" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Hue Slider</span><a href="components/HueSlider/README.md">Guidelines</a></header>
+<iframe title="Hue Slider preview" data-src="components/HueSlider/preview.html" height="100" loading="lazy"></iframe>
+</section>
+<h2 class="h2">Data</h2>
+<section class="card">
+<header><span>Kbd</span><a href="components/Kbd/README.md">Guidelines</a></header>
+<iframe title="Kbd preview" data-src="components/Kbd/preview.html" height="80" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Key Value</span><a href="components/KeyValue/README.md">Guidelines</a></header>
+<iframe title="Key Value preview" data-src="components/KeyValue/preview.html" height="152" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Progress</span><a href="components/Progress/README.md">Guidelines</a></header>
+<iframe title="Progress preview" data-src="components/Progress/preview.html" height="90" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Secret Code</span><a href="components/SecretCode/README.md">Guidelines</a></header>
+<iframe title="Secret Code preview" data-src="components/SecretCode/preview.html" height="260" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Stat</span><a href="components/Stat/README.md">Guidelines</a></header>
+<iframe title="Stat preview" data-src="components/Stat/preview.html" height="100" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Tag</span><a href="components/Tag/README.md">Guidelines</a></header>
+<iframe title="Tag preview" data-src="components/Tag/preview.html" height="90" loading="lazy"></iframe>
+</section>
+<h2 class="h2">Chart</h2>
+<section class="card">
+<header><span>Candles</span><a href="components/Candles/README.md">Guidelines</a></header>
+<iframe title="Candles preview" data-src="components/Candles/preview.html" height="230" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Chart Cell</span><a href="components/ChartCell/README.md">Guidelines</a></header>
+<iframe title="Chart Cell preview" data-src="components/ChartCell/preview.html" height="320" loading="lazy"></iframe>
+</section>
+<h2 class="h2">Trading</h2>
+<section class="card">
+<header><span>Account Cover</span><a href="components/AccountCover/README.md">Guidelines</a></header>
+<iframe title="Account Cover preview" data-src="components/AccountCover/preview.html" height="330" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Confirm Dialog</span><a href="components/ConfirmDialog/README.md">Guidelines</a></header>
+<iframe title="Confirm Dialog preview" data-src="components/ConfirmDialog/preview.html" height="400" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Leverage Field</span><a href="components/LeverageField/README.md">Guidelines</a></header>
+<iframe title="Leverage Field preview" data-src="components/LeverageField/preview.html" height="330" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Order Result</span><a href="components/OrderResult/README.md">Guidelines</a></header>
+<iframe title="Order Result preview" data-src="components/OrderResult/preview.html" height="330" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Outcome Banner</span><a href="components/OutcomeBanner/README.md">Guidelines</a></header>
+<iframe title="Outcome Banner preview" data-src="components/OutcomeBanner/preview.html" height="200" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Trade Activity</span><a href="components/TradeActivity/README.md">Guidelines</a></header>
+<iframe title="Trade Activity preview" data-src="components/TradeActivity/preview.html" height="140" loading="lazy"></iframe>
+</section>
+<h2 class="h2">Agent</h2>
+<section class="card">
+<header><span>Agent Card</span><a href="components/AgentCard/README.md">Guidelines</a></header>
+<iframe title="Agent Card preview" data-src="components/AgentCard/preview.html" height="470" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Orb</span><a href="components/Orb/README.md">Guidelines</a></header>
+<iframe title="Orb preview" data-src="components/Orb/preview.html" height="90" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Run Bar</span><a href="components/RunBar/README.md">Guidelines</a></header>
+<iframe title="Run Bar preview" data-src="components/RunBar/preview.html" height="230" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Step List</span><a href="components/StepList/README.md">Guidelines</a></header>
+<iframe title="Step List preview" data-src="components/StepList/preview.html" height="200" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Suggestion Tiles</span><a href="components/SuggestionTiles/README.md">Guidelines</a></header>
+<iframe title="Suggestion Tiles preview" data-src="components/SuggestionTiles/preview.html" height="250" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Thinking Block</span><a href="components/ThinkingBlock/README.md">Guidelines</a></header>
+<iframe title="Thinking Block preview" data-src="components/ThinkingBlock/preview.html" height="180" loading="lazy"></iframe>
+</section>
+<section class="card">
+<header><span>Wake Tags</span><a href="components/WakeTags/README.md">Guidelines</a></header>
+<iframe title="Wake Tags preview" data-src="components/WakeTags/preview.html" height="100" loading="lazy"></iframe>
+</section>
+<h2 class="h2">Theming</h2>
+<section class="card">
+<header><span>Theme Tile</span><a href="components/ThemeTile/README.md">Guidelines</a></header>
+<iframe title="Theme Tile preview" data-src="components/ThemeTile/preview.html" height="180" loading="lazy"></iframe>
+</section>
+</main>
+<script>
+const frames = [...document.querySelectorAll('iframe')];
+const choices = [...document.querySelectorAll('[data-choice]')];
+const apply = () => {
+  const picked = new URLSearchParams(choices.map((choice) => [choice.dataset.choice, choice.value]));
+  for (const [name, value] of picked) document.documentElement.setAttribute(`data-${name}`, value);
+  for (const frame of frames) frame.src = `${frame.dataset.src}#${picked}`;
+};
+for (const choice of choices) choice.addEventListener('change', apply);
+apply();
+</script>
+</body>
+</html>

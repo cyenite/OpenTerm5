@@ -60,7 +60,7 @@ function parseJson(content: Buffer, what: string): Record<string, unknown> {
 export function parseFormat(content: Buffer, repoId: number): SyncFormat {
   const value = parseJson(content, FORMAT_PATH);
   if (value.format !== FORMAT_NAME || !Number.isSafeInteger(value.version) || !isText(value.createdAt, 64)) throw new SyncSetupError(`The repository's ${FORMAT_PATH} is damaged.`);
-  if ((value.version as number) > FORMAT_VERSION) throw new SyncSetupError('This repository was set up by a newer OpenTerm5. Update to sync with it.');
+  if ((value.version as number) > FORMAT_VERSION) throw new SyncSetupError('This repository was set up by a newer OpenTerm. Update to sync with it.');
   if (value.repoId !== repoId) throw new SyncSetupError('This repository holds sync data copied from another repository. Choose an empty one.');
   return value as unknown as SyncFormat;
 }

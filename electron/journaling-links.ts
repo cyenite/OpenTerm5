@@ -36,7 +36,7 @@ export function checkConnectLink(input: string, configuredPlatform: string): Lin
   const link = parseConnectLink(input);
   if (!link) return { isAccepted: false, error: 'The connection link is not valid. Copy the code from Tradescribe and paste it on the Journaling page instead.' };
   if (!isSamePlatform(link.platform, configuredPlatform)) {
-    return { isAccepted: false, error: `This code is for ${link.platform}, but OpenTerm5 journals to ${new URL(configuredPlatform).origin}. Change the journaling platform under Tools > Options to use it.` };
+    return { isAccepted: false, error: `This code is for ${link.platform}, but OpenTerm journals to ${new URL(configuredPlatform).origin}. Change the journaling platform under Tools > Options to use it.` };
   }
   return { isAccepted: true, link };
 }

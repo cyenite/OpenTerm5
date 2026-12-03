@@ -12,7 +12,7 @@ import { focusChart, marketTabs, workspace } from '../../lib/workspace';
 import { BacktestTransport } from '../backtest/BacktestTransport';
 import { ChartLayout } from '../ChartWorkspace';
 import { ChartTypePicker, IndicatorsButton, SymbolPicker, TimeframePicker, ToolButton, ToolGroup } from '../Toolbar';
-import { Icon } from '../ui/Icon';
+import { Glyph } from '../ui/Glyph';
 import { SurfaceProvider, useSurface } from '../ui/Surface';
 import { DrawingRail } from './DrawingRail';
 import { LayoutPicker } from './LayoutPicker';
@@ -126,18 +126,10 @@ function TabHandle({ tab, title }: TabHandleProps) {
         event.dataTransfer.effectAllowed = 'move';
       }}
     >
-      <Icon name="grip" size={12} />
+      <Glyph name="drag" size={12} />
       <span>{title}</span>
     </div>
   );
-}
-
-interface ReturnButtonProps {
-  tabId: string;
-}
-
-function ReturnButton({ tabId }: ReturnButtonProps) {
-  return <ToolButton icon="dock" hint={{ title: 'Return to Main Window', description: 'Close this window and put the tab back in the main window.' }} onClick={() => dockTab(tabId)} />;
 }
 
 interface TabPopoutBarProps {
@@ -152,7 +144,7 @@ function TabPopoutBar({ tab, title }: TabPopoutBarProps) {
   const ui = useStore(chartUi, (state) => state.byId[chartId]);
   const engine = () => chartInstance(chartId);
   return (
-    <div className="toolbar chart-toolbar popout-toolbar" role="toolbar" aria-label="Chart">
+    <div className="tb chart-toolbar popout-toolbar" role="toolbar" aria-label="Chart">
       <TabHandle tab={tab} title={title} />
       <span className="toolbar-divider" />
       <SymbolPicker chartId={chartId} />
@@ -172,8 +164,8 @@ function TabPopoutBar({ tab, title }: TabPopoutBarProps) {
         <ToolButton icon="chartSettings" isDisabled={!ui} hint={{ title: 'Chart Settings' }} onClick={() => engine()?.openChartSettings()} />
       </ToolGroup>
       <div className="toolbar-spacer" />
-      <ToolButton icon="compress" hint={{ title: 'Lite Mode', description: 'Only the charts, for watching the price.' }} onClick={() => setPopoutMode(tab.id, 'lite')} />
-      <ReturnButton tabId={tab.id} />
+      <button type="button" className="pill tap popout-pill" title="Lite: only the charts, for watching the price" onClick={() => setPopoutMode(tab.id, 'lite')}>Lite</button>
+      <button type="button" className="pill tap popout-pill" title="Close this window and put the tab back in the main window" onClick={() => dockTab(tab.id)}>Return</button>
     </div>
   );
 }
@@ -183,7 +175,7 @@ interface LiteBarProps {
   title: string;
 }
 
-const barHeight = 26;
+const grabHeight = 26;
 // Below the strip too: on Windows the strip's drag area gets no pointer moves at all.
 const revealHeight = 40;
 const revealDelay = 150;
@@ -226,17 +218,13 @@ function LiteBar({ tab, title }: LiteBarProps) {
   // non-drag holes would make parts of the band refuse to move the window.
   return (
     <>
-      <div className="popout-lite-grab" style={{ height: barHeight }} title="Drag to move the window" />
+      <div className="popout-lite-grab" style={{ height: grabHeight }} title="Drag to move the window" />
+      {!isShown && <span className="popout-lite-nub" aria-hidden />}
       {isShown && (
-        <div className="popout-lite-bar" style={{ height: barHeight }}>
+        <div className="glass popout-lite-bar">
           <TabHandle tab={tab} title={title} />
-          <div className="popout-lite-move" />
-          <button type="button" className="popout-lite-button" title="Full mode: toolbar, drawing tools and trading panels" aria-label="Full mode" onClick={() => setPopoutMode(tab.id, 'full')}>
-            <Icon name="expand" size={13} />
-          </button>
-          <button type="button" className="popout-lite-button" title="Return to main window" aria-label="Return to main window" onClick={() => dockTab(tab.id)}>
-            <Icon name="dock" size={13} />
-          </button>
+          <button type="button" className="pill tap popout-pill" title="Full: toolbar, drawing tools and trading panels" onClick={() => setPopoutMode(tab.id, 'full')}>Full</button>
+          <button type="button" className="pill tap popout-pill" onClick={() => dockTab(tab.id)}>Return to the main window</button>
         </div>
       )}
     </>
@@ -275,7 +263,7 @@ function PopoutTab({ tab, title, mode }: PopoutTabProps) {
   return (
     <div className={`popout is-${mode}`} onMouseDownCapture={() => focusChart(tabActiveChartId(tab))}>
       {isFull && <TabPopoutBar tab={tab} title={title} />}
-      <div ref={body} className="chart-body">
+      <div ref={body} className={`chart-body${isFull ? ' has-rail' : ''}`}>
         {isFull && <DrawingRail overlay={body} />}
         <ChartLayout tabs={[tab]} tab={tab} isLite={!isFull} />
         {isFull && replayPurpose === 'backtest' && replayTabId === tab.id && <BacktestTransport />}
@@ -303,7 +291,7 @@ export function ChartPopouts() {
     const title = tabTitle(tab, charts);
     const count = visibleChartIds(tab).length;
     return (
-      <PopoutWindow key={popout.tabId} popout={popout} title={`${title}${count > 1 ? ` +${count - 1}` : ''} · OpenTerm5`}>
+      <PopoutWindow key={popout.tabId} popout={popout} title={`${title}${count > 1 ? ` +${count - 1}` : ''} · OpenTerm`}>
         <PopoutTab tab={tab} title={title} mode={popout.mode} />
       </PopoutWindow>
     );

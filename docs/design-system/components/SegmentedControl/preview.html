@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+<script src="../../preview.js"></script>
+<title>Segmented control</title>
+<style>
+html,body{margin:0}
+body{background:var(--bg)}
+.demo{box-sizing:border-box;position:relative;min-height:100px;padding:16px;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.note{font-size:11.5px;color:var(--label2)}
+
+</style>
+</head>
+<body>
+<div class="a5 demo"><div class="segs" role="group" aria-label="Mode" style="width:300px;height:30px">
+<span class="thumb" style="left:2px;width:calc((100% - 4px) / 3)"></span>
+<button class="tap seg is-on" aria-pressed="true">Trade</button><button class="tap seg" aria-pressed="false">Analysis</button><button class="tap seg" aria-pressed="false">Backtest</button>
+</div>
+<div class="segs" role="group" aria-label="Replay speed" style="height:28px"><span class="thumb" style="left:calc(2px + 40px);width:40px"></span><button class="tap seg" style="width:40px;flex:none;font-size:11.5px">10x</button><button class="tap seg is-on" style="width:40px;flex:none;font-size:11.5px">25x</button><button class="tap seg" style="width:40px;flex:none;font-size:11.5px">50x</button><button class="tap seg" style="width:40px;flex:none;font-size:11.5px">100x</button></div>
+</div>
+<script>
+document.querySelectorAll(".segs").forEach(function(g){var s=[].slice.call(g.querySelectorAll(".seg")),t=g.querySelector(".thumb");g.addEventListener("click",function(e){var b=e.target.closest(".seg");if(!b)return;var i=s.indexOf(b);s.forEach(function(x){x.classList.toggle("is-on",x===b)});t.style.left="calc(2px + "+i+" * (100% - 4px) / "+s.length+")"})});
+</script>
+</body>
+</html>

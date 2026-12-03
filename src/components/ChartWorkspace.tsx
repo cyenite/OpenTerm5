@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { animateLayout, useIsArranging } from '../lib/layout-motion';
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { isEquivalentDivider, layoutCells, layoutDividers, layoutOf, linkGroups, resizeLayout, type CellRect, type LayoutDivider, type SplitSizes } from '../lib/chart-layouts';
-import { tabActiveChartId, tabSizes, visibleChartIds, type ChartTab } from '../lib/chart-tabs';
+import { tabActiveChartId, tabSizes, visibleChartIds, workspaceColorOf, type ChartTab } from '../lib/chart-tabs';
 import { openContextMenu, openMenuAt } from '../lib/context-menu';
-import { isLinkGroupShown, linkGroupMenuItems, newLayoutMenuItems, tabTitle } from '../lib/layout-menu';
+import { isLinkGroupShown, linkGroupMenuItems, newLayoutMenuItems } from '../lib/layout-menu';
 import { dockedTabId, dockTab, isPoppedOut, popOutTab, popoutMenuItems, popoutModeOf, popouts, tabDragType, type Popout } from '../lib/popouts';
 import { setLayoutResizing } from '../lib/layout-sync';
 import { replay } from '../lib/replay';
 import { useStore } from '../lib/store';
-import { activeTab, closeTab, marketTabs, focusChart, focusTab, openChart, openTabCopy, resetTabSizes, setChartSymbol, setTabSizes, workspace, type ChartConfig } from '../lib/workspace';
-import type { MenuItem } from './MenuBar';
+import { activeTab, marketTabs, focusChart, focusTab, openChart, openTabCopy, resetTabSizes, setChartSymbol, setTabSizes, workspace, type ChartConfig } from '../lib/workspace';
+import { closeOtherWorkspaces, closeWorkspace, startWorkspace, workspaceName } from '../lib/workspaces';
+import { WorkspaceMenu } from './shell/WorkspaceMenu';
 import { ChartWindow } from './chart/ChartWindow';
 import { DrawingRail } from './chart/DrawingRail';
 import { LayoutIcon } from './chart/LayoutIcon';
@@ -18,16 +20,12 @@ import { Icon } from './ui/Icon';
 import { useSurface } from './ui/Surface';
 
 const symbolType = 'text/x-openterm-symbol';
-// Space between neighbouring charts; the divider's grab strip is wider than the gap it sits in.
-const gap = 4;
+// Charts touch: an extra chart is never a card. A hairline marks where two meet, and the divider's
+// grab strip sits over it.
+const gap = 0;
 const whole: CellRect = { top: 0, left: 0, width: 1, height: 1 };
 
 const hasSymbol = (event: DragEvent) => event.dataTransfer.types.includes(symbolType);
-
-const menuBelow = (event: ReactMouseEvent<HTMLElement>, items: readonly MenuItem[]) => {
-  const box = event.currentTarget.getBoundingClientRect();
-  openMenuAt(box.left, box.bottom + 4, items, event.currentTarget.ownerDocument.defaultView ?? window);
-};
 
 // Edges inside the layout give up half the gap each; edges on the workspace border stay flush.
 function cellStyle(rect: CellRect): CSSProperties {
@@ -58,7 +56,7 @@ interface ChartCellProps {
 // full size, hidden, as background charts always have.
 function ChartCell({ chart, rect, isLite, isActive, isOutlined, isLinkShown }: ChartCellProps) {
   const group = linkGroups.find((candidate) => candidate.key === chart.linkGroup);
-  const classes = ['chart-cell', !rect && 'is-background', isOutlined && 'is-active'].filter(Boolean).join(' ');
+  const classes = ['chart-cell', !rect && 'is-background', isOutlined && 'is-active', rect && rect.left < 1e-6 && 'is-left', rect && rect.top < 1e-6 && 'is-top'].filter(Boolean).join(' ');
   return (
     <div
       className={classes}
@@ -168,6 +166,16 @@ export function ChartLayout({ tabs, tab, isLite = false, children }: ChartLayout
   const isMultiChart = visible.length > 1;
   const isMaximizedShown = isMaximized && isMultiChart;
   const isLinkShown = !!tab && isLinkGroupShown(tab);
+  // A layout the person picks glides like one the agent arranges: the class is on in the very
+  // render that moves the cells, and the timer keeps it there while they travel.
+  const layoutKey = tab ? `${tab.layout}:${isMaximizedShown}` : '';
+  const shown = useRef({ tabId: tab?.id, layoutKey });
+  const isLayoutChange = !!tab && shown.current.tabId === tab.id && shown.current.layoutKey !== layoutKey;
+  useEffect(() => {
+    if (isLayoutChange && tab) animateLayout(tab.id);
+    shown.current = { tabId: tab?.id, layoutKey };
+  });
+  const isArranging = useIsArranging(tab?.id) || isLayoutChange;
   const mounted = new Set(tabs.flatMap(visibleChartIds));
   const dividers = tab && isMultiChart && !isMaximizedShown ? layoutDividers(tree, sizes) : [];
 
@@ -190,7 +198,7 @@ export function ChartLayout({ tabs, tab, isLite = false, children }: ChartLayout
   };
 
   return (
-    <div className={['chart-area', isMultiChart && 'is-multi', draft && 'is-resizing'].filter(Boolean).join(' ')}>
+    <div className={['chart-area', isMultiChart && 'is-multi', draft && 'is-resizing', isArranging && 'is-arranging'].filter(Boolean).join(' ')}>
       {children}
       {charts.filter((chart) => mounted.has(chart.id)).map((chart) => (
         <ChartCell
@@ -226,6 +234,7 @@ let isDragOverTabBar = false;
 
 interface TabLabelProps {
   tab: ChartTab;
+  index: number;
   charts: readonly ChartConfig[];
   popout: Popout | undefined;
   isActive: boolean;
@@ -233,22 +242,25 @@ interface TabLabelProps {
   onDragDone: () => void;
 }
 
-function TabLabel({ tab, charts, popout, isActive, isDropBefore, onDragDone }: TabLabelProps) {
-  const title = tabTitle(tab, charts);
+function TabLabel({ tab, index, charts, popout, isActive, isDropBefore, onDragDone }: TabLabelProps) {
+  const name = workspaceName(tab, charts);
   const count = visibleChartIds(tab).length;
+  const anchor = useRef<HTMLDivElement>(null);
+  const [isManaging, setIsManaging] = useState(false);
   const menu = () => [
-    { label: 'New Layout', items: newLayoutMenuItems(workspace.get()) },
-    { label: 'Duplicate Layout', action: () => openTabCopy(tab.id) },
-    { label: 'Close Layout', action: () => closeTab(tab.id) },
+    { label: 'Manage Workspace…', action: () => setIsManaging(true) },
+    { label: 'New Workspace', items: newLayoutMenuItems(workspace.get()) },
+    { label: 'Duplicate', action: () => openTabCopy(tab.id) },
+    { label: 'Close the Others', action: () => closeOtherWorkspaces(tab.id) },
+    { label: 'Close', action: () => closeWorkspace(tab.id) },
     { label: '', isSeparator: true },
     ...popoutMenuItems(tab.id),
   ];
-  const classes = ['chart-tab', isActive && 'is-active', popout && 'is-popped-out', isDropBefore && 'is-drop-before'].filter(Boolean).join(' ');
-  const hint = popout ? `${title}: in its own window (${popoutModeOf(popout.mode).label}). Click to show it, or drag it back onto the layout bar.` : `${title}. Drag it out of the layout bar to open it in its own window.`;
+  const classes = ['wtab', 'chart-tab', isActive && 'is-on', popout && 'is-popped-out', isDropBefore && 'is-drop-before'].filter(Boolean).join(' ');
+  const hint = popout ? `${name}: in its own window (${popoutModeOf(popout.mode).label}). Click to show it, or drag it back onto the tabs.` : `${name}. Drag it off the tabs to open it in its own window.`;
   return (
     <div
-      role="tab"
-      aria-selected={isActive}
+      ref={anchor}
       className={classes}
       data-tab-id={tab.id}
       title={count > 1 ? `${hint} ${count} charts.` : hint}
@@ -265,34 +277,45 @@ function TabLabel({ tab, charts, popout, isActive, isDropBefore, onDragDone }: T
         const at = event.screenX || event.screenY ? { x: event.screenX, y: event.screenY } : undefined;
         popOutTab(tab.id, 'lite', at);
       }}
-      onMouseDown={(event) => {
-        if (event.button !== 0) return;
-        if (popout) popOutTab(tab.id, popout.mode);
-        else focusTab(tab.id);
-      }}
-      onAuxClick={(event) => event.button === 1 && closeTab(tab.id)}
+      onAuxClick={(event) => event.button === 1 && closeWorkspace(tab.id)}
       onContextMenu={(event) => { if (!popout) focusTab(tab.id); openContextMenu(event, menu()); }}
     >
-      {popout && <Icon name="popout" size={12} />}
-      {count > 1 && <LayoutIcon layout={tab.layout} />}
-      <span>{title}</span>
-      <button className="chart-tab-close" title="Close layout" aria-label={`Close ${title}`} draggable={false} onMouseDown={(event) => event.stopPropagation()} onClick={() => closeTab(tab.id)}>×</button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={isActive}
+        className="wmain tap"
+        onClick={() => {
+          if (popout) popOutTab(tab.id, popout.mode);
+          else focusTab(tab.id);
+        }}
+        onDoubleClick={() => setIsManaging(true)}
+        onKeyDown={(event) => { if (event.key === 'F2') setIsManaging(true); }}
+      >
+        <i className="wdot" style={{ background: workspaceColorOf(tab, index).value }} />
+        <span className="wname">{name}</span>
+        {popout && <Icon name="popout" size={12} />}
+        {count > 1 && <LayoutIcon layout={tab.layout} size={12} />}
+      </button>
+      <button type="button" className="wx tap" aria-label={`Manage ${name}`} aria-expanded={isManaging} title="Manage this workspace" draggable={false} onClick={() => setIsManaging((open) => !open)}><Icon name="more" size={13} /></button>
+      <button type="button" className="wx tap" aria-label={`Close ${name}`} title="Close" draggable={false} onClick={() => closeWorkspace(tab.id)}><Icon name="close" size={12} /></button>
+      {isManaging && <WorkspaceMenu anchor={anchor} initial={{ kind: 'manage', tabId: tab.id }} placement="below-start" onClose={() => setIsManaging(false)} />}
     </div>
   );
 }
 
-interface TabBarProps {
-  tabs: readonly ChartTab[];
-  shownTabId: string | undefined;
-}
-
-// The tab bar takes tabs dropped on it, from itself (reordering) or from a pop-out window's handle
-// (docking), in front of the tab under the pointer.
-function TabBar({ tabs, shownTabId }: TabBarProps) {
+// The open workspaces as tabs, in the modes that have a top bar. The strip takes tabs dropped on
+// it, from itself (reordering) or from a pop-out window's handle (docking), in front of the tab
+// under the pointer.
+export function TabBar() {
+  const tabs = useStore(workspace, marketTabs);
+  const shownTabId = useStore(workspace, (state) => activeTab(state)?.id);
   const charts = useStore(workspace, (state) => state.charts);
   const list = useStore(popouts, (state) => state.list);
   const view = useSurface();
+  const all = useRef<HTMLButtonElement>(null);
   const [dropBefore, setDropBefore] = useState<string | null | undefined>(undefined);
+  const [menu, setMenu] = useState<'list' | 'new' | null>(null);
 
   useEffect(() => {
     const onOver = (event: Event) => { isDragOverTabBar = !!(event.target as Element | null)?.closest?.('.chart-bar'); };
@@ -315,10 +338,8 @@ function TabBar({ tabs, shownTabId }: TabBarProps) {
   };
 
   return (
-    <nav
+    <div
       className={`chart-bar${dropBefore !== undefined ? ' is-drop-target' : ''}`}
-      role="tablist"
-      aria-label="Chart layouts"
       onDragOver={(event) => {
         if (!hasTab(event)) return;
         event.preventDefault();
@@ -334,26 +355,30 @@ function TabBar({ tabs, shownTabId }: TabBarProps) {
         dockTab(id, targetOf(event));
       }}
     >
-      {tabs.map((candidate) => (
-        <TabLabel
-          key={candidate.id}
-          tab={candidate}
-          charts={charts}
-          popout={list.find((popout) => popout.tabId === candidate.id)}
-          isActive={candidate.id === shownTabId}
-          isDropBefore={dropBefore === candidate.id}
-          onDragDone={() => setDropBefore(undefined)}
-        />
-      ))}
-      {tabs.length > 0 && <button className={`chart-bar-add${dropBefore === null ? ' is-drop-before' : ''}`} title="New layout: blank, or a copy of an open one with its drawings and settings" aria-label="New layout" onClick={(event) => menuBelow(event, newLayoutMenuItems(workspace.get()))}>+</button>}
-    </nav>
+      <div className="chart-bar-tabs" role="tablist" aria-label="Workspaces">
+        {tabs.map((candidate, index) => (
+          <TabLabel
+            key={candidate.id}
+            tab={candidate}
+            index={index}
+            charts={charts}
+            popout={list.find((popout) => popout.tabId === candidate.id)}
+            isActive={candidate.id === shownTabId}
+            isDropBefore={dropBefore === candidate.id}
+            onDragDone={() => setDropBefore(undefined)}
+          />
+        ))}
+      </div>
+      <button type="button" className={`tbtn tap icon-button${dropBefore === null ? ' is-drop-before' : ''}`} aria-label="New workspace" title="New workspace" onClick={() => setMenu('new')}><Icon name="plus" size={15} /></button>
+      <button ref={all} type="button" className={`tbtn tap icon-button${menu ? ' is-on' : ''}`} aria-label="All workspaces" title="All workspaces, profiles and recently closed" aria-expanded={!!menu} onClick={() => setMenu((open) => open ? null : 'list')}><Icon name="objects" size={15} /></button>
+      {menu && <WorkspaceMenu anchor={all} initial={{ kind: menu }} onClose={() => setMenu(null)} />}
+    </div>
   );
 }
 
 export function ChartWorkspace() {
   const tabs = useStore(workspace, marketTabs);
   const activeId = useStore(workspace, (state) => activeTab(state)?.id);
-  const isChartBarShown = useStore(workspace, (state) => state.isChartBarShown);
   const replayTabId = useStore(replay, (state) => state.session?.tabId);
   const replayPurpose = useStore(replay, (state) => state.session?.purpose);
   const isBacktestMode = useStore(workspace, (state) => state.isBacktestMode);
@@ -375,16 +400,27 @@ export function ChartWorkspace() {
         if (symbol) openChart(symbol);
       }}
     >
-      <div ref={body} className="chart-body">
+      <div ref={body} className={`chart-body${isRailShown ? ' has-rail' : ''}`}>
         {isRailShown && docked.length > 0 && <DrawingRail overlay={body} />}
         <ChartLayout tabs={docked} tab={tab}>
-          {!tabs.length && <p className="empty">Drag a symbol from Market Watch here, or use File &gt; New Chart</p>}
-          {tabs.length > 0 && !docked.length && <p className="empty">Every layout is in its own window. Drag one back onto the layout bar, or right-click it and choose Return to Main Window.</p>}
+          {!tabs.length && (
+            <div className="stage-empty">
+              <h2 className="h2">No charts open</h2>
+              <p>Drag an instrument here from the watchlist, or start a workspace.</p>
+              <button type="button" className="btn is-primary tap" onClick={() => startWorkspace('blank')}>New workspace</button>
+            </div>
+          )}
+          {tabs.length > 0 && !docked.length && (
+            <div className="stage-empty">
+              <h2 className="h2">Every workspace is in its own window</h2>
+              <p>Bring one back from the workspace menu, or close its window.</p>
+              <button type="button" className="btn is-quiet tap" onClick={() => tabs.forEach((candidate) => dockTab(candidate.id))}>Return them all</button>
+            </div>
+          )}
         </ChartLayout>
         {isBacktestMode && (replayPurpose === undefined || replayPurpose === 'backtest' && replayTabId === tab?.id) && <BacktestTransport />}
+        {replayPurpose === 'replay' && replayTabId === tab?.id && <ReplayToolbar />}
       </div>
-      {replayPurpose === 'replay' && replayTabId === tab?.id && <ReplayToolbar />}
-      {isChartBarShown && <TabBar tabs={tabs} shownTabId={tab?.id} />}
     </div>
   );
 }

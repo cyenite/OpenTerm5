@@ -547,7 +547,7 @@ export class Mt5WebLink extends EventEmitter {
 
   private status(): TerminalStatus {
     return {
-      mode: 'mt5-web', name: 'OpenTerm5', build: this.build,
+      mode: 'mt5-web', name: 'OpenTerm', build: this.build,
       company: this.profile?.account.company, isConnected: this.isLoggedIn,
       isTradeAllowed: this.isLoggedIn && !!this.profile?.account.isTradeAllowed,
       connectionState: this.state.state === 'connecting' ? 'reconnecting' : this.isLoggedIn ? 'connected' : this.state.state === 'open' ? 'login-required' : 'disconnected',
@@ -555,25 +555,28 @@ export class Mt5WebLink extends EventEmitter {
     };
   }
 
-  private async rates(symbol: string, timeframe: Timeframe, count: number): Promise<Bar[]> {
+  private async rates(symbol: string, timeframe: Timeframe, count: number, to?: number): Promise<Bar[]> {
     if (!Number.isSafeInteger(count) || count < 1 || count > 5000) throw new Error('Chart bar count must be between 1 and 5000');
+    if (to !== undefined && (!Number.isSafeInteger(to) || to <= 0)) throw new Error('Chart history end must be a positive whole number of seconds');
     await this.loadDetails([symbol]);
+    const key = `${symbol}:${timeframe}`;
     const offset = this.profile?.serverOffsetSeconds ?? 0;
     const plan = timeframePlan(timeframe, offset);
-    const period = { seconds: plan.seconds };
-    const end = Math.floor(Date.now() / 1000) + (this.profile?.serverOffsetSeconds ?? 0);
-    const cachedEnd = this.rateEnds.get(`${symbol}:${timeframe}`);
-    let span = count <= 2 && cachedEnd !== undefined ? Math.max(period.seconds * 2, end - cachedEnd + period.seconds * 2) : Math.max(period.seconds * count * 3, 7 * 86400);
+    const end = to === undefined ? Math.floor(Date.now() / 1000) + offset : to - 1;
+    // An aggregated bucket that straddles `to` would be partial, so it is left out.
+    const before = to === undefined ? Number.POSITIVE_INFINITY : plan.isAggregated ? timeframeStart(to, plan.seconds, offset) : to;
+    const cachedEnd = to === undefined ? this.rateEnds.get(key) : undefined;
+    let span = count <= 2 && cachedEnd !== undefined ? Math.max(plan.seconds * 2, end - cachedEnd + plan.seconds * 2) : Math.max(plan.seconds * count * 3, 7 * 86400);
     let bars: Bar[] = [];
     for (let attempt = 0; attempt < 3; attempt++) {
       const start = plan.isAggregated ? timeframeStart(Math.max(0, end - span), plan.seconds, offset) : end - span;
       const raw = decodeRates(await this.authenticated().transport.request(11, encodeRatesRequest(symbol, plan.source, Math.max(0, start), end)));
-      bars = aggregateRates(raw, timeframe, offset);
+      bars = aggregateRates(raw, timeframe, offset).filter((bar) => bar.time < before);
       if (bars.length >= count || end - span <= 0) break;
       span *= 4;
     }
     const selected = bars.slice(-count);
-    if (selected.length) this.rateEnds.set(`${symbol}:${timeframe}`, selected[selected.length - 1].time);
+    if (selected.length && to === undefined) this.rateEnds.set(key, selected[selected.length - 1].time);
     return selected;
   }
 
@@ -716,7 +719,7 @@ export class Mt5WebLink extends EventEmitter {
           return tick && details ? { ...tick, ...adjustQuote(tick.bid, tick.ask, details) } : null;
         });
       }
-      case 'rates.get': return this.rates(params.symbol, params.timeframe, params.count);
+      case 'rates.get': return this.rates(params.symbol, params.timeframe, params.count, params.to);
       case 'rates.subscribe': {
         const key = `${params.symbol}:${params.timeframe}`;
         this.charts.set(key, { symbol: params.symbol, timeframe: params.timeframe, viewers: (this.charts.get(key)?.viewers ?? 0) + 1 });

@@ -6,7 +6,7 @@ export const pineStudyPrefix = 'pine-';
 export const pineStudyType = (id: string) => `${pineStudyPrefix}${id}`;
 
 // What a Pine script says about itself before it runs: its Pine version, its licence and author
-// (from the comment header TradingView's editor writes), and why OpenTerm5 cannot run it, if so.
+// (from the comment header TradingView's editor writes), and why OpenTerm cannot run it, if so.
 
 export interface PineHeader {
   version: number | null;
@@ -74,16 +74,16 @@ function declarationOf(source: string): 'indicator' | 'strategy' | 'library' | n
 export function pineSourceProblem(source: string): string | null {
   if (!source.trim()) return 'The script is empty.';
   // PineTS's own JavaScript dialect runs as JavaScript, outside Pine's sandbox.
-  if (/^\s*\/\/\s*@PineTS\b/m.test(source)) return 'This is PineTS JavaScript, not Pine Script. OpenTerm5 runs Pine Script only.';
+  if (/^\s*\/\/\s*@PineTS\b/m.test(source)) return 'This is PineTS JavaScript, not Pine Script. OpenTerm runs Pine Script only.';
   const { version } = readPineHeader(source);
-  if (version === null) return 'The script has no //@version line. OpenTerm5 runs Pine Script v5 and v6.';
-  if (version < 5) return `The script is written for Pine Script v${version}. OpenTerm5 runs v5 and v6; TradingView's editor can convert it.`;
+  if (version === null) return 'The script has no //@version line. OpenTerm runs Pine Script v5 and v6.';
+  if (version < 5) return `The script is written for Pine Script v${version}. OpenTerm runs v5 and v6; TradingView's editor can convert it.`;
   const declaration = declarationOf(source);
-  if (declaration === 'strategy') return 'This is a strategy. OpenTerm5 runs indicators only.';
+  if (declaration === 'strategy') return 'This is a strategy. OpenTerm runs indicators only.';
   if (declaration === 'library') return 'This is a library, which other scripts import; it does not draw anything on its own.';
   if (declaration === null) return 'The script does not declare an indicator.';
   const library = /^\s*import\s+([\w-]+\/[\w-]+\/\d+)/m.exec(source)?.[1];
-  if (library) return `The script imports the TradingView library ${library}, which OpenTerm5 cannot load.`;
+  if (library) return `The script imports the TradingView library ${library}, which OpenTerm cannot load.`;
   return null;
 }
 

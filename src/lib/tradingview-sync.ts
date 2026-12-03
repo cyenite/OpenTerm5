@@ -339,7 +339,12 @@ export function startTradingViewSync(): void {
   });
   symbolDrawings.subscribe(() => { if (tradingViewSync.get().links.length) pushSoon(); });
   let account = accountKey();
+  let followed = session.get();
+  // The session changes on every tick; only a new account or symbol list can change the key.
   session.subscribe(() => {
+    const state = session.get();
+    if (state.account === followed.account && state.symbols === followed.symbols) return;
+    followed = state;
     if (accountKey() === account) return;
     account = accountKey();
     void follow();

@@ -1,7 +1,7 @@
 import { restoreSettings } from '@meridian/charts/settings';
 import { isLayoutKey, layoutCount, layoutForCount, layoutOf, layoutSyncs, linkGroups, restoreLayoutKey, restoreSizes, type LayoutKey, type SplitSizes } from './chart-layouts';
 import { markets } from '../../shared/protocol';
-import { inferMarket, makeTab, tabActiveChartId, type ChartTab } from './chart-tabs';
+import { inferMarket, makeTab, tabActiveChartId, workspaceColors, type ChartTab } from './chart-tabs';
 import { migrateDrawings, migrateIndicators, type Drawing } from './chart-model';
 import { isChartTimeframe } from './mt5-timeframes';
 import type { ChartConfig, WorkspaceState } from './workspace';
@@ -26,7 +26,7 @@ export type WorkspaceCharts = Pick<ChartProfile, 'activeTabId' | 'tabs' | 'chart
 export function presetName(raw: string): string {
   const name = raw.trim();
   if (!name || name.length > 64 || /[\u0000-\u001f]/.test(name)) {
-    throw new Error('Enter a name of 1–64 characters without control characters.');
+    throw new Error('Enter a name of 1 to 64 characters without control characters.');
   }
   return name;
 }
@@ -90,7 +90,9 @@ function restoreTab(value: unknown, claimed: Set<string>, charts: readonly Chart
   const sizes = isRecord(value.sizes) ? Object.fromEntries(Object.entries(value.sizes).filter(([key]) => isLayoutKey(key)).map(([key, shares]) => [key, restoreSizes(shares, layoutOf(key as LayoutKey).tree)])) as Partial<Record<LayoutKey, SplitSizes>> : {};
   const drawings = isRecord(value.drawings) ? Object.fromEntries(Object.entries(value.drawings).flatMap(([key, list]) => { const restored = migrateDrawings(list); return key && restored?.length ? [[key, restored]] : []; })) as Record<string, Drawing[]> : {};
   const market = markets.find((candidate) => candidate.key === value.market)?.key ?? marketOfCharts(charts.filter((chart) => chartIds.includes(chart.id)));
-  const tab = { ...makeTab(value.id, chartIds, layout, syncs, market), sizes, drawings, activeChartId: typeof value.activeChartId === 'string' ? value.activeChartId : '' };
+  const name = typeof value.name === 'string' && value.name.trim() ? value.name.trim().slice(0, 64) : undefined;
+  const color = workspaceColors.find((candidate) => candidate.key === value.color)?.key;
+  const tab = { ...makeTab(value.id, chartIds, layout, syncs, market), sizes, drawings, activeChartId: typeof value.activeChartId === 'string' ? value.activeChartId : '', ...(name ? { name } : {}), ...(color ? { color } : {}) };
   return { ...tab, activeChartId: tabActiveChartId(tab) };
 }
 

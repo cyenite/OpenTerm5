@@ -13,7 +13,7 @@ async function folder(): Promise<string> {
 }
 
 test('a new sync file is created on the first commit, then commits need the current head', async () => {
-  const file = path.join(await folder(), 'OpenTerm5.ot5sync');
+  const file = path.join(await folder(), 'OpenTerm.ot5sync');
   const creating = new FileRemote(file, true);
   assert.equal(await creating.head(), null);
   const first = (await creating.commit(null, new Map([['format.json', Buffer.from('{}')], ['objects/aa/bb', Buffer.from([1, 2, 3])]])))!;

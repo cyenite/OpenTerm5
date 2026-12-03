@@ -326,7 +326,7 @@ export class SyncService {
     return true;
   }
 
-  // The browser shows GitHub's own page: OpenTerm5 never sees the GitHub password.
+  // The browser shows GitHub's own page: OpenTerm never sees the GitHub password.
   private async connect(): Promise<void> {
     this.signIn?.abort();
     const abort = new AbortController();
@@ -399,7 +399,7 @@ export class SyncService {
     const format = (await existing.read(head, [FORMAT_PATH])).get(FORMAT_PATH);
     let groupId: unknown;
     try { groupId = (JSON.parse(format?.toString('utf8') ?? 'null') as { repoId?: unknown } | null)?.repoId; } catch { groupId = null; }
-    if (!Number.isSafeInteger(groupId)) throw new SyncFileDamagedError('That file is not an OpenTerm5 sync file, or it is damaged.');
+    if (!Number.isSafeInteger(groupId)) throw new SyncFileDamagedError('That file is not an OpenTerm sync file, or it is damaged.');
     await this.choose({ kind: 'file', path: file, groupId: groupId as number });
   }
 

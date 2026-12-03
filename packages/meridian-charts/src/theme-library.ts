@@ -223,6 +223,40 @@ export const libraryThemes: readonly ThemePatch[] = [
     },
   },
   {
+    id: 'high-contrast',
+    label: 'High Contrast',
+    mode: 'dark',
+    ui: {
+      chrome: '#0c0c0e', chromeBlur: 'rgb(12 12 14 / 0.96)', surface: '#000000', surfaceAlt: '#121214', surfaceRaised: '#121214',
+      border: 'rgb(255 255 255 / 0.34)', borderSoft: 'rgb(255 255 255 / 0.2)', text: '#ffffff', muted: '#d4d4db', accent: '#65aaff',
+      accentText: '#000000', accentSoft: 'rgb(101 170 255 / 0.18)', selection: 'rgb(255 255 255 / 0.2)',
+      hover: 'rgb(255 255 255 / 0.1)', buy: '#409cff', sell: '#ff6961', profit: '#409cff', loss: '#ff6961', up: '#409cff',
+      down: '#ff6961', good: '#30d158', warn: '#ff9f0a', bad: '#ff6961', switchOn: '#30d158',
+      focus: '0 0 0 3px rgb(101 170 255 / 0.6)',
+    },
+    chart: {
+      background: '#000000', text: '#d4d4db', grid: '#212121', border: '#575757', up: '#0a84ff', down: '#ff453a', line: '#65aaff',
+      crosshair: '#d4d4db', askLine: '#ff6961',
+    },
+  },
+  {
+    id: 'paper',
+    label: 'Paper',
+    mode: 'light',
+    ui: {
+      chrome: '#efe9dc', chromeBlur: 'rgb(240 234 221 / 0.78)', surface: '#f7f3ea', surfaceAlt: '#f1ecdf', surfaceRaised: '#fdfbf6',
+      border: 'rgb(60 45 10 / 0.16)', borderSoft: 'rgb(60 45 10 / 0.11)', text: '#27231c', muted: '#625b4e', accent: '#0057b1',
+      accentText: '#ffffff', accentSoft: 'rgb(0 87 177 / 0.13)', selection: 'rgb(60 45 10 / 0.09)', hover: 'rgb(60 45 10 / 0.05)',
+      buy: '#005dbd', sell: '#c30013', profit: '#005dbd', loss: '#c30013', up: '#005dbd', down: '#c30013', good: '#1b6f2f',
+      warn: '#905500', bad: '#c30013', switchOn: '#34c759',
+      focus: '0 0 0 3px rgb(0 87 177 / 0.3)',
+    },
+    chart: {
+      background: '#f7f3ea', text: '#625b4e', grid: '#ebe6db', border: '#ded7c6', up: '#007aff', down: '#ff3b30', line: '#0057b1',
+      crosshair: '#8a8373', askLine: '#c30013',
+    },
+  },
+  {
     id: 'chart-classic',
     label: 'Classic',
     mode: 'dark',

@@ -146,7 +146,7 @@ export function openManifest(keys: SyncKeys, envelope: Buffer, expected: { epoch
   try { parsed = JSON.parse(text); } catch { throw new SyncIntegrityError('tampered', 'Sync manifest is malformed (JSON).'); }
   const manifest = parseManifest(parsed);
   if (manifest.epoch !== expected.epoch || manifest.repoId !== expected.repoId) throw new SyncIntegrityError('tampered', 'The sync manifest belongs to another repository or key.');
-  if (manifest.minReader > FORMAT_VERSION) throw new SyncIntegrityError('tooNew', 'The sync data was written by a newer OpenTerm5. Update to keep syncing.');
+  if (manifest.minReader > FORMAT_VERSION) throw new SyncIntegrityError('tooNew', 'The sync data was written by a newer OpenTerm. Update to keep syncing.');
   if (manifest.seq < expected.highWater) throw new SyncIntegrityError('rollback', `The sync data went back from version ${expected.highWater} to ${manifest.seq}.`);
   return manifest;
 }

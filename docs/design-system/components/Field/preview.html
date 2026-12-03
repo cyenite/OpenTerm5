@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+<script src="../../preview.js"></script>
+<title>Field</title>
+<style>
+html,body{margin:0}
+body{background:var(--bg)}
+.demo{box-sizing:border-box;position:relative;min-height:200px;padding:16px;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.note{font-size:11.5px;color:var(--label2)}
+
+</style>
+</head>
+<body>
+<div class="a5 demo" style="align-items:flex-start">
+<div style="width:260px"><label class="cap" for="f-cmd" style="display:block;padding:0 4px 4px">Command</label><div class="inp"><input id="f-cmd" value="claude" spellcheck="false" autocomplete="off"></div><p class="note" style="margin:4px 4px 0">Found at /usr/local/bin/claude.</p></div>
+<div class="group" style="width:320px"><div class="field"><label for="f-login">Login</label><input id="f-login" value="50817264"></div><div class="field"><label for="f-server">Server</label><input id="f-server" placeholder="DemoMarkets-Demo"></div></div>
+</div>
+</body>
+</html>

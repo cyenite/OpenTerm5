@@ -27,7 +27,7 @@ click **Resume**, to carry on where it stopped), and the floating bar and the pa
 
 Leaving Backtest mode, by choosing Trade or Analysis, clicking **Backtest** again, **Leave Mode**,
 or ending the session, saves any running session and puts your previous layout back: the mode, the
-watchlist and the Backtest panel return to how they were, even if OpenTerm5 was closed during the
+watchlist and the Backtest panel return to how they were, even if OpenTerm was closed during the
 session.
 
 ## Starting a session

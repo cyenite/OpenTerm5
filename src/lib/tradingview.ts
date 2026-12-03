@@ -110,7 +110,7 @@ export interface ChartSettingsChoice {
   symbol: string;
   interval?: string;
   settings: ChartSettings;
-  // The layout's chart type, when OpenTerm5 draws it.
+  // The layout's chart type, when OpenTerm draws it.
   chartType?: ChartType;
 }
 

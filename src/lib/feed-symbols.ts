@@ -1,6 +1,6 @@
 import type { FeedQuote, FeedSymbol } from '../../shared/feeds';
 import type { SymbolSpec } from '../../shared/protocol';
-import { log, terminal } from './session';
+import { log, session, terminal } from './session';
 import { Store } from './store';
 
 // Markets and quotes of the data feeds other than the broker. Kept apart from the session's
@@ -42,4 +42,9 @@ export function chartSymbols(broker: Readonly<Record<string, SymbolSpec>>, feeds
 
 export function startFeedQuotes(): void {
   terminal.on('feedQuote', (quote) => feedSymbols.set((state) => ({ quotes: { ...state.quotes, [quote.symbol]: quote } })));
+}
+
+// Price decimals for a symbol: the broker's, else a data feed's, else five.
+export function symbolDigits(symbol: string): number {
+  return session.get().symbols[symbol]?.digits ?? feedSymbols.get().symbols[symbol]?.digits ?? 5;
 }

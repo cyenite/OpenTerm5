@@ -343,6 +343,29 @@ test('aggregated charts use native source periods and discard refresh windows wh
   } finally { link.disconnect(); }
 });
 
+test('history before a time asks for the window ending there and leaves out a straddling bucket', async () => {
+  const windows: { from: number; to: number }[] = [];
+  const to = Math.floor(Date.now() / 3600000) * 3600 - 86400;
+  const { link } = fixture((client) => {
+    client.onRates = (request) => {
+      windows.push({ from: request.readInt32LE(66), to: request.readInt32LE(70) });
+      const bars = Array.from({ length: 60 }, (_, index) => new BinaryWriter(48).i32(to - 39 * 60 + index * 60).f64(1.1).f64(1.2).f64(1).f64(1.15).u32(10).f64(0).finish());
+      return Buffer.concat(bars);
+    };
+  });
+  try {
+    await loggedIn(link);
+    const native = await link.request('rates.get', { symbol: 'EURUSD', timeframe: 'M1', count: 5, to });
+    assert.equal(windows[0].to, to - 1);
+    assert.deepEqual(native.map((bar) => bar.time), [4, 3, 2, 1, 0].map((back) => to - 60 - back * 60));
+    const aggregated = await link.request('rates.get', { symbol: 'EURUSD', timeframe: 'M2', count: 3, to: to + 60 });
+    assert.deepEqual(aggregated.map((bar) => bar.time), [to - 360, to - 240, to - 120]);
+    await link.request('rates.get', { symbol: 'EURUSD', timeframe: 'M1', count: 2 });
+    assert.ok(Math.floor(Date.now() / 1000) - windows.at(-1)!.from >= 7 * 86400 - 3600, 'a request before a time does not narrow the next refresh window');
+    await assert.rejects(link.request('rates.get', { symbol: 'EURUSD', timeframe: 'M1', count: 5, to: 1.5 }), /positive whole number/);
+  } finally { link.disconnect(); }
+});
+
 
 test('close-by validates opposite same-symbol positions and uses source first-position volume', async () => {
   const { link, clients } = fixture((client) => {

@@ -139,7 +139,7 @@ export class BinanceLink extends EventEmitter {
       const rest = new BinanceRest(environment.restUrl, { apiKey, apiSecret }, this.options.fetch, this.options.now);
       await rest.syncClock();
       const restrictions = await this.restrictions(rest, environment.spotUrl);
-      if (restrictions?.enableWithdrawals) throw new Error('This API key can withdraw funds. Create a Binance key with Enable Withdrawals off for OpenTerm5.');
+      if (restrictions?.enableWithdrawals) throw new Error('This API key can withdraw funds. Create a Binance key with Enable Withdrawals off for OpenTerm.');
       const [config, uid] = await Promise.all([
         rest.get<{ canTrade: boolean; dualSidePosition: boolean; multiAssetsMargin: boolean }>('/fapi/v1/accountConfig', {}, true),
         this.uid(rest, environment.spotUrl, apiKey),
@@ -242,7 +242,7 @@ export class BinanceLink extends EventEmitter {
       }
       case 'symbols.quote': return this.quote(values.symbol);
       case 'symbols.valuation': return this.valuation(values.symbol);
-      case 'rates.get': return this.rates(values.symbol, values.timeframe, values.count);
+      case 'rates.get': return this.rates(values.symbol, values.timeframe, values.count, values.to);
       case 'rates.subscribe': {
         this.spec(values.symbol);
         const key = `${values.symbol}:${values.timeframe}`;
@@ -307,7 +307,7 @@ export class BinanceLink extends EventEmitter {
   private status(): TerminalStatus {
     const isTradeAllowed = this.isLoggedIn && !!this.identity?.isTradeAllowed;
     return {
-      mode: 'binance', name: 'OpenTerm5', company: 'Binance', isConnected: this.isLoggedIn, isTradeAllowed,
+      mode: 'binance', name: 'OpenTerm', company: 'Binance', isConnected: this.isLoggedIn, isTradeAllowed,
       connectionState: this.isLoggedIn ? (this.state.state === 'open' ? 'connected' : 'reconnecting') : this.state.state === 'connecting' ? 'authenticating' : 'disconnected',
       capabilities: { history: true, trading: isTradeAllowed, depth: false },
     };
@@ -479,7 +479,7 @@ export class BinanceLink extends EventEmitter {
         const symbol = event.ac as { s: string; l: number } | undefined;
         const assets = event.ai as { j: boolean } | undefined;
         if (symbol) this.configs.set(symbol.s, { ...this.configs.get(symbol.s), symbol: symbol.s, marginType: this.configs.get(symbol.s)?.marginType ?? 'CROSSED', leverage: symbol.l });
-        if (assets && assets.j !== this.isMultiAssets) this.journal('The Binance Multi-Assets mode changed. Sign in again so OpenTerm5 lists the right contracts.');
+        if (assets && assets.j !== this.isMultiAssets) this.journal('The Binance Multi-Assets mode changed. Sign in again so OpenTerm lists the right contracts.');
         break;
       }
       case 'listenKeyExpired':
@@ -670,14 +670,17 @@ export class BinanceLink extends EventEmitter {
     return { via: [], rate: 1, calcMode: 0, moneyPerUnit: spec.contractSize, profitCurrency: spec.currencyProfit, accountCurrency: this.identity?.currency ?? 'USDT', ...(takerFeeRate ? { takerFeeRate } : {}) };
   }
 
-  private async rates(symbol: string, timeframe: Timeframe, count: number): Promise<Bar[]> {
+  private async rates(symbol: string, timeframe: Timeframe, count: number, to?: number): Promise<Bar[]> {
     if (!Number.isSafeInteger(count) || count < 1 || count > 5000) throw new Error('Chart bar count must be between 1 and 5000');
+    if (to !== undefined && (!Number.isSafeInteger(to) || to <= 0)) throw new Error('Chart history end must be a positive whole number of seconds');
     this.spec(symbol);
     const plan = klinePlan(timeframe);
     const ratio = Math.round(plan.seconds / plan.sourceSeconds);
     const needed = Math.min(20_000, (count + 1) * ratio);
     const rows: Bar[] = [];
-    let endTime: number | undefined;
+    // An aggregated bucket that straddles `to` would be partial, so it is left out.
+    const before = to === undefined ? Number.POSITIVE_INFINITY : plan.isAggregated ? Math.floor(to / plan.seconds) * plan.seconds : to;
+    let endTime = to === undefined ? undefined : before * 1000 - 1;
     while (rows.length < needed) {
       const limit = Math.min(MAX_KLINE_PAGE, needed - rows.length);
       const page = await this.api().get<unknown[][]>('/fapi/v1/klines', { symbol, interval: plan.interval, limit, endTime });
@@ -687,8 +690,8 @@ export class BinanceLink extends EventEmitter {
       endTime = Math.min(...bars.map((bar) => bar.time)) * 1000 - 1;
     }
     const ordered = [...new Map(rows.map((bar) => [bar.time, bar])).values()].sort((left, right) => left.time - right.time);
-    const bars = plan.isAggregated ? aggregateBars(ordered, plan.seconds) : ordered;
-    const feed = this.charts.get(`${symbol}:${timeframe}`);
+    const bars = (plan.isAggregated ? aggregateBars(ordered, plan.seconds) : ordered).filter((bar) => bar.time < before);
+    const feed = to === undefined ? this.charts.get(`${symbol}:${timeframe}`) : undefined;
     if (feed && plan.isAggregated) {
       const last = bars.at(-1);
       for (const source of ordered) if (last && source.time >= last.time && !feed.sources.has(source.time)) feed.sources.set(source.time, source);
@@ -851,7 +854,7 @@ export class BinanceLink extends EventEmitter {
     if (dualSidePosition === this.isHedge) return false;
     this.isHedge = dualSidePosition;
     if (this.identity) this.identity = { ...this.identity, isHedging: dualSidePosition };
-    this.journal(`This Binance account is now in ${dualSidePosition ? 'Hedge' : 'One-way'} Mode; OpenTerm5 sends its orders that way.`);
+    this.journal(`This Binance account is now in ${dualSidePosition ? 'Hedge' : 'One-way'} Mode; OpenTerm sends its orders that way.`);
     this.publishTrade(true);
     return true;
   }
@@ -1049,7 +1052,7 @@ export class BinanceLink extends EventEmitter {
   }
 
   // Protection orders of a closed position would otherwise wait to act on the next one. When the
-  // position closed by itself only OpenTerm5's own are cancelled.
+  // position closed by itself only OpenTerm's own are cancelled.
   private async cancelProtection(raw: RawPosition, isOwnOnly = false): Promise<void> {
     const orders = protectionOf(raw, [...this.algos.values()]).filter((order) => !isOwnOnly || /^ot5[st]-/.test(order.clientAlgoId));
     for (const order of orders) {

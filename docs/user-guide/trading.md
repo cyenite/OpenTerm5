@@ -32,9 +32,9 @@ the charts, and the Toolbox sits below them.
   **Dock Left** or **Dock Right**.
 
 To make everything larger or smaller, zoom the interface with **Ctrl+=** and **Ctrl+−** (Cmd on
-macOS), or **View → Zoom**; **Ctrl+0** returns to 100%. The level is kept when OpenTerm5 restarts.
+macOS), or **View → Zoom**; **Ctrl+0** returns to 100%. The level is kept when OpenTerm restarts.
 
-Sizes and sides are kept when OpenTerm5 restarts. If the window becomes too short, the Toolbox gives
+Sizes and sides are kept when OpenTerm restarts. If the window becomes too short, the Toolbox gives
 way so the charts stay at least 120 pixels tall. In analysis mode the watchlist and Data Window always
 sit on the right.
 
@@ -55,16 +55,16 @@ seconds, hours, days, weeks and months (`5s`, `4h`, `1D`, `1W`, `1M`). In the bo
 (`M15`, `H4`, `MN1`) work too.
 
 Seconds timeframes (S1, S5, S15 and S30) are in the same lists. MetaTrader
-does not provide seconds bars or past ticks, so OpenTerm5 builds them from the bid quotes it receives,
+does not provide seconds bars or past ticks, so OpenTerm builds them from the bid quotes it receives,
 with the number of ticks as the volume. A seconds chart therefore starts from the first quote
-OpenTerm5 received for that symbol, and it says so until two bars exist. OpenTerm5 keeps the last
+OpenTerm received for that symbol, and it says so until two bars exist. OpenTerm keeps the last
 four hours of seconds history per symbol while it runs, for symbols in Market Watch or open in a
-chart. Closing OpenTerm5 or switching accounts starts the history again.
+chart. Closing OpenTerm or switching accounts starts the history again.
 
 Switch between bar, candlestick and line charts with Alt+1, Alt+2 and Alt+3. Hollow candles, area,
 baseline and Heikin Ashi charts are on the toolbar and in the **Charts** menu.
 
-Charts are drawn by Meridian, OpenTerm5's own chart engine. Drag the chart to scroll; scrolling back
+Charts are drawn by Meridian, OpenTerm's own chart engine. Drag the chart to scroll; scrolling back
 loads older history. The mouse wheel zooms as TradingView does: a little per notch, keeping the latest
 bar in place (hold Ctrl to zoom around the pointer), down to two bars across the chart. Drag the price
 axis to rescale it (double-click it to return to automatic scaling), drag the time axis to change the
@@ -176,6 +176,13 @@ Kanagawa and GitHub Dark Dimmed; the light ones are Meridian Light, Catppuccin L
 Light, Rosé Pine Dawn and GitHub Light. **Match System** follows your operating system's light or
 dark setting between Meridian Dark and Light. Themes replace MetaTrader's chart colour schemes.
 
+**Settings → Appearance** has the whole gallery: the eight featured themes, then every other one
+under **Dark** and **Light**, with a field to find a theme by name. It adds One Dark, Solarized Dark,
+Everforest, Ayu, Night Owl, Material Palenight, SynthWave '84, Cobalt2, Catppuccin Macchiato,
+Horizon, Moonlight, Poimandres, Gruvbox Light, Tokyo Night Light, Kanagawa Lotus, One Light, Nord
+Light and five of OpenTerm's own (Phosphor, Slate, Ember, Ledger, Porcelain). These are picked in
+Settings only; the menus keep the short list.
+
 A chart can also have a theme of its own: right-click it and choose one under **Theme**. Besides the
 window themes, that menu has chart themes: Classic, Aurora, Amber Terminal, Colour-blind Safe (blue
 for up, orange for down), Ink (grey and black, for printing), Daylight and High Contrast. Charts you
@@ -269,14 +276,14 @@ them on every chart of the same symbol in the layout, **All Layouts** on every c
 every layout, and **Off** keeps them on the chart they were drawn on. A blank layout starts without the
 drawings of the other layouts (except **All Layouts** ones); copy a layout to take its drawings along.
 
-Layouts, their arrangements, sizes and sync settings are saved with your profile and restored when OpenTerm5 starts.
+Layouts, their arrangements, sizes and sync settings are saved with your profile and restored when OpenTerm starts.
 Charts saved by earlier versions open as one layout each, or as one multi-chart layout if they were floating windows.
 
 ### Picture in picture
 
 A chart tab can leave the main window for its own window that stays on top of other applications,
 with its whole layout. Use it to put tabs on other monitors, or to keep watching while you work
-elsewhere or with OpenTerm5 minimised.
+elsewhere or with OpenTerm minimised.
 
 - **Pop a tab out:** drag it out of the tab bar and release it anywhere else; it opens in Lite.
   Or right-click the tab and choose **Picture in Picture: Lite** or **Full**.
@@ -297,7 +304,7 @@ elsewhere or with OpenTerm5 minimised.
 
 While a tab is out, the tab bar still lists it, greyed with a window mark; clicking it brings its
 window forward. Everything you change in the window is saved on the tab. Windows are not reopened
-the next time OpenTerm5 starts. On Linux with Wayland, a dragged-out tab opens where the system
+the next time OpenTerm starts. On Linux with Wayland, a dragged-out tab opens where the system
 places new windows rather than where you released it.
 
 ## Placing orders
@@ -353,7 +360,7 @@ replays.
 ### Order results
 
 Every request is reported in the dialog and in the Journal with the broker's return code. If the
-connection drops before the broker confirms an order, OpenTerm5 reports the outcome as unknown. It
+connection drops before the broker confirms an order, OpenTerm reports the outcome as unknown. It
 never re-sends the order automatically, so check **Toolbox → Trade** before trying again.
 
 ## Managing open positions
@@ -400,7 +407,7 @@ Open positions and orders are drawn on the chart:
   **Cancel** to discard it.
 - **Add a missing stop or target:** a position without a stop loss or take profit shows **SL** or
   **TP** tabs on its entry line. Drag a tab up or down and release to set the level.
-- **Close from the chart:** click the **×** on the entry line. OpenTerm5 asks for confirmation unless
+- **Close from the chart:** click the **×** on the entry line. OpenTerm asks for confirmation unless
   one-click trading is on.
 - **Focus one trade:** with several trades on a chart, point at a trade's label on the chart, or at
   its row in **Toolbox → Trade**, to see which stop and target belong to it. Its entry, stop loss and
@@ -424,7 +431,7 @@ price; it never sends an order directly.
 
 **Tools → Price Alerts…** sets alerts on the bid or ask price, and **Add Alert** in the chart's context
 menu sets one at the price under the pointer. Active alerts show as dashed lines labelled **Alert** on
-the symbol's charts. An alert fires once, in the Journal and as a notice in the window, while OpenTerm5
+the symbol's charts. An alert fires once, in the Journal and as a notice in the window, while OpenTerm
 is running and connected to that account.
 
 ## History

@@ -10,7 +10,16 @@ import { replaySpeeds } from '../../lib/replay-model';
 import { useStore } from '../../lib/store';
 import { placeBacktestOrder, togglePanel } from '../../lib/commands';
 import { openDialog, workspace } from '../../lib/workspace';
+import { isWake, playToWake, stopPlayingToWake, watchStore, type Wake } from '../../lib/watch/run-watches';
 import { ToolButton } from '../Toolbar';
+
+// What woke the backtest, in a line: the first watch that fired with its note, or why else it stopped.
+function wakeText(wake: Wake): string {
+  const fired = wake.fired[0];
+  if (fired) return `${fired.watch.id} "${fired.watch.name}" fired at ${formatTime(fired.time, false)}: ${fired.watch.note}`;
+  if (wake.expired[0]) return `${wake.expired[0].id} "${wake.expired[0].name}" ended (${wake.expired[0].expires}).`;
+  return wake.events[0] ?? '';
+}
 
 const menuAbove = (event: React.MouseEvent<HTMLElement>, items: readonly MenuItem[]) => {
   const box = event.currentTarget.getBoundingClientRect();
@@ -28,6 +37,12 @@ export function BacktestTransport() {
   const notice = useStore(backtest, (state) => state.notice);
   const isPlacing = useStore(workspace, (state) => state.tool === 'riskOrder');
   const [date, setDate] = useState<string | null>(null);
+  const watchCount = useStore(watchStore, (state) => state.watches.length);
+  const isPlayingToWake = useStore(watchStore, (state) => state.isPlaying);
+  const nextWake = () => {
+    if (isPlayingToWake) return stopPlayingToWake();
+    void playToWake().then((wake) => { if (wake && isWake(wake)) backtest.set({ notice: wakeText(wake) }); });
+  };
   if (!item || !session) {
     // Backtest mode before a session: start or resume one, or leave.
     return (
@@ -81,6 +96,7 @@ export function BacktestTransport() {
         <ToolButton icon={session.isPlaying ? 'pause' : 'play'} isDisabled={isStopped} hint={{ title: session.isPlaying ? 'Pause' : 'Play', shortcut: 'Shift+Down' }} onClick={toggleReplayPlay} />
         <ToolButton icon="stepForward" isDisabled={isStopped} hint={{ title: 'Step', shortcut: 'Shift+Right', description: interval ? `Move every chart on by one ${interval} bar. Orders fill on the way.` : undefined }} onClick={stepReplay} />
         <ToolButton text={speed} hasMenu hint={{ title: 'Speed', description: 'How fast Play steps the charts.' }} onClick={(event) => menuAbove(event, speeds)} />
+        <ToolButton text={isPlayingToWake ? 'Stop' : 'Next Wake'} isActive={isPlayingToWake} isDisabled={!isRunning || (!watchCount && !isPlayingToWake)} hint={{ title: 'Next Wake', description: watchCount ? `Play on as fast as the charts can follow until one of the agent's ${watchCount} watches fires, a trade opens or closes, or a new trading day begins.` : 'Plays on to the agent\'s next watch; it has set none yet.' }} onClick={nextWake} />
         <ToolButton text={interval ?? 'Auto'} hasMenu isDisabled={!interval} hint={{ title: 'Step Size', description: 'How far each step moves the clock. Charts on longer timeframes show their current bar forming.' }} onClick={(event) => menuAbove(event, intervals)} />
         <ToolButton icon="riskOrder" text="Place Order" isPrimary={!isPlacing} isActive={isPlacing} isDisabled={!isRunning} hint={{ title: 'Place Order', shortcut: 'F9', description: 'Drag the entry on the chart, then click the stop loss and take profit. Set the risk in the planner; the volume follows it.' }} onClick={() => (isPlacing ? workspace.set({ tool: 'cursor' }) : placeBacktestOrder())} />
         <span className="toolbar-divider" />

@@ -31,6 +31,19 @@ export interface MeridianUiTokens {
   controlShadow: string;
   shadow: string;
   focus: string;
+  // A host with a design system may add these; each falls back to an older token when missing.
+  fill?: string;
+  knob?: string;
+  thumb?: string;
+  onSignal?: string;
+  accentInk?: string;
+  focusColor?: string;
+  onAccentInk?: string;
+  // Corner radii as CSS lengths; the chart scales them by the host's `--rs` corner factor when it has one.
+  radiusTag?: string;
+  radiusMenu?: string;
+  radiusField?: string;
+  radiusControl?: string;
 }
 
 export interface MeridianChartTokens {
@@ -74,7 +87,7 @@ export interface ThemePatch {
 const fontFamily = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Ubuntu, sans-serif";
 const palette = ['#2962ff', '#ff9800', '#e91e63', '#00bcd4', '#9c27b0', '#4caf50', '#ffeb3b'];
 
-// OpenTerm5's original neutral dark palette: greys without a blue cast.
+// OpenTerm's original neutral dark palette: greys without a blue cast.
 export const meridianDark: MeridianTheme = {
   id: 'meridian-dark',
   label: 'Meridian Dark',
@@ -291,13 +304,19 @@ export function readableTextOn(fill: string, theme: MeridianTheme): string {
   return candidates[ratios.indexOf(Math.max(...ratios.map((ratio) => ratio ?? 0)))];
 }
 
+// As `readableTextOn`, but the host's own label colour for that fill wins wherever it reads.
+export function labelOn(fill: string, theme: MeridianTheme, preferred: string | undefined): string {
+  const ratio = preferred ? contrastRatio(preferred, fill) : null;
+  return preferred && ratio !== null && ratio >= 4.5 ? preferred : readableTextOn(fill, theme);
+}
+
 const kebab = (key: string) => key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 const filledTokens = ['buy', 'sell', 'profit', 'loss', 'warn', 'bad'] as const;
 
 // The theme's tokens, plus a `--<token>-text` label colour for each colour the host fills tags with.
 export function themeCssVariables(theme: MeridianTheme): Record<string, string> {
   return {
-    ...Object.fromEntries(Object.entries(theme.ui).map(([key, value]) => [`--${kebab(key)}`, value])),
+    ...Object.fromEntries(Object.entries(theme.ui).filter((entry): entry is [string, string] => typeof entry[1] === 'string').map(([key, value]) => [`--${kebab(key)}`, value])),
     ...Object.fromEntries(filledTokens.map((key) => [`--${key}-text`, readableTextOn(theme.ui[key], theme)])),
   };
 }
