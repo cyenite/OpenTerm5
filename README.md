@@ -16,6 +16,7 @@
   <a href="https://github.com/cyenite/OpenTerm5/releases"><img src="https://img.shields.io/github/v/release/cyenite/OpenTerm5?label=download&color=0A84FF" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-0A84FF" alt="Platforms: Linux, macOS, Windows">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-30D158.svg" alt="License: AGPL-3.0"></a>
+  <a href="https://buymeacoffee.com/cyenite"><img src="https://img.shields.io/badge/buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=000000" alt="Buy me a coffee"></a>
 </p>
 
 <p align="center">
@@ -591,7 +592,8 @@ code. Read the [contributing guide](CONTRIBUTING.md) to get started, and follow 
 [code of conduct](CODE_OF_CONDUCT.md). Please report security issues privately as described in
 [SECURITY.md](SECURITY.md).
 
-If OpenTerm saves you a subscription or two, a star on the repo is a lovely way to say thanks.
+If OpenTerm saves you a subscription or two, a star on the repo is a lovely way to say thanks. You can
+also [buy me a coffee](https://buymeacoffee.com/cyenite).
 
 ## Licence
 
