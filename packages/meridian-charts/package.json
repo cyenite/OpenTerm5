@@ -1,7 +1,7 @@
 {
   "name": "@meridian/charts",
   "version": "0.2.0",
-  "description": "Meridian charts: a canvas chart engine with studies, drawing tools and a theme system, shared by Meridian and OpenTerm5.",
+  "description": "Meridian charts: a canvas chart engine with studies, drawing tools and a theme system, shared by Meridian and OpenTerm.",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",

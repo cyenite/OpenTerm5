@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+<script src="../../preview.js"></script>
+<title>Agent card</title>
+<style>
+html,body{margin:0}
+body{background:var(--bg)}
+.demo{box-sizing:border-box;position:relative;min-height:470px;padding:16px;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.note{font-size:11.5px;color:var(--label2)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;width:100%}.a5 .acard{margin:0}
+</style>
+</head>
+<body>
+<div class="a5 demo" style="align-items:flex-start"><div class="grid">
+<section class="acard" aria-label="Strategy card"><div style="display:flex;align-items:center;gap:8px"><span style="flex:1;font-size:14px;font-weight:700;letter-spacing:-0.01em">London sweep of the Asia range</span><span class="tag is-warn">1 open point</span></div>
+<div style="display:flex;gap:9px;padding:7px 0 0"><span style="width:7px;height:7px;flex:none;margin-top:6px;border-radius:4px;background:var(--good)"></span><span><b>Setup</b> London takes out one side of the Asia range.<code style="display:block;margin-top:2px;color:var(--label2)">phase == london and sweptBelow(asia.low)</code></span></div>
+<div style="display:flex;gap:9px;padding:7px 0 0"><span style="width:7px;height:7px;flex:none;margin-top:6px;border-radius:4px;background:var(--good)"></span><span><b>Target</b> Twice the risk.<code style="display:block;margin-top:2px;color:var(--label2)">2R</code></span></div>
+<div style="display:flex;gap:9px;padding:7px 0 0"><span style="width:7px;height:7px;flex:none;margin-top:6px;border-radius:4px;background:var(--orange)"></span><span><b>Bias</b> Not stated: both directions, or only with the H4 trend?</span></div>
+<p class="note" style="margin:10px 0 0">A run cannot start until every point is clear.</p></section>
+<section class="acard" aria-label="The agent asks" style="box-shadow:inset 0 0 0 1px var(--orange)"><div style="display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:600;color:var(--orange-t)"><span style="width:6px;height:6px;border-radius:3px;background:currentColor"></span>Needs your answer</div>
+<p style="margin:6px 0 0;font-weight:600;line-height:1.4">Should I take sweeps in both directions, or only with the H4 trend?</p>
+<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px"><button class="tap btn is-quiet">With the H4 trend only</button><button class="tap btn is-quiet">Both directions</button></div>
+<p class="note" style="margin:8px 0 0">Or type your own answer below.</p></section>
+<section class="acard" aria-label="Run setup"><div style="font-size:14px;font-weight:700;letter-spacing:-0.01em">Run setup</div>
+<div style="margin:6px -8px 0"><div class="kv"><span>Period</span><span>Mon 23 Nov to Fri 27 Nov</span></div><div class="kv"><span>Charts</span><span>M5 focus, H4, H1</span></div><div class="kv"><span>Risk per trade</span><span>1.0%</span></div><div class="kv"><span>Budget</span><span>$5.00</span></div></div>
+<p class="note" style="margin:6px 0 0">About 15 wakes. Each takes 20 to 60 seconds of model time.</p>
+<div style="display:flex;gap:6px;margin-top:10px"><button class="tap btn is-primary" style="flex:1">Start run</button><button class="tap btn is-quiet">Edit</button></div></section>
+<section class="acard" aria-label="Run report"><div style="display:flex;align-items:center;gap:8px"><span style="flex:1;font-size:14px;font-weight:700;letter-spacing:-0.01em">Run report</span><span class="tag">5 trading days</span></div>
+<dl style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;margin:10px 0 0"><div class="stat"><dt>Trades</dt><dd>3</dd></div><div class="stat"><dt>Won</dt><dd>67%</dd></div><div class="stat"><dt>Net</dt><dd style="color:var(--up-t)">+3.0R</dd></div><div class="stat"><dt>Expectancy</dt><dd>+1.0R</dd></div><div class="stat"><dt>Drawdown</dt><dd>-1.0R</dd></div><div class="stat"><dt>Cost</dt><dd>$0.61</dd></div></dl>
+<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--sep)"><div class="cap">Honesty check</div><p style="margin:6px 0 0;font-size:12.5px;line-height:1.45"><b style="color:var(--orange-t)">Too few trades.</b> Three trades cannot tell skill from luck.</p></div>
+<div style="display:flex;gap:6px;margin-top:12px"><button class="tap btn is-quiet" style="flex:1">See every trade</button><button class="tap btn is-quiet" style="flex:1">Export CSV</button></div></section>
+</div></div>
+</body>
+</html>

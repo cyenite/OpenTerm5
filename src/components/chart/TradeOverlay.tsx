@@ -45,12 +45,12 @@ function PlannerPanel({ symbol, lines, digits, error, title, preview, currency, 
     <div className="planner-panel" onPointerDown={(event) => event.stopPropagation()} onMouseDown={(event) => event.stopPropagation()}>
       <header>
         <strong>{title}</strong>
-        <span className="is-muted">{symbol}</span>
+        <span>{symbol}</span>
       </header>
       <Segmented label="Risk mode" value={preferences.mode} options={plannerRiskModes} onChange={(value) => setRiskPreferences({ mode: value })} />
       <label className="planner-amount">
         <span>Risk</span>
-        <input type="number" min={0} step={preferences.mode === 'money' ? 10 : 0.1} value={preferences.value} onChange={(event) => setRiskPreferences({ value: Number(event.target.value) })} aria-label={`Risk ${mode.label}`} />
+        <input type="number" className="plain planner-number" min={0} step={preferences.mode === 'money' ? 10 : 0.1} value={preferences.value} onChange={(event) => setRiskPreferences({ value: Number(event.target.value) })} aria-label={`Risk ${mode.label}`} />
         <em>{preferences.mode === 'money' ? currency : mode.unit}</em>
       </label>
       <Switch label="Execute at market" hint="Ignore the entry line and fill at the live price." isOn={isMarketForced} onChange={onMarket} />
@@ -67,8 +67,8 @@ function PlannerPanel({ symbol, lines, digits, error, title, preview, currency, 
       </div>
       <p className="planner-hint">{lines.target ? 'Drag any line to adjust.' : 'Click to place the take profit, or place the order without one.'}</p>
       <div className="planner-actions">
-        <button type="button" onClick={onCancel}>Cancel</button>
-        <button type="button" className="is-primary" disabled={!!error || !preview || isBusy} onClick={onPlace}>{isBusy ? <><span className="spinner" aria-hidden /> Sending…</> : 'Place order'}</button>
+        <button type="button" className="btn tap" onClick={onCancel}>Cancel</button>
+        <button type="button" className="btn tap is-primary" disabled={!!error || !preview || isBusy} onClick={onPlace}>{isBusy ? <><span className="spinner" aria-hidden /> Sending…</> : 'Place order'}</button>
       </div>
     </div>
   );
@@ -116,7 +116,7 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
   const [edit, setEdit] = useState<Edit | null>(null);
   // A dragged plan line follows the pointer; the assistant's preview catches up behind it.
   const [planDrag, setPlanDrag] = useState<{ id: string; price: number } | null>(null);
-  const drag = useRef<{ line: OverlayLine; pointerId: number } | null>(null);
+  const drag = useRef<{ line: OverlayLine; pointerId: number; pinnedBefore: string | null; hasMoved: boolean } | null>(null);
   const linesRef = useRef<OverlayLine[]>([]);
   const geometry = useLineGeometry(controller, linesRef);
   const isPlanning = tool === 'riskOrder' && !isReadOnly;
@@ -282,7 +282,7 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
   useEffect(() => {
     if (!isPinned) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') clearPinnedTrade(); };
-    const onDown = (event: PointerEvent) => { if (!(event.target as Element | null)?.closest?.('.overlay-line.has-group, .trades tr')) clearPinnedTrade(); };
+    const onDown = (event: PointerEvent) => { if (!(event.target as Element | null)?.closest?.('.overlay-line.has-group, .pcard')) clearPinnedTrade(); };
     view.addEventListener('keydown', onKey, true);
     view.addEventListener('pointerdown', onDown, true);
     return () => { view.removeEventListener('keydown', onKey, true); view.removeEventListener('pointerdown', onDown, true); };
@@ -310,8 +310,10 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
     event.preventDefault();
     event.stopPropagation();
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    drag.current = { line, pointerId: event.pointerId };
-    if (line.group) pinTrade(line.group);
+    drag.current = { line, pointerId: event.pointerId, pinnedBefore: tradeFocus.get().pinned, hasMoved: false };
+    // A trade is in focus while one of its lines is dragged, and a plain click on a line pins it.
+    // The Trade Assistant's plan is never pinned: only real trades take the lasting focus.
+    if (line.group && !line.isPlan) pinTrade(line.group);
     if (!line.onMove) setEdit({ id: line.id, price: line.price, apply: async () => undefined });
   };
 
@@ -320,10 +322,17 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
     if (!active || active.pointerId !== event.pointerId) return;
     const price = priceAt(event.clientY, event.currentTarget as HTMLElement);
     if (price === null) return;
+    active.hasMoved = true;
     if (active.line.onMove) {
       active.line.onMove(price);
       if (active.line.isPlan) setPlanDrag({ id: active.line.id, price });
     } else setEdit((current) => ({ ...(current?.id === active.line.id ? current : { apply: async () => undefined }), id: active.line.id, price }));
+  };
+
+  // A drag that moved its line hands the focus back to what was pinned before it. Left pinned, the
+  // dragged trade would keep every other trade's lines faded, as if they could not be used.
+  const releaseFocus = (active: { line: OverlayLine; pinnedBefore: string | null; hasMoved: boolean }) => {
+    if (active.hasMoved && active.line.group && !active.line.isPlan && tradeFocus.get().pinned === active.line.group) tradeFocus.set({ pinned: active.pinnedBefore });
   };
 
   const endDrag = (event: ReactPointerEvent) => {
@@ -331,9 +340,13 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
     if (!active || active.pointerId !== event.pointerId) return;
     drag.current = null;
     setPlanDrag(null);
+    releaseFocus(active);
     const price = priceAt(event.clientY, event.currentTarget as HTMLElement);
     if (price === null) return;
-    if (active.line.onDrop) active.line.onDrop(price);
+    // A press that did not move the line is a click, not a change: nothing is sent to the broker
+    // (it would answer "no changes", or a click on a tag's SL button would set a stop at the entry).
+    if (active.line.onDrop && active.hasMoved && price !== active.line.price) active.line.onDrop(price);
+    else if (!active.line.onMove) setEdit((current) => (current?.id === active.line.id && !current.isSending ? null : current));
     if (isPlacing) {
       setIsPlacing(false);
       if (stage === 'ready' && workspace.get().tool === 'riskOrder') workspace.set({ tool: 'cursor' });
@@ -343,9 +356,11 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
   // A capture lost without a release (the window lost focus, the line went away) ends the drag
   // where it stands instead of leaving it attached to the pointer.
   const loseDrag = (event: ReactPointerEvent) => {
-    if (drag.current?.pointerId !== event.pointerId) return;
+    const active = drag.current;
+    if (active?.pointerId !== event.pointerId) return;
     drag.current = null;
     setPlanDrag(null);
+    releaseFocus(active);
   };
 
   const place = (event: ReactPointerEvent) => {

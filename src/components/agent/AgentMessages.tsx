@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { agentToolActivity, type AgentConversation, type AgentMessage, type AgentReply, type AgentToolUse } from '../../../shared/agent';
 import { agentDrawingsLeft, removeAgentDrawings, sendToAgent, setAgentDraft, strategyTemplate } from '../../lib/agent/agent';
 import { useStore } from '../../lib/store';
-import { activeChart, workspace } from '../../lib/workspace';
-import { Icon } from '../ui/Icon';
+import { workspace } from '../../lib/workspace';
+import { Icon, type IconName } from '../ui/Icon';
 import { AgentText } from './AgentText';
 import { ForecastCard } from './ForecastCards';
 import { RunReportCard } from './RunReportCard';
@@ -19,6 +19,19 @@ const suggestions = [
   'How did the London and New York sessions trade over the last 3 days?',
   'Add RSI and tell me whether momentum agrees with price.',
 ] as const;
+
+// The empty state's tiles: what the agent can do, each sending the suggestion it stands for. The
+// suggestions no tile sends are listed under them.
+const capabilities: readonly { icon: IconName; name: string; text: string; prompt: string | null }[] = [
+  { icon: 'analysis', name: 'Read the chart', text: 'Bias, structure, momentum and key levels, top-down.', prompt: suggestions[0] },
+  { icon: 'trend', name: 'Daily forecast', text: 'Scenarios with odds, drawn and graded from the bars.', prompt: suggestions[1] },
+  { icon: 'candles', name: 'Weekly outlook', text: 'The week ahead for this market, drawn on the chart.', prompt: suggestions[2] },
+  { icon: 'alert', name: 'This week\'s news', text: 'High-impact releases, marked where they land.', prompt: suggestions[3] },
+  { icon: 'hline', name: 'Key levels', text: 'Support and resistance marked on the chart.', prompt: suggestions[4] },
+  { icon: 'backtest', name: 'Backtest a strategy', text: 'Your rules, checked, approved and played forward.', prompt: null },
+];
+
+const tried = new Set<string>(capabilities.flatMap((capability) => (capability.prompt ? [capability.prompt] : [])));
 
 export function formatDuration(ms: number): string {
   if (ms < 1_000) return `${(ms / 1_000).toFixed(1)} s`;
@@ -48,6 +61,10 @@ const shortValue = (value: unknown) => {
   return text.length > 160 ? `${text.slice(0, 160)}…` : text;
 };
 
+const clockOf = (time: number) => new Date(time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+
+const markStates = { running: 'is-running', done: 'is-done', failed: 'is-failed' } as const;
+
 interface StepProps {
   tool: AgentToolUse;
 }
@@ -59,20 +76,21 @@ function Step({ tool }: StepProps) {
   const duration = (tool.endedAt ?? now) - tool.startedAt;
   const args = Object.entries(tool.args);
   return (
-    <li className={`agent-step is-${tool.state}${isOpen ? ' is-open' : ''}`}>
+    <li className={`agent-step is-${tool.state}`}>
       <div className="agent-step-row">
-        <button type="button" className="agent-step-toggle" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)} title={isOpen ? 'Hide details' : 'Show what was asked and returned'}>
-          <span className="agent-step-mark" aria-hidden />
+        <button type="button" className="step row tap" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)} title={isOpen ? 'Hide details' : 'Show what was asked and returned'}>
+          <span className={`mark ${markStates[tool.state]}`} aria-hidden />
           <span className="agent-step-label">{stepLabel(tool)}</span>
+          <span className="sr-only">{tool.state === 'failed' ? 'Failed' : tool.state === 'running' ? 'Running' : 'Done'}</span>
+          <code className="agent-step-tool">{tool.name}</code>
           <span className="agent-step-time">{formatDuration(Math.max(0, duration))}</span>
           <Icon name="chevron" size={12} />
         </button>
-        {left > 0 && <button type="button" className="agent-step-action" onClick={() => removeAgentDrawings(tool.drawingIds)} title="Remove these drawings from the chart">Remove</button>}
+        {left > 0 && <button type="button" className="tbtn tap agent-step-remove" onClick={() => removeAgentDrawings(tool.drawingIds)} title="Remove these drawings from the chart">Remove</button>}
       </div>
       {isOpen && (
         <div className="agent-step-details">
-          <div className="agent-step-tool">{tool.name}</div>
-          {args.length > 0 && <dl>{args.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{shortValue(value)}</dd></div>)}</dl>}
+          {args.map(([key, value]) => <div key={key} className="agent-step-arg"><span>{key}</span><span>{shortValue(value)}</span></div>)}
           {tool.error && <p className="agent-step-error">{tool.error}</p>}
           {tool.preview && <pre>{tool.preview}</pre>}
         </div>
@@ -89,51 +107,36 @@ function Steps({ tools }: StepsProps) {
   return <ul className="agent-steps" aria-label="What the agent did">{tools.map((tool) => <Step key={tool.id} tool={tool} />)}</ul>;
 }
 
-type Group = { kind: 'text'; key: string; text: string } | { kind: 'thinking'; key: string; text: string } | { kind: 'steps'; key: string; tools: AgentToolUse[] };
-
 interface ThinkingProps {
   text: string;
   isLive: boolean;
 }
 
-// The model's reasoning, open while it is still thinking and folded to its first line once it has
-// moved on to acting or answering.
+// The model's reasoning, open while it is still thinking and folded to one line once it has moved
+// on to acting or answering.
 function Thinking({ text, isLive }: ThinkingProps) {
-  const [isOpen, setIsOpen] = useState<boolean | null>(null);
+  const [isChosenOpen, setIsChosenOpen] = useState<boolean | null>(null);
+  const isOpen = isChosenOpen ?? isLive;
   const preview = text.trim().split('\n')[0].slice(0, 120);
   return (
-    <details className={`agent-thought${isLive ? ' is-live' : ''}`} open={isOpen ?? isLive} onToggle={(event) => setIsOpen((event.currentTarget as HTMLDetailsElement).open)}>
-      <summary><span className="agent-thought-label">{isLive ? 'Thinking' : 'Thought'}</span> <span className="agent-thought-preview">{preview}</span></summary>
-      <p>{text.trim()}</p>
-    </details>
+    <div className="agent-thought">
+      <button type="button" className="step row tap" aria-expanded={isOpen} onClick={() => setIsChosenOpen(!isOpen)}>
+        <Icon name="agent" size={13} />
+        <span className="agent-thought-label">{isLive ? 'Thinking' : 'Thought'}</span>
+        {!isOpen && <span className="agent-thought-preview">{preview}</span>}
+        <Icon name="chevron" size={12} />
+      </button>
+      {isOpen && <p className="think">{text.trim()}{isLive && <span className="caret" aria-hidden />}</p>}
+    </div>
   );
 }
 
-// Text and steps in the order they happened, consecutive steps together.
-function groups(reply: AgentReply): Group[] {
-  const byId = new Map(reply.tools.map((tool) => [tool.id, tool]));
-  const result: Group[] = [];
-  reply.parts.forEach((part, index) => {
-    if (part.kind === 'text') {
-      if (part.text.trim()) result.push({ kind: 'text', key: `t${index}`, text: part.text });
-      return;
-    }
-    if (part.kind === 'thinking') {
-      if (part.text.trim()) result.push({ kind: 'thinking', key: `r${index}`, text: part.text });
-      return;
-    }
-    const tool = byId.get(part.id);
-    if (!tool) return;
-    const last = result[result.length - 1];
-    if (last?.kind === 'steps') last.tools.push(tool);
-    else result.push({ kind: 'steps', key: `s${index}`, tools: [tool] });
-  });
+// A reply in the fixed order of every reply: reasoning, the steps, then what it says.
+function partsOf(reply: AgentReply): { thinking: string; text: string } {
   // Replies saved before the timeline existed have tools and text but no parts.
-  if (!reply.parts?.length) {
-    if (reply.tools.length) result.push({ kind: 'steps', key: 'steps', tools: [...reply.tools] });
-    if (reply.text) result.push({ kind: 'text', key: 'text', text: reply.text });
-  }
-  return result;
+  if (!reply.parts?.length) return { thinking: '', text: reply.text };
+  const join = (kind: 'text' | 'thinking') => reply.parts.flatMap((part) => (part.kind === kind && part.text.trim() ? [part.text.trim()] : [])).join('\n\n');
+  return { thinking: join('thinking'), text: join('text') };
 }
 
 interface ReplyProps {
@@ -145,16 +148,19 @@ interface ReplyProps {
 function Reply({ reply, isSetupShown, isStrategyShown }: ReplyProps) {
   const now = useNow(reply.isStreaming);
   const duration = (reply.endedAt ?? now) - reply.time;
-  const shown = groups(reply);
+  const { thinking, text } = partsOf(reply);
+  const isThinkingLive = reply.isStreaming && !text && !reply.tools.some((tool) => tool.state === 'running');
   return (
     <article className="agent-reply">
       <header className="agent-reply-head">
         <Icon name="agent" size={13} />
         <span className="agent-reply-name">{reply.agent || 'AI agent'}</span>
-        <span className="agent-reply-meta">{reply.isStreaming ? 'working' : 'done'} · {formatDuration(Math.max(0, duration))}{reply.tools.length ? ` · ${reply.tools.length} step${reply.tools.length === 1 ? '' : 's'}` : ''}</span>
+        <span className="agent-reply-meta">{clockOf(reply.time)} · {reply.isStreaming ? 'working' : 'done'} · {formatDuration(Math.max(0, duration))}{reply.tools.length ? ` · ${reply.tools.length} step${reply.tools.length === 1 ? '' : 's'}` : ''}</span>
       </header>
-      {shown.map((group, index) => (group.kind === 'text' ? <AgentText key={group.key} text={group.text} /> : group.kind === 'thinking' ? <Thinking key={group.key} text={group.text} isLive={reply.isStreaming && index === shown.length - 1} /> : <Steps key={group.key} tools={group.tools} />))}
-      {reply.isStreaming && !shown.length && <p className="agent-thinking">Thinking…</p>}
+      {thinking && <Thinking text={thinking} isLive={isThinkingLive} />}
+      {reply.tools.length > 0 && <Steps tools={reply.tools} />}
+      {text && <AgentText text={text} />}
+      {reply.isStreaming && !thinking && !text && !reply.tools.length && <p className="agent-waiting">Thinking…</p>}
       {forecastIds(reply).map((id) => <ForecastCard key={id} id={id} />)}
       {isStrategyShown && <StrategyCard />}
       {isSetupShown && <SetupCard />}
@@ -178,24 +184,26 @@ interface WakeCardProps {
   text: string;
 }
 
-// A wake the run sent: its first line and what fired, the rest (account, results, notes) on demand.
+// A wake the run sent: why it woke and what fired, the rest (account, results, notes) on demand.
 function WakeCard({ text }: WakeCardProps) {
+  const [isOpen, setIsOpen] = useState(false);
   const [head, ...rest] = text.split('\n');
   const fired = rest.find((line) => /fired at|^Ended:|began|Nothing is watched|A trade/.test(line)) ?? '';
   return (
-    <details className="agent-wake">
-      <summary>
-        <span className="agent-wake-head">{head.replace(/^\[|\]$/g, '')}</span>
-        {fired && <span className="agent-wake-what">{fired}</span>}
-      </summary>
-      <pre>{rest.join('\n')}</pre>
-    </details>
+    <div className="agent-wake">
+      <div className="agent-wake-tags">
+        <span className="tag is-accent">{head.replace(/^\[|\]$/g, '')}</span>
+        <button type="button" className="plain tap agent-wake-toggle" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>{isOpen ? 'Hide details' : 'Details'}</button>
+      </div>
+      {fired && <p className="agent-wake-what">{fired}</p>}
+      {isOpen && <pre>{rest.join('\n')}</pre>}
+    </div>
   );
 }
 
 function Message({ message, cards }: MessageProps) {
   if (message.role === 'user' && message.kind === 'wake') return <WakeCard text={message.text} />;
-  if (message.role === 'user') return <div className="agent-user"><p>{message.text}</p></div>;
+  if (message.role === 'user') return <div className="agent-user"><p className="bubble">{message.text}</p></div>;
   return <Reply reply={message} isSetupShown={cards.setup === message.id} isStrategyShown={cards.strategy === message.id} />;
 }
 
@@ -217,17 +225,28 @@ interface EmptyProps {
 }
 
 function Empty({ isConnected }: EmptyProps) {
-  const chart = useStore(workspace, (state) => activeChart(state));
   return (
     <div className="agent-empty">
-      <div className="agent-empty-mark"><Icon name="agent" size={22} /></div>
-      <strong>Ask about {chart ? `${chart.symbol} ${chart.timeframe}` : 'the chart'}</strong>
-      <p>The agent reads the chart the way a trader does, across timeframes, forms its own view, writes indicators, runs backtests and draws its analysis on the chart. It never places real trades.</p>
+      <div className="agent-empty-head">
+        <h2>One agent for the whole chart</h2>
+        <p>It reads the chart across timeframes the way a trader does, draws its analysis, writes indicators and plays a backtest forward where you can watch. It trades a simulated account, or a demo account when you start one. Never a live account.</p>
+      </div>
       {isConnected && (
-        <div className="agent-suggestions">
-          {suggestions.map((text) => <button key={text} type="button" onClick={() => void sendToAgent(text)}>{text}</button>)}
-          <button type="button" className="is-template" onClick={() => setAgentDraft(strategyTemplate)}>Backtest my strategy… <small>fill in your rules</small></button>
-        </div>
+        <>
+          <div className="agent-caps">
+            {capabilities.map((capability) => (
+              <button key={capability.name} type="button" className="cap-tile tap" onClick={() => (capability.prompt ? void sendToAgent(capability.prompt) : setAgentDraft(strategyTemplate))}>
+                <span className="agent-cap-name"><Icon name={capability.icon} size={14} />{capability.name}</span>
+                <span className="agent-cap-text">{capability.text}</span>
+              </button>
+            ))}
+          </div>
+          <div className="agent-suggestions">
+            <div className="cap">Try</div>
+            {suggestions.filter((text) => !tried.has(text)).map((text) => <button key={text} type="button" className="sugg tap" onClick={() => void sendToAgent(text)}>{text}</button>)}
+            <button type="button" className="sugg tap is-template" onClick={() => setAgentDraft(strategyTemplate)}>Backtest my strategy… <span>fill in your rules</span></button>
+          </div>
+        </>
       )}
     </div>
   );
@@ -236,29 +255,21 @@ function Empty({ isConnected }: EmptyProps) {
 interface AgentMessagesProps {
   conversation: AgentConversation | null;
   isConnected: boolean;
+  children?: ReactNode;
 }
 
-export function AgentMessages({ conversation, isConnected }: AgentMessagesProps) {
-  const list = useRef<HTMLDivElement>(null);
-  const isPinned = useRef(true);
-  useEffect(() => {
-    const element = list.current;
-    if (element && isPinned.current) element.scrollTop = element.scrollHeight;
-  }, [conversation]);
+// The feed is a reversed column, so it stays on the newest message without a script and keeps the
+// reader's place once they scroll up.
+export function AgentMessages({ conversation, isConnected, children }: AgentMessagesProps) {
   const messages = conversation?.messages ?? [];
   const cards = useMemo(() => ({ setup: lastToSave(messages, 'run_setup'), strategy: lastToSave(messages, 'strategy_save') }), [messages]);
   return (
-    <div
-      ref={list}
-      className="agent-messages"
-      aria-live="polite"
-      onScroll={(event) => {
-        const element = event.currentTarget;
-        isPinned.current = element.scrollHeight - element.scrollTop - element.clientHeight < 32;
-      }}
-    >
-      {messages.length ? messages.map((message) => <Message key={message.id} message={message} cards={cards} />) : <Empty isConnected={isConnected} />}
-      {conversation && <RunReportCard conversationId={conversation.id} />}
+    <div className="feed scroll agent-feed" aria-live="polite">
+      <div className="agent-feed-list">
+        {messages.length ? messages.map((message) => <Message key={message.id} message={message} cards={cards} />) : <Empty isConnected={isConnected} />}
+        {conversation && <RunReportCard conversationId={conversation.id} />}
+        {children}
+      </div>
     </div>
   );
 }

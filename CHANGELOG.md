@@ -1,11 +1,19 @@
 # Changelog
 
-All notable changes to OpenTerm5 are documented in this file.
+All notable changes to OpenTerm are documented in this file. Entries before the rename call the app
+OpenTerm5, the name it had then.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Changed
+
+- **OpenTerm5 is now called OpenTerm.** The name changes everywhere you read it: the window, the
+  installers, messages and the documentation. Nothing you saved moves: the settings folder is still
+  named `OpenTerm5`, saved passwords and keys still open, sync files keep the `.ot5sync` extension, and
+  links that start with `openterm5://` still work.
 
 ### Added
 

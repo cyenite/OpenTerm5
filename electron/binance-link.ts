@@ -139,7 +139,7 @@ export class BinanceLink extends EventEmitter {
       const rest = new BinanceRest(environment.restUrl, { apiKey, apiSecret }, this.options.fetch, this.options.now);
       await rest.syncClock();
       const restrictions = await this.restrictions(rest, environment.spotUrl);
-      if (restrictions?.enableWithdrawals) throw new Error('This API key can withdraw funds. Create a Binance key with Enable Withdrawals off for OpenTerm5.');
+      if (restrictions?.enableWithdrawals) throw new Error('This API key can withdraw funds. Create a Binance key with Enable Withdrawals off for OpenTerm.');
       const [config, uid] = await Promise.all([
         rest.get<{ canTrade: boolean; dualSidePosition: boolean; multiAssetsMargin: boolean }>('/fapi/v1/accountConfig', {}, true),
         this.uid(rest, environment.spotUrl, apiKey),
@@ -307,7 +307,7 @@ export class BinanceLink extends EventEmitter {
   private status(): TerminalStatus {
     const isTradeAllowed = this.isLoggedIn && !!this.identity?.isTradeAllowed;
     return {
-      mode: 'binance', name: 'OpenTerm5', company: 'Binance', isConnected: this.isLoggedIn, isTradeAllowed,
+      mode: 'binance', name: 'OpenTerm', company: 'Binance', isConnected: this.isLoggedIn, isTradeAllowed,
       connectionState: this.isLoggedIn ? (this.state.state === 'open' ? 'connected' : 'reconnecting') : this.state.state === 'connecting' ? 'authenticating' : 'disconnected',
       capabilities: { history: true, trading: isTradeAllowed, depth: false },
     };
@@ -479,7 +479,7 @@ export class BinanceLink extends EventEmitter {
         const symbol = event.ac as { s: string; l: number } | undefined;
         const assets = event.ai as { j: boolean } | undefined;
         if (symbol) this.configs.set(symbol.s, { ...this.configs.get(symbol.s), symbol: symbol.s, marginType: this.configs.get(symbol.s)?.marginType ?? 'CROSSED', leverage: symbol.l });
-        if (assets && assets.j !== this.isMultiAssets) this.journal('The Binance Multi-Assets mode changed. Sign in again so OpenTerm5 lists the right contracts.');
+        if (assets && assets.j !== this.isMultiAssets) this.journal('The Binance Multi-Assets mode changed. Sign in again so OpenTerm lists the right contracts.');
         break;
       }
       case 'listenKeyExpired':
@@ -854,7 +854,7 @@ export class BinanceLink extends EventEmitter {
     if (dualSidePosition === this.isHedge) return false;
     this.isHedge = dualSidePosition;
     if (this.identity) this.identity = { ...this.identity, isHedging: dualSidePosition };
-    this.journal(`This Binance account is now in ${dualSidePosition ? 'Hedge' : 'One-way'} Mode; OpenTerm5 sends its orders that way.`);
+    this.journal(`This Binance account is now in ${dualSidePosition ? 'Hedge' : 'One-way'} Mode; OpenTerm sends its orders that way.`);
     this.publishTrade(true);
     return true;
   }
@@ -1052,7 +1052,7 @@ export class BinanceLink extends EventEmitter {
   }
 
   // Protection orders of a closed position would otherwise wait to act on the next one. When the
-  // position closed by itself only OpenTerm5's own are cancelled.
+  // position closed by itself only OpenTerm's own are cancelled.
   private async cancelProtection(raw: RawPosition, isOwnOnly = false): Promise<void> {
     const orders = protectionOf(raw, [...this.algos.values()]).filter((order) => !isOwnOnly || /^ot5[st]-/.test(order.clientAlgoId));
     for (const order of orders) {

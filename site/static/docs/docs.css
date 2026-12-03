@@ -1,0 +1,90 @@
+/* The guides, set in the site's own type on the same night ground. Docsify supplies the markup. */
+body { overflow-x: hidden; }
+.loading { padding: 160px 24px; text-align: center; color: var(--dim); }
+.progress { position: fixed; z-index: 30; top: 0; left: 0; height: 2px; background: var(--blue); transition: width .2s, opacity .4s; }
+.app-name, .sidebar-toggle { display: none; }
+main { display: block; }
+
+.sidebar { position: fixed; z-index: 10; top: 78px; bottom: 0; left: max(12px, (100% - 1180px) / 2); width: 268px; padding: 18px 14px 40px 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .14) transparent; font-size: 15px; }
+.sidebar ul { margin: 0; padding: 0; list-style: none; }
+.sidebar-nav > ul > li { margin-top: 22px; font: 600 14px var(--display); letter-spacing: .005em; color: var(--paper); }
+.sidebar-nav > ul > li:first-child { margin-top: 14px; }
+.sidebar-nav > ul > li > ul { margin-top: 8px; font: 400 15px var(--text); letter-spacing: 0; }
+.sidebar-nav a { display: block; padding: 6px 12px; border-radius: 9px; color: var(--dim); }
+.sidebar-nav a:hover { color: var(--paper); background: rgba(255, 255, 255, .05); }
+.sidebar-nav li.active > a { color: var(--paper); font-weight: 500; background: rgba(10, 132, 255, .16); }
+.sidebar-nav .app-sub-sidebar { margin: 4px 0 8px 12px; border-left: 1px solid var(--line); }
+.sidebar-nav .app-sub-sidebar a { padding: 4px 12px; font-size: 14px; border-radius: 0 8px 8px 0; }
+.sidebar-nav .app-sub-sidebar li.active > a { background: none; color: var(--blue-ink); box-shadow: inset 2px 0 0 var(--blue); margin-left: -1px; }
+
+.sidebar .search { margin: 0 0 4px; padding: 0; border-bottom: 0; }
+.search .input-wrap { position: relative; }
+.sidebar .search .input-wrap input { width: 100%; height: 40px; padding: 0 34px 0 14px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .07); color: var(--paper); font: 400 15px var(--text); outline: none; -webkit-appearance: none; }
+.search input::placeholder { color: var(--faint); }
+.search input:focus { box-shadow: 0 0 0 2px var(--blue-ink); }
+.search .clear-button { position: absolute; right: 6px; top: 8px; width: 24px; height: 24px; padding: 0; border: 0; background: none; color: var(--dim); cursor: pointer; display: none; }
+.search .clear-button.show { display: block; }
+.search .clear-button svg { width: 16px; height: 16px; transform: none; }
+.search .results-panel { display: none; margin-top: 10px; }
+.search .results-panel.show { display: block; }
+.search .matching-post { padding: 10px 12px; border-radius: 10px; }
+.search .matching-post:hover { background: rgba(255, 255, 255, .05); }
+.search .matching-post h2 { margin: 0; font: 600 15px var(--display); letter-spacing: 0; }
+.search .matching-post p { margin-top: 4px; font-size: 13.5px; color: var(--dim); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.search .search-keyword { color: var(--blue-ink); font-style: normal; font-weight: 600; }
+.search .empty { padding: 10px 12px; color: var(--faint); }
+.search .results-panel.show ~ .x, .search:has(.results-panel.show) + .sidebar-nav { display: none; }
+
+.content { margin-left: calc(max(12px, (100% - 1180px) / 2) + 300px); margin-right: max(24px, (100% - 1180px) / 2); padding: 124px 0 40px; }
+.markdown-section { max-width: 760px; color: rgba(235, 235, 245, .8); font-size: 17px; line-height: 1.68; }
+.markdown-section > * + * { margin-top: 1.05em; }
+.markdown-section h1 { font-size: clamp(38px, 4.4vw, 58px); letter-spacing: -.035em; color: var(--paper); margin: 0 0 .5em; }
+.markdown-section h1 + p { font-size: 20px; line-height: 1.55; color: var(--dim); }
+.markdown-section h2 { margin-top: 2.2em; padding-top: 1.1em; border-top: 1px solid var(--line); font-size: 31px; color: var(--paper); }
+.markdown-section h3 { margin-top: 1.9em; font-size: 22px; letter-spacing: -.018em; color: var(--paper); }
+.markdown-section h4 { margin-top: 1.6em; font: 600 17px var(--text); color: var(--paper); }
+.markdown-section h1 a, .markdown-section h2 a, .markdown-section h3 a, .markdown-section h4 a { color: inherit; text-decoration: none; }
+.markdown-section a { color: var(--blue-ink); text-decoration: underline; text-decoration-color: rgba(92, 176, 255, .35); text-underline-offset: 3px; }
+.markdown-section a:hover { text-decoration-color: currentColor; }
+.markdown-section strong { color: var(--paper); font-weight: 600; }
+.markdown-section ul, .markdown-section ol { padding-left: 1.25em; }
+.markdown-section li + li { margin-top: .4em; }
+.markdown-section li::marker { color: var(--faint); }
+.markdown-section hr { border: 0; border-top: 1px solid var(--line); margin: 2.4em 0; }
+.markdown-section code { font-size: .86em; color: #D6E7FF; }
+.markdown-section pre { margin-top: 1.3em; }
+.markdown-section pre code { padding: 0; background: none; font-size: 14.5px; color: inherit; }
+.markdown-section blockquote { margin: 1.5em 0; padding: 14px 20px; border-left: 3px solid var(--blue); border-radius: 0 14px 14px 0; background: rgba(255, 255, 255, .04); color: var(--dim); }
+.markdown-section blockquote p + p { margin-top: .7em; }
+.markdown-section table { display: block; overflow-x: auto; width: 100%; margin-top: 1.5em; border-collapse: collapse; font-size: 15.5px; line-height: 1.5; }
+.markdown-section th { padding: 10px 16px 10px 0; text-align: left; font-weight: 500; font-size: 14px; color: var(--faint); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.markdown-section td { padding: 14px 16px 14px 0; vertical-align: top; border-bottom: 1px solid var(--line); }
+.markdown-section td:first-child { color: var(--paper); font-weight: 500; min-width: 8.5em; }
+.markdown-section td:first-child a { white-space: nowrap; }
+.markdown-section img { display: block; max-width: 100%; height: auto; }
+.markdown-section figure { margin: 2em 0; }
+.markdown-section figure img { width: 100%; border-radius: 16px; box-shadow: var(--edge); }
+.markdown-section figcaption { margin-top: 10px; font-size: 14px; color: var(--faint); }
+.markdown-section td img { display: inline-block; vertical-align: middle; border-radius: 6px; }
+
+/* The documentation's own front page. */
+.doc-lead { margin: 0 0 6px; font-size: 21px; line-height: 1.5; color: var(--dim); max-width: 34em; }
+.doc-group { margin-top: 46px; display: grid; grid-template-columns: 170px 1fr; gap: 8px 28px; padding-top: 18px; border-top: 1px solid var(--line); }
+.doc-group h2 { all: unset; display: block; font: 600 20px var(--display); letter-spacing: -.015em; color: var(--paper); }
+.doc-group > div { display: grid; }
+.markdown-section .doc-group a { display: grid; grid-template-columns: minmax(150px, .9fr) 2fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--dim); font-size: 16px; }
+.markdown-section .doc-group a:first-child { padding-top: 2px; }
+.markdown-section .doc-group a b { font: 600 18px var(--display); letter-spacing: -.012em; color: var(--paper); }
+.markdown-section .doc-group a:hover b { color: var(--blue-ink); }
+body[data-page="home"] .markdown-section { max-width: 860px; }
+
+@media (max-width: 940px) {
+  .sidebar { top: 0; left: 0; width: min(320px, 86vw); padding: 84px 16px 40px; background: var(--slate); box-shadow: var(--edge); translate: -105% 0; transition: translate .25s ease-out; }
+  body.close .sidebar { translate: 0 0; }
+  .sidebar-toggle { display: grid; place-items: center; position: fixed; z-index: 15; left: 14px; bottom: 16px; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 24px; background: var(--glass); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: var(--edge); cursor: pointer; }
+  .sidebar-toggle-button span { display: block; width: 18px; height: 2px; margin: 4px 0; border-radius: 1px; background: var(--paper); }
+  .content { margin: 0; padding: 104px 20px 90px; }
+  .doc-group { grid-template-columns: 1fr; }
+  .markdown-section .doc-group a { grid-template-columns: 1fr; gap: 2px; }
+}
+@media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }

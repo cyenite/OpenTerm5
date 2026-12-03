@@ -1,3 +1,4 @@
+import './storage-identity';
 import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, screen, session, shell, type MenuItemConstructorOptions } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
@@ -139,8 +140,8 @@ async function confirmRestart(version: string): Promise<boolean> {
     buttons: ['Restart now', 'Later'],
     defaultId: 0,
     cancelId: 1,
-    message: `Restart to install OpenTerm5 ${version}?`,
-    detail: 'The trade copier, signal API and equity guards stop while OpenTerm5 restarts, and run again once it opens. If you choose Later, the update installs when you quit.',
+    message: `Restart to install OpenTerm ${version}?`,
+    detail: 'The trade copier, signal API and equity guards stop while OpenTerm restarts, and run again once it opens. If you choose Later, the update installs when you quit.',
   };
   const { response } = window ? await dialog.showMessageBox(window, options) : await dialog.showMessageBox(options);
   return response === 0;
@@ -230,7 +231,7 @@ async function startAgentServer(): Promise<void> {
     agentServer = new AgentMcpServer({ token: config.token, version: app.getVersion(), call: callAgentTool });
     await agentServer.listen(config.port);
     journal(`AI agent server listening on http://127.0.0.1:${config.port}/mcp`, 'Agent');
-    console.log(`OpenTerm5 agent server is up. Connect Claude Code with:\n${claudeAddCommand(config)}`);
+    console.log(`OpenTerm agent server is up. Connect Claude Code with:\n${claudeAddCommand(config)}`);
   } catch (error) {
     agentServer = undefined;
     journal(`The AI agent server could not start: ${(error as Error).message}`, 'Agent');
@@ -289,12 +290,13 @@ function createWindow(): void {
     ...windowBounds.options(workAreas, minimumSize),
     minWidth: minimumSize.width,
     minHeight: minimumSize.height,
-    title: 'OpenTerm5',
+    title: 'OpenTerm',
     show: false,
     // macOS takes the icon from the app bundle; Linux and Windows need it on the window.
     ...windowIcon(),
     // On macOS the window controls sit inside the app bar, centred on it, and the bar doubles as the drag region.
-    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: windowButtonPosition(zoom.zoomFactor) } : {}),
+    // Linux and Windows get no title bar at all: the app draws the three window buttons itself.
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: windowButtonPosition(zoom.zoomFactor) } : { frame: false }),
     backgroundColor: '#1e1f22',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -319,6 +321,10 @@ function createWindow(): void {
   window.on('enter-html-full-screen', sendFullScreen);
   window.on('leave-html-full-screen', sendFullScreen);
   window.webContents.on('did-finish-load', sendFullScreen);
+  const sendMaximised = () => send('maximised', !!window?.isMaximized());
+  window.on('maximize', sendMaximised);
+  window.on('unmaximize', sendMaximised);
+  window.webContents.on('did-finish-load', sendMaximised);
   // The renderer draws its own trading menus; text fields and selected text get the native edit menu.
   window.webContents.on('context-menu', (_event, params) => {
     if (!params.isEditable && !params.selectionText.trim()) return;
@@ -355,7 +361,7 @@ function createWindow(): void {
         overrideBrowserWindowOptions: {
           minWidth: 280,
           minHeight: 180,
-          title: 'OpenTerm5',
+          title: 'OpenTerm',
           ...windowIcon(),
           // No title bar: Lite shows its strip only at the top edge, Full's toolbar moves the window.
           frame: false,
@@ -760,6 +766,17 @@ ipcMain.handle('updates:request', async (_event, method: UpdateMethod, params: u
 });
 ipcMain.handle('settings:get', () => settings);
 ipcMain.handle('zoom:step', (_event, step: unknown) => isZoomStep(step) ? zoom.step(step) : 1);
+ipcMain.handle('window:action', (event, action: unknown) => {
+  // Only the main window has these buttons, and only it may ask.
+  if (!window || event.sender !== window.webContents) return;
+  if (action === 'minimise') window.minimize();
+  else if (action === 'close') window.close();
+  else if (action === 'maximise') {
+    if (window.isFullScreen()) window.setFullScreen(false);
+    else if (window.isMaximized()) window.unmaximize();
+    else window.maximize();
+  }
+});
 ipcMain.handle('settings:save', async (_event, next: ConnectionSettings) => changeConnection(async () => {
   await saveSettings(next);
   settings = await loadSettings();
@@ -846,12 +863,12 @@ if (!app.requestSingleInstanceLock()) {
       liveAccounts,
       releaseAccounts,
       chooseFile: async (mode) => {
-        const filters = [{ name: 'OpenTerm5 sync file', extensions: [SYNC_FILE_EXTENSION] }];
+        const filters = [{ name: 'OpenTerm sync file', extensions: [SYNC_FILE_EXTENSION] }];
         if (mode === 'open') {
           const result = window ? await dialog.showOpenDialog(window, { title: 'Open sync file', filters, properties: ['openFile'] }) : null;
           return result && !result.canceled ? result.filePaths[0] ?? null : null;
         }
-        const result = window ? await dialog.showSaveDialog(window, { title: 'Create sync file', defaultPath: `OpenTerm5.${SYNC_FILE_EXTENSION}`, filters }) : null;
+        const result = window ? await dialog.showSaveDialog(window, { title: 'Create sync file', defaultPath: `OpenTerm.${SYNC_FILE_EXTENSION}`, filters }) : null;
         return result && !result.canceled ? result.filePath ?? null : null;
       },
     });

@@ -92,7 +92,7 @@ export class JournalingClient {
     let json: { data?: T; error?: { code?: string; message?: string; upgradeUrl?: string } } = {};
     try { json = text ? JSON.parse(text) : {}; }
     catch {
-      if (response.ok) throw new JournalingApiError(response.status, 'invalid_response', 'The journaling platform sent a reply OpenTerm5 could not read.');
+      if (response.ok) throw new JournalingApiError(response.status, 'invalid_response', 'The journaling platform sent a reply OpenTerm could not read.');
     }
     if (!response.ok) {
       const code = json.error?.code ?? `http_${response.status}`;

@@ -3,20 +3,10 @@ import type { Book, OrderTypeKey } from '../../shared/protocol';
 import { canTradeSymbol } from '../../shared/feeds';
 import { formatPrice } from '../lib/format';
 import { session, signingIn, terminal, type SessionState } from '../lib/session';
-import { openDialog, workspace } from '../lib/workspace';
+import { openDialog } from '../lib/workspace';
 import { Panel } from './Panel';
+import { openContextMenu } from '../lib/context-menu';
 import { SigningIn } from './ui/SigningIn';
-
-interface DomVolumeProps {
-  readonly volume: number;
-  readonly largest: number;
-}
-
-class DomVolume extends Component<DomVolumeProps> {
-  render() {
-    return <><span className="dom-bar" style={{ width: `${this.props.volume / this.props.largest * 100}%` }} />{this.props.volume}</>;
-  }
-}
 
 interface DepthOfMarketProps {
   readonly symbol: string;
@@ -99,28 +89,50 @@ export class DepthOfMarket extends Component<DepthOfMarketProps, DepthOfMarketSt
     const largest = Math.max(1, ...levels.map((level) => level.volume));
     const prices = hasDepth ? [...new Set(levels.map((level) => level.price))] : tick && tick.bid > 0 && tick.ask > 0 ? [...new Set(Array.from({ length: 10 }, (_, index) => [Number((tick.ask + index * step).toFixed(digits)), Number((tick.bid - index * step).toFixed(digits))]).flat().filter((price) => price > 0))] : [];
     prices.sort((left, right) => right - left);
+    const ask = tick?.ask ?? Infinity;
+    const bid = tick?.bid ?? 0;
+    const spread = tick ? Math.round((tick.ask - tick.bid) / (spec?.point || step)) : null;
+    const volumeAt = (price: number) => levels.filter((level) => level.price === price).reduce((sum, level) => sum + level.volume, 0);
+    const natural = (price: number): OrderTypeKey => price >= ask ? 'sellLimit' : 'buyLimit';
+    const menu = (event: React.MouseEvent, price: number) => openContextMenu(event, [
+      { label: `Sell ${price >= bid ? 'Limit' : 'Stop'} at ${formatPrice(price, digits)}`, isDisabled: !canTrade || !tick, action: () => this.order(price >= bid ? 'sellLimit' : 'sellStop', price) },
+      { label: `Buy ${price <= ask ? 'Limit' : 'Stop'} at ${formatPrice(price, digits)}`, isDisabled: !canTrade || !tick, action: () => this.order(price <= ask ? 'buyLimit' : 'buyStop', price) },
+    ]);
+    const row = (price: number) => {
+      const volume = volumeAt(price);
+      const isAsk = price >= ask;
+      return (
+        <button key={price} type="button" className={`row tap depth-row is-${isAsk ? 'ask' : 'bid'}`} aria-disabled={!canTrade || !tick || undefined} aria-label={`${isAsk ? 'Sell' : 'Buy'} limit at ${formatPrice(price, digits)}${volume ? `, ${volume} offered` : ''}`} title="Press to prefill a limit order here. Right-click for stop orders." onClick={() => { if (canTrade && tick) this.order(natural(price), price); }} onContextMenu={(event) => menu(event, price)}>
+          {volume > 0 && <span className="depth-bar" style={{ width: `${volume / largest * 100}%` }} />}
+          <span className="depth-price">{formatPrice(price, digits)}</span>
+          <span className="depth-size">{volume > 0 ? volume.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '-'}</span>
+        </button>
+      );
+    };
     return (
-      <Panel title={`Depth Of Market: ${symbol}`} onClose={() => workspace.set({ depthSymbol: null })}>
-        <div className="dom-actions">
-          <button className="is-sell" disabled={!canTrade} onClick={() => this.order('sell')}>Sell</button>
-          <button className="is-buy" disabled={!canTrade} onClick={() => this.order('buy')}>Buy</button>
+      <Panel title={`Depth Of Market: ${symbol}`}>
+        <div className="depth-head">
+          <h2 className="h2">{symbol} depth</h2>
+          <span>{spread === null ? '' : `Spread ${spread}`}</span>
         </div>
-        <p className="empty">{hasDepth ? 'Broker depth · volume in instrument units. Select a price to review an order.' : 'Quote ladder · no broker depth volumes received. Select a price to review an order.'}</p>
-        {this.state.error && <p className="empty">{this.state.error}</p>}
-        <div className="scroll">
-          <table className="grid dom">
-            <thead><tr><th className="num">Sell</th><th className="num">Price</th><th className="num">Buy</th></tr></thead>
-            <tbody>{prices.map((price) => {
-              const sell = levels.find((level) => level.side === 'sell' && level.price === price);
-              const buy = levels.find((level) => level.side === 'buy' && level.price === price);
-              return <tr key={price} className={sell || price >= (tick?.ask ?? Infinity) ? 'dom-sell' : 'dom-buy'}>
-                <td className="num dom-volume"><button disabled={!canTrade || !tick} aria-label={`Sell at ${price}`} onClick={() => this.order(price >= (tick?.bid ?? 0) ? 'sellLimit' : 'sellStop', price)}>{sell ? <DomVolume volume={sell.volume} largest={largest} /> : 'Sell'}</button></td>
-                <td className="num">{formatPrice(price, digits)}</td>
-                <td className="num dom-volume"><button disabled={!canTrade || !tick} aria-label={`Buy at ${price}`} onClick={() => this.order(price <= (tick?.ask ?? 0) ? 'buyLimit' : 'buyStop', price)}>{buy ? <DomVolume volume={buy.volume} largest={largest} /> : 'Buy'}</button></td>
-              </tr>;
-            })}</tbody>
-          </table>
-          {!prices.length && <p className="empty">{signIn ? <SigningIn signIn={signIn} /> : snapshot.status?.isConnected ? 'Waiting for broker quotes and depth…' : 'Log in to view market depth and quotes.'}</p>}
+        <div className="depth-actions">
+          <button type="button" className="tap depth-side is-sell" aria-disabled={!canTrade || undefined} onClick={() => { if (canTrade) this.order('sell'); }}>Sell</button>
+          <button type="button" className="tap depth-side is-buy" aria-disabled={!canTrade || undefined} onClick={() => { if (canTrade) this.order('buy'); }}>Buy</button>
+        </div>
+        <div className="depth-cols" aria-hidden="true"><span>Price</span><span>{hasDepth ? 'Volume' : 'No broker depth'}</span></div>
+        {this.state.error && <p className="callout is-warn depth-note">{this.state.error}</p>}
+        <div className="scroll depth-list">
+          {prices.filter((price) => price >= ask).map(row)}
+          {tick && (
+            <div className="depth-mid">
+              <strong>{formatPrice(tick.bid, digits)}</strong>
+              <span>bid</span>
+              <span>ask {formatPrice(tick.ask, digits)}</span>
+            </div>
+          )}
+          {prices.filter((price) => price < ask).map(row)}
+          {!prices.length && <p className="empty is-centred">{signIn ? <SigningIn signIn={signIn} /> : snapshot.status?.isConnected ? 'Waiting for broker quotes and depth…' : 'Log in to view market depth and quotes.'}</p>}
+          {prices.length > 0 && <p className="list-note depth-note">{hasDepth ? 'Broker depth, volume in instrument units.' : 'A quote ladder: the broker sends no depth volumes for this instrument.'}</p>}
         </div>
       </Panel>
     );

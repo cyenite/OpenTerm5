@@ -3,9 +3,10 @@ import { markets, type Market } from '../../shared/protocol';
 import type { Json, SyncSourceChange } from '../../shared/sync';
 import { drawingSyncs, isLayoutKey, layoutOf, layoutSyncs, restoreSizes, type LayoutKey, type SplitSizes } from './chart-layouts';
 import { migrateDrawing, type Drawing } from './chart-model';
-import { makeTab, type ChartTab } from './chart-tabs';
+import { makeTab, workspaceColors, type ChartTab } from './chart-tabs';
 import { presetName, restoreChart, restoreProfiles, restoreTemplates, type ChartProfile, type ChartTemplate } from './presets';
 import { replayModes, replaySpeeds } from './replay-model';
+import { restoreLook } from './look';
 import type { ChartConfig, WorkspaceState } from './workspace';
 
 // How the workspace and the other renderer stores turn into sync records and back. A record
@@ -85,17 +86,23 @@ export function restoreChartRecord(id: string, value: Json, drawings: Drawing[])
 // Layouts: the tab's own fields. Its charts, their order and its shared drawings sync apart, and
 // which chart is active stays with each computer.
 export function layoutRecord(tab: ChartTab): Json {
-  return toJson({ layout: tab.layout, market: tab.market, syncs: tab.syncs, sizes: tab.sizes });
+  return toJson({ layout: tab.layout, market: tab.market, syncs: tab.syncs, sizes: tab.sizes, name: tab.name ?? null, color: tab.color ?? null });
 }
 
-export function restoreLayoutRecord(value: Json): Pick<ChartTab, 'layout' | 'market' | 'syncs' | 'sizes'> {
+export function restoreLayoutRecord(value: Json): Pick<ChartTab, 'layout' | 'market' | 'syncs' | 'sizes' | 'name' | 'color'> {
   if (!isObject(value) || !isLayoutKey(value.layout)) fail('A layout needs a known layout.');
   const market = markets.find((candidate) => candidate.key === value.market)?.key ?? fail('A layout needs a known market.');
   const syncs = Array.isArray(value.syncs) ? value.syncs : fail('Layout syncs must be a list.');
   if (syncs.some((sync) => !layoutSyncs.some((candidate) => candidate.key === sync))) fail('A layout sync is unknown.');
   if (!isObject(value.sizes)) fail('Layout sizes must be a map.');
   const sizes = Object.fromEntries(Object.entries(value.sizes).filter(([key]) => isLayoutKey(key)).map(([key, shares]) => [key, restoreSizes(shares, layoutOf(key as LayoutKey).tree)])) as Partial<Record<LayoutKey, SplitSizes>>;
-  return { layout: value.layout as LayoutKey, market, syncs: syncs as ChartTab['syncs'], sizes };
+  return { layout: value.layout as LayoutKey, market, syncs: syncs as ChartTab['syncs'], sizes, ...workspaceMark(value) };
+}
+
+// The name and colour a person gave a workspace; records from before they existed carry neither.
+function workspaceMark(value: JsonObject): Pick<ChartTab, 'name' | 'color'> {
+  const color = workspaceColors.find((candidate) => candidate.key === value.color)?.key;
+  return { name: typeof value.name === 'string' && value.name.trim() ? value.name.trim().slice(0, 64) : undefined, color };
 }
 
 export function restoreIdList(value: Json): string[] {
@@ -139,6 +146,7 @@ export const templateRecord = (template: ChartTemplate): Json => toJson({ settin
 
 const workspacePreferenceChecks: Readonly<Record<string, (value: Json) => boolean>> = {
   theme: (value) => typeof value === 'string' && !!value,
+  look: (value) => isObject(value),
   drawingSync: (value) => drawingSyncs.some((candidate) => candidate.key === value),
   isCrosshairSyncedByDefault: (value) => typeof value === 'boolean',
   replayMode: (value) => replayModes.some((candidate) => candidate.key === value),
@@ -153,6 +161,7 @@ const workspacePreferenceChecks: Readonly<Record<string, (value: Json) => boolea
 export function workspacePreferences(state: WorkspaceState): Json {
   return toJson({
     theme: state.theme,
+    look: toJson(state.look),
     drawingSync: state.drawingSync,
     isCrosshairSyncedByDefault: state.isCrosshairSyncedByDefault,
     replayMode: state.replayMode,
@@ -173,6 +182,7 @@ function applyWorkspacePreferences(state: WorkspaceState, value: JsonObject): Pa
   const patch: Partial<WorkspaceState> = {};
   const known = (key: string) => key in value && !!workspacePreferenceChecks[key];
   if (known('theme')) patch.theme = value.theme as string;
+  if (known('look')) patch.look = restoreLook(value.look);
   if (known('drawingSync')) patch.drawingSync = value.drawingSync as WorkspaceState['drawingSync'];
   if (known('isCrosshairSyncedByDefault')) patch.isCrosshairSyncedByDefault = value.isCrosshairSyncedByDefault as boolean;
   if (known('replayMode')) patch.replayMode = value.replayMode as WorkspaceState['replayMode'];
@@ -251,7 +261,7 @@ export function applyWorkspaceChange(state: WorkspaceState, kind: WorkspaceKind,
     for (const [id, value] of upserts) {
       const fields = restoreLayoutRecord(value);
       const index = tabs.findIndex((tab) => tab.id === id);
-      if (index < 0) tabs.push({ ...makeTab(id, [], fields.layout, fields.syncs, fields.market), sizes: fields.sizes });
+      if (index < 0) tabs.push({ ...makeTab(id, [], fields.layout, fields.syncs, fields.market), sizes: fields.sizes, name: fields.name, color: fields.color });
       else tabs[index] = { ...tabs[index], ...fields };
     }
     return { tabs };

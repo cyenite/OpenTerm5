@@ -16,3 +16,6 @@ Thumbs.db
 .env
 .env.*
 .docs/
+
+# The documentation site, built by site/build.mjs
+_site/

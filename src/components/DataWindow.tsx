@@ -1,4 +1,3 @@
-import { togglePanel } from '../lib/commands';
 import { cursor } from '../lib/cursor';
 import { formatPrice, formatTime } from '../lib/format';
 import { useStore } from '../lib/store';
@@ -21,22 +20,11 @@ export function DataWindow() {
     : [];
 
   return (
-    <Panel title="Data Window" dock="dataWindow" onClose={() => togglePanel('isDataWindowShown')}>
-      <div className="scroll">
-        <table className="grid details">
-          <tbody>
-            <tr>
-              <th colSpan={2}>{state.symbol}</th>
-            </tr>
-            {rows.map(([label, value]) => (
-              <tr key={label}>
-                <th>{label}</th>
-                <td className="num">{value}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!bar && <p className="empty">Move the cursor over a chart</p>}
+    <Panel title="Data Window">
+      <div className="scroll data-window">
+        {state.symbol && <div className="cap popover-cap">{state.symbol}</div>}
+        {rows.map(([label, value]) => <div key={label} className="kv"><span>{label}</span><span>{value}</span></div>)}
+        {!bar && <p className="empty">Move the pointer over a chart to read the bar under it: date, open, high, low, close, volume and every indicator value.</p>}
       </div>
     </Panel>
   );

@@ -1,0 +1,5 @@
+/* The design system is the one source of tokens and component classes. It sits in a cascade layer,
+   so every rule the application writes outside a layer wins over it without a specificity fight. */
+@layer ds;
+@import '../../docs/design-system/tokens.css' layer(ds);
+@import '../../docs/design-system/components.css' layer(ds);

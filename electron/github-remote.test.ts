@@ -31,7 +31,7 @@ test('an empty repository is seeded, then files round-trip byte for byte', async
   const stored = github.contents(REPO.id);
   assert.equal(stored.get('format.json')!.toString(), '{"v":1}', 'JSON stays readable on github.com');
   assert.equal(stored.get('objects/ab/cd')!.toString(), envelope.toString('base64'));
-  assert.match(stored.get('README.md')!.toString(), /Encrypted OpenTerm5 sync data/);
+  assert.match(stored.get('README.md')!.toString(), /Encrypted OpenTerm sync data/);
 });
 
 test('an unchanged head is a 304 that costs no rate limit', async () => {

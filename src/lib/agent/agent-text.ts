@@ -3,7 +3,9 @@
 
 export type TextBlock =
   | { kind: 'heading' | 'paragraph'; text: string }
-  | { kind: 'list'; isOrdered: boolean; items: string[] }
+  // `start` is the number the reply gave its first item: a numbered list broken up by bullets
+  // under each item comes as several lists, and each must carry on from the one before.
+  | { kind: 'list'; isOrdered: boolean; start: number; items: string[] }
   | { kind: 'table'; header: string[]; rows: string[][] };
 
 const tableCells = (line: string) => line.replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
@@ -36,7 +38,7 @@ export function textBlocks(text: string): TextBlock[] {
       flush();
       const isOrdered = !!bullet[1];
       if (last?.kind === 'list' && last.isOrdered === isOrdered) last.items.push(bullet[2]);
-      else blocks.push({ kind: 'list', isOrdered, items: [bullet[2]] });
+      else blocks.push({ kind: 'list', isOrdered, start: isOrdered ? Number(bullet[1]) : 1, items: [bullet[2]] });
     } else paragraph.push(line);
   }
   flush();

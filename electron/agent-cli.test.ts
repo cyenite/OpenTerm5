@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { AcpAgent, ClaudeCodeAgent, codexError, CodexAgent, describeRequest, findExecutable, isChartToolCall, splitCommand, type CliAgentConfig } from './agent-cli';
+import { AcpAgent, ClaudeCodeAgent, codexError, CodexAgent, describeRequest, findExecutable, isChartToolCall, nodeManagerPaths, splitCommand, type CliAgentConfig } from './agent-cli';
 
 const isWindows = process.platform === 'win32';
 
@@ -41,7 +41,17 @@ test('executables are found on PATH or by path, and plain files are not', { skip
   assert.equal(await findExecutable('', env), null);
 });
 
-test('only exact chart tool names count as OpenTerm5 tools in an ACP permission request', () => {
+test('CLIs installed through a Node version manager are looked for, newest Node first', async (t) => {
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ot5-home-'));
+  t.after(() => fs.rm(home, { recursive: true, force: true }));
+  for (const version of ['v9.11.2', 'v24.13.1', 'v16.20.2']) await fs.mkdir(path.join(home, '.nvm/versions/node', version, 'bin'), { recursive: true });
+  const found = await nodeManagerPaths(home);
+  assert.deepEqual(found.slice(0, 3), ['v24.13.1', 'v16.20.2', 'v9.11.2'].map((version) => path.join(home, '.nvm/versions/node', version, 'bin')));
+  assert.ok(found.includes(path.join(home, '.volta/bin')));
+  assert.deepEqual((await nodeManagerPaths(path.join(home, 'nobody'))).filter((entry) => entry.includes('.nvm')), []);
+});
+
+test('only exact chart tool names count as OpenTerm tools in an ACP permission request', () => {
   assert.ok(isChartToolCall({ title: 'openterm5_draw', kind: 'other' }));
   assert.ok(isChartToolCall({ title: 'mcp__openterm5__chart_state' }));
   assert.ok(!isChartToolCall({ title: 'bash', kind: 'execute', rawInput: { command: 'echo openterm5_draw' } }));
@@ -188,7 +198,7 @@ const acpScript = (options: { http: boolean }) => `
   });
 `;
 
-test('an ACP agent gets the MCP server, streams text, may only run OpenTerm5 tools, and keeps its session', { skip: isWindows }, async (t) => {
+test('an ACP agent gets the MCP server, streams text, may only run OpenTerm tools, and keeps its session', { skip: isWindows }, async (t) => {
   const { config, runs } = await fakeCli(t, acpScript({ http: true }));
   const agent = new AcpAgent(config);
   t.after(() => agent.dispose());
@@ -243,12 +253,12 @@ test('Stop pressed before a CLI turn starts runs nothing', { skip: isWindows }, 
 
 test('an ACP agent without HTTP MCP support gets the stdio bridge, its token in the environment', { skip: isWindows }, async (t) => {
   const { config, runs } = await fakeCli(t, acpScript({ http: false }));
-  const stdio = { command: '/opt/OpenTerm5/openterm5', args: ['/work/.openterm5/mcp-bridge.cjs'], env: { ELECTRON_RUN_AS_NODE: '1', OPENTERM_MCP_TOKEN: 'secret-token' } };
+  const stdio = { command: '/opt/OpenTerm/openterm5', args: ['/work/.openterm5/mcp-bridge.cjs'], env: { ELECTRON_RUN_AS_NODE: '1', OPENTERM_MCP_TOKEN: 'secret-token' } };
   const agent = new AcpAgent({ ...config, mcp: { ...config.mcp, stdio } });
   t.after(() => agent.dispose());
   await agent.run('Levels?', new AbortController().signal, () => undefined);
   const session = (await runs()).find((message) => message.method === 'session/new');
-  assert.deepEqual(session.params.mcpServers, [{ name: 'openterm5', command: '/opt/OpenTerm5/openterm5', args: ['/work/.openterm5/mcp-bridge.cjs'], env: [{ name: 'ELECTRON_RUN_AS_NODE', value: '1' }, { name: 'OPENTERM_MCP_TOKEN', value: 'secret-token' }] }]);
+  assert.deepEqual(session.params.mcpServers, [{ name: 'openterm5', command: '/opt/OpenTerm/openterm5', args: ['/work/.openterm5/mcp-bridge.cjs'], env: [{ name: 'ELECTRON_RUN_AS_NODE', value: '1' }, { name: 'OPENTERM_MCP_TOKEN', value: 'secret-token' }] }]);
 });
 
 test('an ACP agent without HTTP MCP support and no bridge is refused with a reason', { skip: isWindows }, async (t) => {
@@ -301,7 +311,7 @@ test('an ACP agent that goes silent after a refused request is told why and carr
   assert.deepEqual(usage, { inputTokens: 8, outputTokens: 3, cost: null });
   const prompts = (await runs()).filter((message) => message.method === 'session/prompt').map((message) => message.params.prompt[0].text);
   assert.equal(prompts.length, 2);
-  assert.match(prompts[1], /^OpenTerm5 refused that request: only the openterm5 tools/);
+  assert.match(prompts[1], /^OpenTerm refused that request: only the openterm5 tools/);
 });
 
 test('an agent that keeps going silent is carried on twice at most', { skip: isWindows }, async (t) => {

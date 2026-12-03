@@ -24,7 +24,7 @@ import {
 } from '../../lib/backtest/runtime';
 import { simulationOf, type BacktestSession } from '../../lib/backtest/session-model';
 import { backtestStats, netOf, rMultiple } from '../../lib/backtest/stats';
-import { placeBacktestOrder, togglePanel } from '../../lib/commands';
+import { placeBacktestOrder } from '../../lib/commands';
 import { openContextMenu } from '../../lib/context-menu';
 import { formatMoney, formatPrice, formatTime, formatVolume } from '../../lib/format';
 import { useStore } from '../../lib/store';
@@ -275,7 +275,7 @@ function SessionList() {
 export function BacktestPanel() {
   const item = useActiveBacktest();
   return (
-    <Panel title="Backtest" dock="backtest" onClose={() => togglePanel('isBacktestPanelShown')}>
+    <Panel title="Backtest">
       <div className="backtest-panel scroll">
         {item ? <SessionView item={item} /> : <SessionList />}
       </div>

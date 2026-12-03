@@ -66,6 +66,8 @@ export function startAgent(): void {
   // fetched again every few seconds, and whenever the window comes back to the front.
   setInterval(() => { if (agentStore.get().conversation?.isRunning) void refreshConversation(); }, RESYNC_MS);
   window.addEventListener('focus', () => void refreshConversation());
+  // Coming back from a terminal with setup open is the moment a sign-in or an install shows.
+  window.addEventListener('focus', () => { if (agentStore.get().isSettingsOpen) void checkAgent(); });
 }
 
 const RESYNC_MS = 3_000;
@@ -97,9 +99,18 @@ export async function forgetAgentConversation(id: string): Promise<void> {
 export async function loadAgent(): Promise<void> {
   const view = await request('agent.view', {});
   if (!view) return;
-  agentStore.set({ view, isSettingsOpen: !isAgentConnected(view) });
+  // Setup opens by itself when there is nothing to talk to yet, and once when the app has picked an
+  // installed agent: the person sees what will be used, and what is sent to it, before it is.
+  agentStore.set({ view, isSettingsOpen: !isAgentConnected(view) || view.isSuggested });
   const conversation = await request('agent.conversation', {});
   if (conversation) agentStore.set({ conversation });
+}
+
+// Looks again for installed agents and asks the chosen one whether it is signed in: after an
+// install or a sign-in done in a terminal.
+export async function checkAgent(): Promise<void> {
+  const view = await request('agent.check', {});
+  if (view) agentStore.set({ view });
 }
 
 export function setAgentSettingsOpen(isSettingsOpen: boolean): void {

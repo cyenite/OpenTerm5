@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AccountSignIn, SymbolSpec } from '../../shared/protocol';
-import { newOrder, showSymbol, toggleDepth, togglePanel } from '../lib/commands';
+import { newOrder, showSymbol, toggleDepth } from '../lib/commands';
 import { formatClock, formatPrice } from '../lib/format';
 import { session, signingIn, signInName } from '../lib/session';
 import { useStore } from '../lib/store';
@@ -16,6 +16,12 @@ import { openContextMenu, openMenuAt } from '../lib/context-menu';
 import { Panel } from './Panel';
 import { SymbolSearch } from './SymbolSearch';
 import { SigningIn } from './ui/SigningIn';
+import { ListOptions } from './ui/ListOptions';
+import { confirmAction } from '../lib/confirm';
+import { Segments } from './ui/Segments';
+import { listChoices } from '../lib/list-options';
+import { watchStats } from '../lib/watch-stats';
+import { Glyph } from './ui/Glyph';
 
 const tabs = ['Symbols', 'Details'] as const;
 const entryType = 'text/x-openterm-watch-entry';
@@ -32,6 +38,19 @@ interface DragProps {
 
 const dropClass = (side: DropSide | null) => (side ? ` is-drop-${side}` : '');
 
+interface SparklineProps {
+  closes: readonly number[];
+  isUp: boolean;
+}
+
+// The last day of hourly closes as one line. It carries the direction too, so it has a label.
+function Sparkline({ closes, isUp }: SparklineProps) {
+  const low = Math.min(...closes), high = Math.max(...closes);
+  const span = high - low || 1;
+  const path = closes.map((close, index) => `${index ? 'L' : 'M'}${(index / Math.max(1, closes.length - 1) * 54 + 1).toFixed(1)} ${(20 - (close - low) / span * 18).toFixed(1)}`).join('');
+  return <svg width="56" height="22" viewBox="0 0 56 22" role="img" aria-label={isUp ? 'Rising over the last day' : 'Falling over the last day'}><path className="spark" d={path} style={{ stroke: isUp ? 'var(--up)' : 'var(--down)' }} /></svg>;
+}
+
 interface QuoteRowProps extends DragProps {
   spec: SymbolSpec;
   isSelected: boolean;
@@ -42,11 +61,24 @@ interface QuoteRowProps extends DragProps {
 function QuoteRow({ spec, isSelected, dropSide, onSelect, onMenu, onDragStart, onDragOver, onDrop, onDragEnd }: QuoteRowProps) {
   const tick = useStore(session, (state) => state.ticks[spec.name]);
   const direction = useStore(session, (state) => state.directions[spec.name] ?? 'flat');
+  const stat = useStore(watchStats, (state) => state.bySymbol[spec.name]);
+  const shown = useStore(listChoices, (state) => state.watch);
   const spread = tick ? Math.round((tick.ask - tick.bid) / spec.point) : spec.spread;
+  const change = tick && stat?.open ? (tick.bid - stat.open) / stat.open * 100 : null;
+  const isUp = (change ?? 0) >= 0;
+  const high = stat && tick ? Math.max(stat.high, tick.bid) : 0;
+  const low = stat && tick ? Math.min(stat.low, tick.bid) : 0;
+  const rangeAt = stat && tick && high > low ? (tick.bid - low) / (high - low) * 100 : null;
+  const hasSub = shown.change || shown.spread || shown.ask || shown.time;
+  const hasSpark = shown.spark && !!stat && stat.closes.length > 1;
+  // A changed quote flashes its background once; the digits never roll or fade.
+  const flash = direction === 'up' ? 'fl-up0' : direction === 'down' ? 'fl-down0' : '';
   return (
-    <tr
+    <button
+      type="button"
       data-key={spec.name}
-      className={`quote-row is-${direction}${isSelected ? ' is-selected' : ''}${dropClass(dropSide)}`}
+      className={`row tap quote-row${shown.spark ? ' has-spark' : ''}${shown.compact ? ' is-compact' : ''}${isSelected ? ' is-sel' : ''}${dropClass(dropSide)}`}
+      aria-pressed={isSelected}
       onMouseDown={onSelect}
       onDoubleClick={() => workspace.get().isAnalysisMode ? showSymbol(spec.name) : newOrder(spec.name)}
       onContextMenu={onMenu}
@@ -59,15 +91,24 @@ function QuoteRow({ spec, isSelected, dropSide, onSelect, onMenu, onDragStart, o
       onDrop={onDrop}
       onDragEnd={onDragEnd}
     >
-      <td className="quote-symbol">
-        <span className="quote-arrow">{direction === 'up' ? '▲' : direction === 'down' ? '▼' : '◆'}</span>
-        {spec.name}
-      </td>
-      <td className="num quote-price">{formatPrice(tick?.bid, spec.digits)}</td>
-      <td className="num quote-price">{formatPrice(tick?.ask, spec.digits)}</td>
-      <td className="num">{spread}</td>
-      <td className="num is-muted">{tick ? formatClock(tick.time) : ''}</td>
-    </tr>
+      <span className="quote-id">
+        <span className="quote-symbol">{spec.name}</span>
+        {shown.name && spec.description && <span className="quote-desc">{spec.description}</span>}
+      </span>
+      {shown.spark && (hasSpark ? <Sparkline closes={stat.closes} isUp={isUp} /> : <span />)}
+      <span className="quote-figures">
+        <span key={tick?.time ?? 0} className={`quote-price ${flash}`}>{tick ? formatPrice(tick.bid, spec.digits) : '-'}</span>
+        {hasSub && (
+          <span className="quote-sub">
+            {shown.change && <span className={change === null ? '' : isUp ? 'is-profit' : 'is-loss'}>{change === null ? '-' : `${isUp ? '+' : ''}${change.toFixed(2)}%`}</span>}
+            {shown.ask && <span>{tick ? formatPrice(tick.ask, spec.digits) : '-'}</span>}
+            {shown.spread && <span>{spread}</span>}
+            {shown.time && <span>{tick ? formatClock(tick.time) : '-'}</span>}
+          </span>
+        )}
+      </span>
+      {shown.range && <span className="quote-range" aria-hidden="true">{rangeAt !== null && <span className={isUp ? 'is-up' : 'is-down'} style={{ left: `${rangeAt}%` }} />}</span>}
+    </button>
   );
 }
 
@@ -81,11 +122,15 @@ interface MissingRowProps extends DragProps {
 }
 
 function MissingRow({ name, signIn, isSelected, isOffline, dropSide, onSelect, onMenu, onDragStart, onDragOver, onDrop, onDragEnd }: MissingRowProps) {
+  const shown = useStore(listChoices, (state) => state.watch);
+  const reason = signIn ? `Quotes appear once ${signInName(signIn)} has signed in` : isOffline ? 'Quotes appear once an account is connected' : 'This account does not offer this symbol under any name';
   return (
-    <tr
+    <button
+      type="button"
       data-key={name}
-      className={`quote-row is-missing${isSelected ? ' is-selected' : ''}${dropClass(dropSide)}`}
-      title={signIn ? `Quotes appear once ${signInName(signIn)} has signed in` : isOffline ? 'Quotes appear once an account is connected' : 'This account does not offer this symbol under any name'}
+      className={`row tap quote-row is-missing${shown.compact ? ' is-compact' : ''}${isSelected ? ' is-sel' : ''}${dropClass(dropSide)}`}
+      aria-pressed={isSelected}
+      title={reason}
       onMouseDown={onSelect}
       onContextMenu={onMenu}
       draggable
@@ -94,15 +139,12 @@ function MissingRow({ name, signIn, isSelected, isOffline, dropSide, onSelect, o
       onDrop={onDrop}
       onDragEnd={onDragEnd}
     >
-      <td className="quote-symbol">
-        <span className="quote-arrow">◆</span>
-        {name}
-      </td>
-      <td className="num" />
-      <td className="num" />
-      <td className="num" />
-      <td className="num is-muted">{isOffline ? '' : 'n/a'}</td>
-    </tr>
+      <span className="quote-id">
+        <span className="quote-symbol">{name}</span>
+        {shown.name && <span className="quote-desc">{isOffline || signIn ? 'Waiting for an account' : 'Not offered by this account'}</span>}
+      </span>
+      <span className="quote-figures"><span className="quote-price">-</span></span>
+    </button>
   );
 }
 
@@ -115,31 +157,35 @@ interface SectionRowProps extends DragProps {
 
 function SectionRow({ row, isEditing, dropSide, onEdit, onMenu, onDragStart, onDragOver, onDrop, onDragEnd }: SectionRowProps) {
   const { entry, count } = row;
+  if (isEditing) {
+    return (
+      <div className="watch-section">
+        <NameEditor initial={entry.name} label="Section name" onDone={(name) => {
+          if (name !== null) renameWatchSection(entry.id, name);
+          onEdit(false);
+        }} />
+      </div>
+    );
+  }
   return (
-    <tr
-      className={`watch-section${entry.isCollapsed ? ' is-collapsed' : ''}${dropClass(dropSide)}`}
+    <button
+      type="button"
+      className={`tap watch-section${entry.isCollapsed ? ' is-collapsed' : ''}${dropClass(dropSide)}`}
+      aria-expanded={!entry.isCollapsed}
+      title="Click to fold, double-click to rename"
+      onClick={() => toggleWatchSection(entry.id)}
+      onDoubleClick={() => onEdit(true)}
       onContextMenu={onMenu}
-      draggable={!isEditing}
+      draggable
       onDragStart={onDragStart}
       onDragOver={onDragOver}
       onDrop={onDrop}
       onDragEnd={onDragEnd}
     >
-      <td colSpan={5}>
-        {isEditing ? (
-          <NameEditor initial={entry.name} label="Section name" onDone={(name) => {
-            if (name !== null) renameWatchSection(entry.id, name);
-            onEdit(false);
-          }} />
-        ) : (
-          <button type="button" className="watch-section-toggle" aria-expanded={!entry.isCollapsed} title="Click to fold, double-click to rename" onClick={() => toggleWatchSection(entry.id)} onDoubleClick={() => onEdit(true)}>
-            <span className="watch-section-caret" aria-hidden>▾</span>
-            <span className="watch-section-name">{entry.name}</span>
-            <span className="watch-section-count">{count}</span>
-          </button>
-        )}
-      </td>
-    </tr>
+      <span className="watch-section-name">{entry.name}</span>
+      <span className="watch-section-count">{count}</span>
+      <Glyph name="chevronDown" size={10} isBold />
+    </button>
   );
 }
 
@@ -250,7 +296,10 @@ function WatchlistBar({ editing, onEdit, onAddSymbol }: WatchlistBarProps) {
       { label: 'Sort by Name', isDisabled: list.entries.length < 2, action: sortActiveWatchlist },
       { label: '', isSeparator: true },
       { label: lists.length > 1 ? 'Delete Watchlist' : 'Clear Watchlist', isDisabled: lists.length === 1 && !list.entries.length, action: () => {
-        if (window.confirm(lists.length > 1 ? `Delete the watchlist "${list.name}"?` : `Remove every symbol from "${list.name}"?`)) deleteActiveWatchlist();
+        void confirmAction(lists.length > 1
+          ? { title: `Delete the watchlist ${list.name}?`, body: `Its ${list.entries.length} entries leave this list. Charts, drawings and your other watchlists stay as they are.`, keepLabel: 'Keep it', goLabel: 'Delete watchlist', isDanger: true }
+          : { title: `Clear the watchlist ${list.name}?`, body: 'Every symbol and section is removed from it. Charts and drawings stay as they are.', keepLabel: 'Keep them', goLabel: 'Clear watchlist', isDanger: true },
+        ).then((isConfirmed) => { if (isConfirmed) deleteActiveWatchlist(); });
       } },
     ]);
   };
@@ -274,12 +323,14 @@ function WatchlistBar({ editing, onEdit, onAddSymbol }: WatchlistBarProps) {
             }}
           />
         ) : (
-          <button ref={button} type="button" className="watch-list-button" aria-haspopup="menu" title="Switch, create or edit watchlists" onClick={openMenu}>
+          <button ref={button} type="button" className="row tap watch-list-button" aria-haspopup="menu" title="Switch, create or edit watchlists" onClick={openMenu}>
             <span className="watch-list-name">{list.name}</span>
-            <span aria-hidden>▾</span>
+            <Glyph name="chevronDown" size={10} isBold />
           </button>
         )}
-        <button type="button" title="Add a symbol to this watchlist (or start typing in the list)" onClick={onAddSymbol}>+ Add</button>
+        <span className="watch-sets-space" />
+        <ListOptions kind="watch" noun="row" />
+        <button type="button" className="row tap mini-button" aria-label="Add a symbol to this watchlist" title="Add a symbol to this watchlist (or start typing in the list)" onClick={onAddSymbol}><Glyph name="plus" /></button>
       </div>
     </div>
   );
@@ -356,7 +407,7 @@ export function MarketWatch() {
     { label: '', isSeparator: true },
     { label: 'Remove Section, Keep Symbols', action: () => removeWatchSection(row.entry.id, false) },
     { label: 'Remove Section and Its Symbols', isDisabled: !row.count, action: () => {
-      if (window.confirm(`Remove "${row.entry.name}" and its ${row.count} symbol${row.count === 1 ? '' : 's'}?`)) removeWatchSection(row.entry.id, true);
+      void confirmAction({ title: `Remove ${row.entry.name} and its ${row.count} symbol${row.count === 1 ? '' : 's'}?`, body: 'They leave this watchlist. Charts, drawings and your other watchlists stay as they are.', keepLabel: 'Keep them', goLabel: 'Remove section', isDanger: true }).then((isConfirmed) => { if (isConfirmed) removeWatchSection(row.entry.id, true); });
     } },
   ]);
 
@@ -407,7 +458,7 @@ export function MarketWatch() {
   };
 
   return (
-    <Panel title={`Market Watch: ${time ? formatClock(time) : '--:--:--'}`} dock="marketWatch" onClose={() => togglePanel('isMarketWatchShown')}>
+    <Panel title={`Market Watch: ${time ? formatClock(time) : '--:--:--'}`}>
       <WatchlistBar editing={editing} onEdit={setEditing} onAddSymbol={() => { setTab('Symbols'); requestAnimationFrame(() => search.current?.focus()); }} />
       {tab === 'Symbols' ? (
         <div
@@ -426,36 +477,24 @@ export function MarketWatch() {
           ])}
         >
           {signIn && <p className="empty"><SigningIn signIn={signIn} /></p>}
-          <table className="grid quotes">
-            <thead>
-              <tr>
-                <th>Symbol</th>
-                <th className="num">Bid</th>
-                <th className="num">Ask</th>
-                <th className="num">Spread</th>
-                <th className="num">Time</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => {
-                if (row.kind === 'section') {
-                  return <SectionRow key={row.entry.id} row={row} isEditing={editing?.kind === 'sectionName' && editing.id === row.entry.id} onEdit={(isEditing) => setEditing(isEditing ? { kind: 'sectionName', id: row.entry.id } : null)} onMenu={(event) => sectionMenu(event, row)} {...drag(row)} />;
-                }
-                const key = keyOf(row);
-                const spec = row.symbol ? all[row.symbol] : undefined;
-                return spec ? (
-                  <QuoteRow key={`${row.index}:${key}`} spec={spec} isSelected={selected === key} onSelect={() => setSelected(key)} onMenu={(event) => symbolMenu(event, row)} {...drag(row)} />
-                ) : (
-                  <MissingRow key={`${row.index}:${key}`} name={row.name} signIn={signIn} isOffline={isOffline} isSelected={selected === key} onSelect={() => setSelected(key)} onMenu={(event) => symbolMenu(event, row)} {...drag(row)} />
-                );
-              })}
-              <tr className="quote-add">
-                <td colSpan={5}>
-                  <SymbolSearch ref={search} symbols={all} watched={watched} signIn={signIn} onPick={pick} />
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div className="quotes" role="list">
+            {!rows.length && !signIn && <p className="empty is-centred">No symbols in this list yet. Add one with the plus button, or type a symbol while a chart is focused.</p>}
+            {rows.map((row) => {
+              if (row.kind === 'section') {
+                return <SectionRow key={row.entry.id} row={row} isEditing={editing?.kind === 'sectionName' && editing.id === row.entry.id} onEdit={(isEditing) => setEditing(isEditing ? { kind: 'sectionName', id: row.entry.id } : null)} onMenu={(event) => sectionMenu(event, row)} {...drag(row)} />;
+              }
+              const key = keyOf(row);
+              const spec = row.symbol ? all[row.symbol] : undefined;
+              return spec ? (
+                <QuoteRow key={`${row.index}:${key}`} spec={spec} isSelected={selected === key} onSelect={() => setSelected(key)} onMenu={(event) => symbolMenu(event, row)} {...drag(row)} />
+              ) : (
+                <MissingRow key={`${row.index}:${key}`} name={row.name} signIn={signIn} isOffline={isOffline} isSelected={selected === key} onSelect={() => setSelected(key)} onMenu={(event) => symbolMenu(event, row)} {...drag(row)} />
+              );
+            })}
+            <div className="quote-add">
+              <SymbolSearch ref={search} symbols={all} watched={watched} signIn={signIn} onPick={pick} />
+            </div>
+          </div>
           <div className="panel-footer">{specs.length} / {symbolCount}</div>
         </div>
       ) : (
@@ -463,12 +502,8 @@ export function MarketWatch() {
           <SymbolDetails spec={selected ? all[selected] : specs[0]} />
         </div>
       )}
-      <div className="panel-tabs">
-        {tabs.map((name) => (
-          <button key={name} className={tab === name ? 'is-active' : ''} onClick={() => setTab(name)}>
-            {name}
-          </button>
-        ))}
+      <div className="pane-foot">
+        <Segments label="Watchlist view" value={tab} height={26} options={tabs.map((name) => ({ key: name, label: name }))} onChange={setTab} />
       </div>
     </Panel>
   );

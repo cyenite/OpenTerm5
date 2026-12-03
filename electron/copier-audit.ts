@@ -34,7 +34,7 @@ export interface AuditInput {
   account: (id: string) => AuditAccount;
 }
 
-const ABOUT = 'Trade copier record exported from OpenTerm5, a desktop MetaTrader 5 terminal. Every copy pairs a master ticket with a follower ticket, '
+const ABOUT = 'Trade copier record exported from OpenTerm, a desktop MetaTrader 5 terminal. Every copy pairs a master ticket with a follower ticket, '
   + 'and both can be checked against the broker\'s own history. Times are UTC. clientId is the device identifier this installation sends at every MT5 login.';
 
 const iso = (time: number) => new Date(time).toISOString();

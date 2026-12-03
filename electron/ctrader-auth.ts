@@ -35,6 +35,10 @@ export function grantUrl(clientId: string, redirectUri: string): string {
   return `${CTRADER_GRANT_URL}?${queryString({ client_id: clientId, redirect_uri: redirectUri, scope: CTRADER_SCOPE, product: 'web' })}`;
 }
 
+export function isSecureAddress(address: string): boolean {
+  try { return new URL(address).protocol === 'https:'; } catch { return false; }
+}
+
 // The code cTrader ID put on the redirect, or the error it sent instead. Null while the address is
 // not the redirect yet.
 export function redirectResult(address: string, redirectUri: string): { code: string } | { error: string } | null {

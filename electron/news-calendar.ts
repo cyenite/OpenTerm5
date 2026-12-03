@@ -80,7 +80,7 @@ export class NewsCalendar extends EventEmitter implements NewsSource {
   }
 
   // The calendar is only fetched while a guard uses a news blackout, so nobody else's
-  // copy of OpenTerm5 contacts the feed.
+  // copy of OpenTerm contacts the feed.
   setActive(isActive: boolean): void {
     if (isActive === this.isActive) return;
     this.isActive = isActive;

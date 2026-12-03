@@ -2,12 +2,12 @@ import { randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import {
-  agentCliProtocol, agentProvider, agentProviders, agentTools, agentToolSetNames, isAgentProviderKey, isOfferedByDefault, type AgentToolSet,
-  type AgentCliProtocol, type AgentConversation, type AgentEvents, type AgentHistoryEntry, type AgentMethod, type AgentMethods, type AgentModel, type AgentProviderKey, type AgentSettings, type AgentToolCall, type AgentToolName, type AgentView,
+  agentCliProtocol, agentProvider, agentProviders, agentTools, agentToolSetNames, isAgentProviderKey, isOfferedByDefault, suggestedAgents, type AgentToolSet,
+  type AgentAccount, type AgentCliProtocol, type AgentConversation, type AgentEvents, type AgentHistoryEntry, type AgentMethod, type AgentMethods, type AgentModel, type AgentProviderKey, type AgentSettings, type AgentToolCall, type AgentToolName, type AgentView,
 } from '../shared/agent';
 import type { PasswordCipher } from './account-registry';
 import { streamChat, type Fetch } from './agent-chat';
-import { AcpAgent, agentEnvironment, ClaudeCodeAgent, CodexAgent, findExecutable, splitCommand, type CliAgent, type CliAgentConfig, type StdioMcpServer } from './agent-cli';
+import { AcpAgent, agentEnvironment, claudeAccount, ClaudeCodeAgent, CodexAgent, findExecutable, splitCommand, type CliAgent, type CliAgentConfig, type StdioMcpServer } from './agent-cli';
 import { bridgeTokenVariable, bridgeUrlVariable } from './agent-mcp-stdio';
 import { AgentSession, demoRunInstructions, KEPT_WAKES, panelInstructions, runInstructions, type SavedConversation, type TurnDriver } from './agent-loop';
 import { AgentMcpServer, agentMcpPath } from './agent-mcp';
@@ -15,7 +15,7 @@ import { fetchModels, preferredModel, signInWithOpenRouter } from './agent-openr
 
 const MODELS_TTL_MS = 10 * 60_000;
 const HISTORY_LIMIT = 200;
-const attribution = { 'HTTP-Referer': 'https://github.com/cyenite/OpenTerm5', 'X-Title': 'OpenTerm5' };
+const attribution = { 'HTTP-Referer': 'https://github.com/cyenite/OpenTerm5', 'X-Title': 'OpenTerm' };
 
 interface Stored {
   readonly baseUrl: string;
@@ -46,7 +46,11 @@ export interface AgentHostDeps {
   // How to run the stdio bridge (agent-mcp-stdio.js): the app's own binary as Node.
   readonly bridge?: { readonly command: string; readonly script: string; readonly env: Readonly<Record<string, string>> };
   readonly createCliAgent?: (protocol: AgentCliProtocol, config: CliAgentConfig) => CliAgent;
+  // Asks a CLI agent whether it is signed in; replaced in tests.
+  readonly account?: (provider: AgentProviderKey, command: string, env: NodeJS.ProcessEnv) => Promise<AgentAccount | null>;
 }
+
+const cliAccount = (provider: AgentProviderKey, command: string, env: NodeJS.ProcessEnv): Promise<AgentAccount | null> => (provider === 'claudeCode' ? claudeAccount(command, env) : Promise.resolve(null));
 
 const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 const defaults: Stored = { provider: 'openrouter', baseUrl: agentProvider('custom').baseUrl, isEncrypted: false, keys: {}, models: {}, commands: {} };
@@ -102,6 +106,11 @@ export class AgentHost {
   private cli: { key: string; agent: CliAgent } | null = null;
   private wakes = 0;
   private resolved: { command: string; path: string | null } | null = null;
+  private installed: Partial<Record<AgentProviderKey, string>> = {};
+  private account: { provider: AgentProviderKey; path: string; value: AgentAccount | null } | null = null;
+  // No settings were saved yet: the provider shown is the app's suggestion until the person acts.
+  private isFresh = false;
+  private isSuggested = false;
   private readonly toolServers = new Map<AgentToolSet, Promise<{ server: AgentMcpServer; url: string; token: string }>>();
   private readonly session: AgentSession;
   private ready: Promise<void> | null = null;
@@ -121,9 +130,38 @@ export class AgentHost {
     try {
       this.stored = restore(JSON.parse(await fs.readFile(this.deps.file, 'utf8')));
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') this.deps.journal('AI agent settings could not be read and were reset.');
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') this.isFresh = true;
+      else this.deps.journal('AI agent settings could not be read and were reset.');
     }
     await this.resolveCommand().catch((error: Error) => this.deps.journal(`The agent's command could not be looked up: ${error.message}`));
+    this.suggest();
+    await this.resolveCommand().catch(() => undefined);
+    void this.checkAccount();
+  }
+
+  // On first run an agent already installed on this computer is offered instead of the default,
+  // which needs a key. Nothing is saved, and setup asks before it is used.
+  private suggest(): void {
+    if (!this.isFresh) return;
+    const found = suggestedAgents.find((key) => this.installed[key]);
+    if (!found) return;
+    this.stored = { ...this.stored, provider: found };
+    this.isSuggested = true;
+  }
+
+  // The chosen CLI agent's sign-in, asked in the background: the view goes out again when it is known.
+  private async checkAccount(): Promise<void> {
+    const { provider } = this.stored;
+    const command = this.resolved?.path;
+    if (!command || agentProvider(provider).kind !== 'cli') {
+      this.account = null;
+      return;
+    }
+    const env = await (this.deps.environment ?? agentEnvironment)();
+    const value = await (this.deps.account ?? cliAccount)(provider, command, env).catch(() => null);
+    if (this.stored.provider !== provider || this.resolved?.path !== command) return;
+    this.account = { provider, path: command, value };
+    this.deps.send('view', this.view());
   }
 
   shutdown(): void {
@@ -144,6 +182,9 @@ export class AgentHost {
       canEncrypt: this.deps.cipher.canEncrypt(),
       isSigningIn: this.isSigningIn,
       commandPath: this.resolved?.command === settings.command ? this.resolved.path : null,
+      installed: this.installed,
+      account: this.account?.provider === provider ? this.account.value : null,
+      isSuggested: this.isSuggested,
     };
   }
 
@@ -154,6 +195,7 @@ export class AgentHost {
       case 'agent.view': return this.view() as AgentMethods[M][1];
       case 'agent.conversation': return this.session.view() as AgentMethods[M][1];
       case 'agent.configure': return await this.configure(input) as AgentMethods[M][1];
+      case 'agent.check': return await this.check() as AgentMethods[M][1];
       case 'agent.saveKey': return await this.saveKey(typeof input.key === 'string' ? input.key : '') as AgentMethods[M][1];
       case 'agent.forgetKey': return await this.saveKey(null) as AgentMethods[M][1];
       case 'agent.signIn': return await this.signIn() as AgentMethods[M][1];
@@ -188,9 +230,20 @@ export class AgentHost {
     const commands = typeof input.command === 'string' ? { ...this.stored.commands, [provider]: input.command.trim() } : this.stored.commands;
     if (typeof input.command === 'string' && !splitCommand(input.command).length) throw new Error('Enter the command that starts the agent.');
     const isNewProvider = provider !== this.stored.provider;
+    // Any choice, the suggested one included, is the person's from here on.
+    this.isSuggested = false;
+    this.isFresh = false;
     await this.save({ ...this.stored, provider, baseUrl, models, commands });
     if (isNewProvider && !this.session.view().isRunning) this.reset();
     await this.resolveCommand();
+    if (isNewProvider || typeof input.command === 'string') this.account = null;
+    void this.checkAccount();
+    return this.view();
+  }
+
+  private async check(): Promise<AgentView> {
+    await this.resolveCommand();
+    await this.checkAccount();
     return this.view();
   }
 
@@ -274,13 +327,22 @@ export class AgentHost {
   }
 
   private async resolveCommand(): Promise<void> {
+    const env = await (this.deps.environment ?? agentEnvironment)();
+    await this.resolveInstalled(env);
     const { command } = this.settings();
     if (!command) {
       this.resolved = null;
       return;
     }
-    const env = await (this.deps.environment ?? agentEnvironment)();
     this.resolved = { command, path: await findExecutable(splitCommand(command)[0] ?? '', env) };
+  }
+
+  private async resolveInstalled(env: NodeJS.ProcessEnv): Promise<void> {
+    const found = await Promise.all(agentProviders.filter((info) => info.kind === 'cli').map(async (info) => {
+      const command = this.stored.commands[info.key] ?? info.command;
+      return [info.key, await findExecutable(splitCommand(command)[0] ?? '', env)] as const;
+    }));
+    this.installed = Object.fromEntries(found.flatMap(([key, location]) => (location ? [[key, location]] : [])));
   }
 
   // Keys stay encrypted with the system keyring when it is there; without one they are saved as

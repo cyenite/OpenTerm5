@@ -3,11 +3,11 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import type { AgentCliProtocol, AgentConversation, AgentReply, AgentToolCall } from '../shared/agent';
+import type { AgentCliProtocol, AgentConversation, AgentReply, AgentToolCall, AgentView } from '../shared/agent';
 import type { PasswordCipher } from './account-registry';
 import type { Fetch } from './agent-chat';
 import type { CliAgent, CliAgentConfig } from './agent-cli';
-import { AgentHost, chartContext, checkBaseUrl } from './agent-host';
+import { AgentHost, chartContext, checkBaseUrl, type AgentHostDeps } from './agent-host';
 
 // Waits for the turn a send started to end, however long a busy test run takes.
 async function finished(instance: AgentHost): Promise<void> {
@@ -285,3 +285,44 @@ test('conversations are saved after each turn, listed newest first, reopened and
   await assert.rejects(instance.handle('agent.open', { id: '../agent' }), /does not exist|could not be read/);
 });
 
+
+test('an installed agent is suggested on first run, asked for its sign-in, and kept once chosen', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'agent-host-'));
+  const bin = path.join(dir, 'bin');
+  await fs.mkdir(bin);
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'agent.json');
+  const claude = await executable(bin, 'claude');
+  const views: AgentView[] = [];
+  const deps = {
+    file, workDir: dir, version: 'test', environment: async () => ({ PATH: bin }), fetch: async () => { throw new Error('offline'); }, cipher: cipher(),
+    send: ((event: string, data: unknown) => { if (event === 'view') views.push(data as AgentView); }) as AgentHostDeps['send'],
+    journal: () => undefined, callTool: async () => ({}), openExternal: () => undefined,
+    account: async (provider: string, command: string) => (provider === 'claudeCode' && command === claude ? { isSignedIn: true, name: 'trader@example.com', plan: 'pro' } : null),
+  } satisfies AgentHostDeps;
+  const instance = new AgentHost(deps);
+  t.after(() => instance.shutdown());
+
+  const suggested = await instance.handle('agent.view', {});
+  assert.deepEqual([suggested.settings.provider, suggested.isSuggested, suggested.commandPath, suggested.installed.claudeCode], ['claudeCode', true, claude, claude]);
+  await assert.rejects(fs.readFile(file, 'utf8'), /ENOENT/, 'a suggestion is not saved');
+  const checked = await instance.handle('agent.check', {});
+  assert.deepEqual(checked.account, { isSignedIn: true, name: 'trader@example.com', plan: 'pro' });
+  assert.ok(views.some((view) => view.account?.isSignedIn), 'the sign-in reaches the window by itself');
+
+  const chosen = await instance.handle('agent.configure', { provider: 'claudeCode' });
+  assert.equal(chosen.isSuggested, false);
+  assert.equal(JSON.parse(await fs.readFile(file, 'utf8')).provider, 'claudeCode');
+
+  const again = new AgentHost(deps);
+  t.after(() => again.shutdown());
+  assert.equal((await again.handle('agent.view', {})).isSuggested, false, 'a saved choice is not a suggestion');
+  const other = await again.handle('agent.configure', { provider: 'openrouter' });
+  assert.deepEqual([other.account, other.installed.claudeCode], [null, claude]);
+});
+
+test('with no agent installed the first run keeps the default provider', async (t) => {
+  const { instance } = await host(t);
+  const view = await instance.handle('agent.view', {});
+  assert.deepEqual([view.settings.provider, view.isSuggested, view.installed, view.account], ['openrouter', false, {}, null]);
+});

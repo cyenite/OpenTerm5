@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenTerm: the open trading terminal</title>
+<meta name="description" content="OpenTerm is an open-source desktop trading terminal for MetaTrader 5, cTrader, Bybit and Binance accounts on Linux, macOS and Windows.">
+<meta property="og:title" content="OpenTerm: the open trading terminal">
+<meta property="og:description" content="OpenTerm is an open-source desktop trading terminal for MetaTrader 5, cTrader, Bybit and Binance accounts on Linux, macOS and Windows.">
+<meta property="og:image" content="docs/images/social-preview.png">
+<link rel="icon" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;500;600&family=Outfit:wght@500;600&display=swap">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="bar"><a class="brand" href="./" aria-label="OpenTerm home"><img src="assets/openterm-wordmark-dark.svg" alt="OpenTerm"></a>
+<a class="nav wide" href="features.html">Features</a><a class="nav" href="docs/">Docs</a><a class="nav wide" href="docs/design-system/index.html">Design system</a><a class="nav wide" href="https://github.com/cyenite/OpenTerm5">GitHub</a>
+<a class="button primary small" href="https://github.com/cyenite/OpenTerm5/releases">Download</a></header>
+<main>
+<section class="hero" aria-label="OpenTerm">
+<canvas aria-hidden="true"></canvas>
+<div class="shade"></div>
+<aside class="panel num" aria-hidden="true">
+<div class="cap">Equity</div>
+<div class="equity" data-equity>25,768.93</div>
+<div class="pl up" data-open>+768.93 open</div>
+<div class="meter"><i></i></div>
+<div class="trio"><div><span class="cap">Balance</span><b>25,000.00</b></div><div><span class="cap">Margin</span><b>4,250.40</b></div><div><span class="cap">Free</span><b>21,518.53</b></div></div>
+<div class="pos"><div class="head">EURUSD <span class="side">Buy 1.20</span><b data-position class="up">+175.40</b></div>
+<div class="track"><i data-knob style="left:48%"></i></div>
+<div class="ends"><span>Stop 1.08137</span><span>Target 1.08857</span></div></div>
+<div class="pos"><div class="head">XAUUSD <span class="side" style="background:rgba(255,69,58,.18);color:#FF8A82">Sell 0.40</span><b class="up">+241.91</b></div></div>
+</aside>
+<div class="say">
+<h1>The open trading terminal.</h1>
+<p>One native desktop app for your MetaTrader 5, cTrader, Bybit and Binance accounts. Free, open source, and at home on Linux, macOS and Windows.</p>
+<div class="acts"><a class="button primary" href="https://github.com/cyenite/OpenTerm5/releases">Download OpenTerm</a><a class="button quiet" href="docs/#/getting-started">Read the docs</a></div>
+<p class="fine"><span class="live"></span>No Wine and no virtual machine. The chart behind this text is drawn live, with made-up prices.</p>
+</div>
+</section>
+
+<section class="band"><div class="frame">
+<h2>The add-ons are already inside.</h2>
+<p class="lede">The tools traders usually rent as Expert Advisors, VPS services and monthly subscriptions are part of the terminal. <a href="features.html">See every feature</a>.</p>
+<div class="ledger">
+<div class="row heads"><span>Instead of</span><span>OpenTerm has</span><span>What it does</span></div>
+<div class="row"><span class="old">A copier subscription</span><span class="new">Trade Copier</span><span class="what">One master to any number of followers, across brokers, with six sizing modes, symbol mapping and an audit export for when a prop firm asks.</span></div>
+<div class="row"><span class="old">A lot size calculator</span><span class="new">Risk-based orders</span><span class="what">Say how much you will lose and where the stop is. Volume, commission and up to five targets are worked out for you.</span></div>
+<div class="row"><span class="old">A prop firm guard EA</span><span class="new">Equity guards</span><span class="what">Daily loss, max drawdown, request caps and news blackouts, enforced on every order from every source.</span></div>
+<div class="row"><span class="old">A webhook bridge on a VPS</span><span class="new">Signal API</span><span class="what">TradingView alerts and bots become risk-sized orders, with a secret per source, rate limits and a dry run.</span></div>
+<div class="row"><span class="old">A backtesting tool</span><span class="new">Backtest mode</span><span class="what">Replay history bar by bar on a simulated account, with the tools you trade with, realistic fills and full statistics.</span></div>
+<div class="row"><span class="old">A charting subscription</span><span class="new">Meridian charts</span><span class="what">86 studies, 82 drawing tools, Pine Script indicators, layouts of up to 16 synced charts and bar replay.</span></div>
+<div class="row"><span class="old">A journaling routine</span><span class="new">Automatic journal</span><span class="what">Verified trade sync to Tradescribe, with a quick review of every closed trade and a note for the day.</span></div>
+<div class="row"><span class="old">A chat window beside the chart</span><span class="new">AI Agent</span><span class="what">It reads the chart in front of you, draws what it sees and backtests a strategy while you watch.</span></div>
+</div>
+</div></section>
+
+<section class="band"><div class="frame split">
+<div>
+<h2>Size the trade by what you can lose.</h2>
+<p class="lede">Tell the ticket how much of the account is at risk and where the stop goes. Try it: the numbers on the right are worked out as you change them.</p>
+<ul class="points">
+<li><b>Commission is inside the risk</b>, so the loss you agreed to is the loss you get.</li>
+<li><b>Up to five targets</b>, each with its share of the volume.</li>
+<li><b>On crypto perpetuals</b> the same ticket suggests a leverage that keeps liquidation behind your stop, and refuses the order when it would not.</li>
+</ul>
+</div>
+<div class="sheet num" data-ticket>
+<div class="title">New order <span>EURUSD at 1.08528</span></div>
+<div class="well">
+<div class="line"><span class="name">Risk<small>As a share of a 25,000.00 balance</small></span><button class="nudge" data-nudge="risk:-1" aria-label="Less risk">−</button><output data-show="risk">1.00%</output><button class="nudge" data-nudge="risk:1" aria-label="More risk">+</button></div>
+<div class="line"><span class="name">Stop loss<small data-show="stopAt">At 1.08328</small></span><button class="nudge" data-nudge="stop:-1" aria-label="Tighter stop">−</button><output data-show="stop">20 pips</output><button class="nudge" data-nudge="stop:1" aria-label="Wider stop">+</button></div>
+</div>
+<div class="totals"><div><span>Volume</span><b data-show="lots">1.25</b></div><div><span>Risk</span><b class="down" data-show="money">−250.00</b></div><div><span>Reward</span><b class="up" data-show="reward">+375.00</b></div></div>
+<div class="targets"><div><b>1R</b><span data-show="t1">1.08728</span><span data-show="t1lots">50% of 1.25</span><b class="up" data-show="t1gain">+125.00</b></div><div><b>2R</b><span data-show="t2">1.08928</span><span data-show="t2lots">50% of 1.25</span><b class="up" data-show="t2gain">+250.00</b></div></div>
+<button class="send" type="button" tabindex="-1" data-show="send">Buy 1.25 lots at market</button>
+</div>
+</div></section>
+
+<section class="band"><div class="frame split flip">
+<div>
+<h2>Rules that hold when you do not.</h2>
+<p class="lede">Set the limits your prop firm sets, once. OpenTerm checks them on every order, whether it came from you, the copier, a webhook or the agent.</p>
+<ul class="points">
+<li><b>The trading day starts when your firm says it does:</b> broker server time, Prague, New York, UTC or your own clock.</li>
+<li><b>News blackouts</b> around high-impact releases, from the economic calendar.</li>
+<li><b>A request cap</b>, for firms that count them.</li>
+</ul>
+</div>
+<div class="sheet num">
+<div class="title">Equity guard <span>Prop challenge, resets 00:00 Prague</span></div>
+<div class="well" style="padding-top:0;padding-bottom:0">
+<div class="gauge"><div class="top">Daily loss <small>limit 4.5%</small><b>1.8%</b></div><div class="rail"><i style="width:40%"></i></div></div>
+<div class="gauge"><div class="top">Max drawdown <small>limit 9%</small><b>6.9%</b></div><div class="rail"><i class="near" style="width:77%"></i></div></div>
+<div class="gauge"><div class="top">Requests today <small>cap 2,000</small><b>212</b></div><div class="rail"><i style="width:11%"></i></div></div>
+</div>
+<p class="notice"><b>News blackout from 13:25.</b> US Non-Farm Payrolls is out at 13:30. New orders are refused until 13:35, and the refusal says why.</p>
+</div>
+</div></section>
+
+<section class="band"><div class="frame split">
+<div>
+<h2>An agent that shows its work.</h2>
+<p class="lede">Ask about the chart and it reads it across timeframes, draws what it sees and explains it. Give it a strategy and it writes the rules down for you to correct, then plays a backtest forward while you watch.</p>
+<ul class="points">
+<li><b>It says how much evidence it has.</b> The rules are tested alone over years of history before a run, and the verdict is on the card.</li>
+<li><b>Forecasts are graded by the app</b>, from the bars, when their time is up.</li>
+<li><b>It does not touch real money.</b> It trades a simulated account, or a demo account inside limits you set.</li>
+<li><b>You choose the model</b> and pay for it yourself. Your accounts, balances and positions are not sent to it.</li>
+</ul>
+</div>
+<div class="sheet num">
+<div class="title">London sweep of the Asia range <span>Ready to approve</span></div>
+<div class="steps"><div>Read the link <code>fetch_source</code></div><div>Wrote the strategy card <code>strategy_save</code></div><div>Tested the rules alone <code>rules_test</code></div><div>Proposed the run <code>run_setup</code></div></div>
+<div class="verdict"><div class="top">Honesty check <span class="tag">Positive but unproven</span></div>
+<p><b>212 trades over 2.0 years</b> of EURUSD M5 with 1 pip of costs: +0.08R a trade, with 95% of resampled results between −0.05R and +0.21R.</p>
+<p>First third +0.19R, second third +0.10R, last third −0.04R. Judgment, not tested: Bias.</p></div>
+</div>
+</div></section>
+
+<section class="band"><div class="frame">
+<h2>Four kinds of account, one window.</h2>
+<p class="lede">OpenTerm talks to your broker or exchange directly. Nothing sits in between, and one account is active at a time.</p>
+<div class="four">
+<div><h3>MetaTrader 5</h3><p>Brokers and prop firms that run the MT5 web terminal. Type the server name and OpenTerm finds its address from about 2,800 servers.</p></div>
+<div><h3>cTrader</h3><p>Any broker with cTrader accounts, through your own Open API application and a cTrader ID sign-in.</p></div>
+<div><h3>Bybit</h3><p>USDT and USDC perpetuals and futures on demo trading, live or testnet.</p></div>
+<div><h3>Binance</h3><p>USDⓈ-M futures on demo trading or live, with an HMAC key or a self-generated Ed25519 key.</p></div>
+</div>
+<p class="lede">Charts can also show any Hyperliquid perpetual or spot market with no account at all, your TradingView drawings stay in step both ways, and the agent runs on the model you choose. <a href="docs/#/user-guide/connections">See every connection</a>.</p>
+</div></section>
+
+<section class="band"><div class="frame split flip">
+<div>
+<h2>Nothing about money is guessed.</h2>
+<p class="lede">A request shows as out until the broker answers. If the connection drops first, OpenTerm says exactly that, and does not send the order again by itself.</p>
+<ul class="points">
+<li><b>Saved passwords and keys</b> are encrypted with your system keychain. Keys that can withdraw funds are refused.</li>
+<li><b>Sync is encrypted on your computer</b> before anything leaves it.</li>
+<li><b>All of it is open source</b>, under the AGPL. Read how it talks to your broker, build it yourself, change what you do not like.</li>
+</ul>
+</div>
+<div class="banner" role="img" aria-label="The message OpenTerm shows when an order's outcome is unknown">
+<div class="top">Order outcome is unknown</div>
+<p>"Close EURUSD buy 1.20" was sent, and the connection dropped before the broker answered. It may or may not have gone through. Check Positions and History before sending it again. OpenTerm will not send it again by itself.</p>
+<div class="acts"><span>Check positions</span><span>I have checked</span></div>
+</div>
+</div></section>
+
+<section class="band" id="download"><div class="frame">
+<h2>Get it running.</h2>
+<p class="lede">Installers are on the releases page. Builds are not code-signed yet, so the first launch asks once; <a href="docs/#/getting-started">Getting started</a> says what to press.</p>
+<div class="get">
+<div class="files">
+<a href="https://github.com/cyenite/OpenTerm5/releases"><b>Linux</b><span>An AppImage, or a <code>.deb</code> for Debian and Ubuntu. Updates itself.</span></a>
+<a href="https://github.com/cyenite/OpenTerm5/releases"><b>macOS</b><span>A disk image for Apple Silicon. On an Intel Mac, build from source for now.</span></a>
+<a href="https://github.com/cyenite/OpenTerm5/releases"><b>Windows</b><span>An installer. Updates itself, and never restarts while your copier is running.</span></a>
+</div>
+<pre><span class="c"># Or build it yourself, with Node.js 22.12 or later</span>
+git clone https://github.com/cyenite/OpenTerm5.git
+cd OpenTerm5
+npm ci
+npm run dev</pre>
+</div>
+</div></section>
+
+<section class="band"><div class="frame">
+<h2>Documentation</h2>
+<p class="lede">A guide for every part of the app. The <a href="docs/design-system/index.html">design system</a> is published too.</p>
+<div class="index"><a href="docs/#/getting-started"><b>Getting started</b><span>Install, build, log in and find your way around.</span></a><a href="docs/#/user-guide/trading"><b>Trading</b><span>Charts, layouts, orders and trading from the chart.</span></a><a href="docs/#/user-guide/accounts-and-brokers"><b>Accounts and brokers</b><span>Logging in, saved accounts and the brokers checked so far.</span></a><a href="docs/#/user-guide/risk-and-automation"><b>Risk and automation</b><span>Risk-based orders, position management and equity guards.</span></a><a href="docs/#/user-guide/backtesting"><b>Backtesting</b><span>Sessions, placing orders, fills and statistics.</span></a><a href="docs/#/user-guide/ai-agent"><b>AI Agent</b><span>Connecting a model, chart reads, strategy runs and forecasts.</span></a><a href="docs/#/user-guide/trade-copier"><b>Trade Copier</b><span>Copying trades between accounts.</span></a><a href="docs/#/user-guide/signal-api"><b>Signal API</b><span>The webhook reference for TradingView and bots.</span></a><a href="docs/#/user-guide/keyboard-shortcuts"><b>Keyboard shortcuts</b><span>Every shortcut in one place.</span></a><a href="docs/#/troubleshooting"><b>Troubleshooting</b><span>Common problems and their fixes.</span></a></div>
+<p class="risk"><b>Risk warning.</b> Trading foreign exchange, CFDs and other leveraged products carries a high level of risk and may not be suitable for all investors. OpenTerm is provided "as is", without warranty of any kind. Test every feature on a demo account before using it with real money. You are responsible for every order placed from your accounts.</p>
+</div></section>
+</main>
+<footer><div class="frame">
+<nav aria-label="Footer"><a href="https://github.com/cyenite/OpenTerm5">GitHub</a><a href="https://github.com/cyenite/OpenTerm5/releases">Releases</a><a href="docs/">Documentation</a><a href="docs/#/roadmap">Roadmap</a><a href="https://github.com/cyenite/OpenTerm5/blob/main/CONTRIBUTING.md">Contributing</a><a href="https://github.com/cyenite/OpenTerm5/blob/main/SECURITY.md">Security</a><a href="https://github.com/cyenite/OpenTerm5/blob/main/LICENSE">AGPL-3.0</a></nav>
+<p>OpenTerm was called OpenTerm5 until version 1.3. It is an independent open-source project, not affiliated with, endorsed by or sponsored by MetaQuotes Ltd., TradingView, Inc., Spotware or any broker or exchange. MetaTrader, cTrader, TradingView and the broker and exchange names are trademarks of their owners.</p>
+</div></footer>
+<script src="site.js" defer></script>
+</body>
+</html>

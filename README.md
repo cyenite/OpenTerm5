@@ -1,71 +1,101 @@
-<p align="center"><img src="build/icons/256x256.png" width="128" height="128" alt="OpenTerm5 icon"></p>
-
-<h1 align="center">OpenTerm5</h1>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/brand/openterm-wordmark-dark.svg">
+    <img src="docs/images/brand/openterm-wordmark-light.svg" width="340" alt="OpenTerm">
+  </picture>
+</p>
 
 <p align="center">
-  <strong>Your MetaTrader 5 accounts, in a terminal you'll actually enjoy using.</strong><br>
-  Open source. Runs natively on Linux, macOS and Windows. No Wine, no VM, no excuses.
+  <strong>The open trading terminal.</strong><br>
+  Your MetaTrader 5, cTrader, Bybit and Binance accounts in one native desktop app.<br>
+  Open source, on Linux, macOS and Windows. No Wine, no VM.
 </p>
 
 <p align="center">
   <a href="https://github.com/cyenite/OpenTerm5/actions/workflows/ci.yml"><img src="https://github.com/cyenite/OpenTerm5/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" alt="License: AGPL-3.0"></a>
-  <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-2962ff" alt="Platforms: Linux, macOS, Windows">
-  <a href="https://github.com/cyenite/OpenTerm5/releases"><img src="https://img.shields.io/github/v/release/cyenite/OpenTerm5?label=download" alt="Latest release"></a>
+  <a href="https://github.com/cyenite/OpenTerm5/releases"><img src="https://img.shields.io/github/v/release/cyenite/OpenTerm5?label=download&color=0A84FF" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-0A84FF" alt="Platforms: Linux, macOS, Windows">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-30D158.svg" alt="License: AGPL-3.0"></a>
 </p>
 
 <p align="center">
-  <a href="#-a-quick-tour">Tour</a> ·
-  <a href="#-supported-brokers">Brokers</a> ·
-  <a href="#-everything-in-the-box">Features</a> ·
-  <a href="#-get-it-running">Install</a> ·
-  <a href="#-documentation">Docs</a> ·
-  <a href="#-contributing">Contribute</a>
+  <a href="#a-quick-tour">Tour</a> ·
+  <a href="#supported-brokers">Brokers</a> ·
+  <a href="#everything-in-the-box">Features</a> ·
+  <a href="#get-it-running">Install</a> ·
+  <a href="#documentation">Docs</a> ·
+  <a href="#contributing">Contribute</a>
 </p>
 
-![OpenTerm5 trading workspace with an EURUSD chart, moving averages, RSI, live positions drawn on the chart and the Toolbox](docs/images/screenshots/trading.png)
+![OpenTerm in Trade mode: an EURUSD chart with a moving average and RSI, a position with its stop and target drawn on the chart, the watchlist on the left and the trading panel on the right](docs/images/screenshots/trading.png)
 
-OpenTerm5 connects straight to your broker's MT5 trading servers and gives you the desktop workflow you
-already know: Market Watch, charts, the Toolbox, one-click trading. Then it keeps going. The tools traders
-usually pay for as Expert Advisors, VPS add-ons or monthly subscriptions come built in:
+OpenTerm connects straight to your broker and gives you the desktop workflow you already know:
+watchlists, charts, a trading panel, one-click trading. Then it keeps going. The tools traders usually pay for as
+Expert Advisors, VPS add-ons or monthly subscriptions come built in.
 
-- 📈 **Charts that feel like TradingView**, drawn by Meridian, OpenTerm5's own chart engine: 86 studies,
-  82 drawing tools, layouts of up to 16 synced charts, bar replay, undo and redo, and drawings kept in
-  sync with your TradingView account.
-- 🧪 **Backtesting on replayed history**: trade a simulated account bar by bar, with realistic fills,
-  saved sessions and full statistics.
-- 🎯 **Risk-based orders.** Say "1% of balance, stop under that low", and OpenTerm5 works out the lots,
-  commission included.
-- ₿ **Bybit and Binance accounts** beside your MT5 ones: trade USDT perpetuals with the same risk ticket,
-  leverage suggested from your stop and liquidation checked before every order.
-- 🔁 **A trade copier** between any of your accounts, across brokers, with six sizing modes.
-- 🛰️ **A webhook signal API** that turns TradingView alerts and bots into orders.
-- 🛡️ **Prop firm guards**: daily loss, max drawdown, request caps and news blackouts, enforced on every
-  order from every source.
-- 📓 **Automatic journaling** to [Tradescribe](https://tradescribe.io), with a quick review of every
-  closed trade.
+<table>
+  <tr>
+    <td width="50%" valign="top"><strong>Charts that feel like TradingView</strong><br>Drawn by Meridian, OpenTerm's own chart engine: 86 studies, 82 drawing tools, Pine Script indicators, layouts of up to 16 synced charts, bar replay, and drawings kept in sync with your TradingView account.</td>
+    <td width="50%" valign="top"><strong>Orders sized by risk</strong><br>Say "1% of balance, stop under that low" and OpenTerm works out the volume, commission included, split across up to five targets.</td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Four kinds of account, one terminal</strong><br>MetaTrader 5 and cTrader brokers and prop firms, and Bybit and Binance perpetuals, with leverage suggested from your stop and liquidation checked before every order.</td>
+    <td valign="top"><strong>A trade copier</strong><br>One master to any number of followers, across brokers, with six sizing modes and an audit export.</td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Prop firm guards</strong><br>Daily loss, max drawdown, request caps and news blackouts, enforced on every order from every source.</td>
+    <td valign="top"><strong>A webhook signal API</strong><br>TradingView alerts and bots in, risk-sized orders out, with secrets, rate limits and a dry-run mode.</td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Backtesting on replayed history</strong><br>Trade a simulated account bar by bar with the tools you trade with: realistic fills, saved sessions and full statistics.</td>
+    <td valign="top"><strong>An AI agent that works in the open</strong><br>It reads your charts, draws what it sees, backtests a strategy while you watch and says how much evidence it has. It never places an order on a real-money account.</td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Automatic journaling</strong><br>Verified trade sync to <a href="https://tradescribe.io">Tradescribe</a>, with a quick review of every closed trade.</td>
+    <td valign="top"><strong>Sync across computers</strong><br>Layouts, drawings and settings follow you, encrypted on your computer before they leave it.</td>
+  </tr>
+</table>
 
 > [!WARNING]
 > **Risk warning.** Trading foreign exchange, CFDs and other leveraged products carries a high level of
-> risk and may not be suitable for all investors. OpenTerm5 is provided "as is", without warranty of
+> risk and may not be suitable for all investors. OpenTerm is provided "as is", without warranty of
 > any kind. Test every feature on a demo account before using it with real money. You are responsible
 > for every order placed from your accounts.
 
-<sub>OpenTerm5 is an independent open-source project and is not affiliated with, endorsed by or sponsored by MetaQuotes Ltd. See [Licence](#-licence) for trademark notices.</sub>
+<sub>OpenTerm was called OpenTerm5 until version 1.3: the same app and the same data under a shorter name. It is an independent open-source project and is not affiliated with, endorsed by or sponsored by MetaQuotes Ltd. See [Licence](#licence) for trademark notices.</sub>
 
 ---
 
-## 🗺️ A quick tour
+## A quick tour
 
 *All screenshots show a demo account with made-up prices and positions.*
 
+### One window, three ways to work
+
+OpenTerm draws its own window: no title bar on any platform, and panels that float over the chart as
+glass instead of boxing it in. A switch at the top right moves between **Trade** (orders, positions
+and the trading panel), **Analysis** (drawing tools and nothing in the way) and **Backtest** (replayed
+history on a simulated account). The first time you open it, a welcome and a one-minute walkthrough
+point at the seven things worth knowing. Replay it any time from **Settings → About**.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/screenshots/welcome.png" alt="The welcome dialog over the Trade view: trade from the chart, analyse, draw and replay, ask the agent, with Take the tour and Skip for now"></td>
+    <td width="50%"><img src="docs/images/screenshots/walkthrough.png" alt="Step 6 of 7 of the walkthrough: the trading panel is lit and a card beside it explains equity, positions, New Order and one-click trading"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>The welcome on first run</sub></td>
+    <td align="center"><sub>A one-minute walkthrough of the real controls</sub></td>
+  </tr>
+</table>
+
 ### Analysis mode: just you and the chart
 
-Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> and the terminal steps aside. The order tickets
+Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd>, or pick **Analysis** in the switch at the top right, and the terminal steps aside. The order tickets
 leave, the drawing toolbar slides in on the left and your watchlist moves to the right. Your copiers,
 signals and guards keep running in the background, so switching modes never stops your automation.
 
-![Analysis mode with a Fibonacci retracement, a trend line, a long position tool, an EMA and MACD, the drawing toolbar on the left and the watchlist on the right](docs/images/screenshots/analysis-mode.png)
+![Analysis mode with a Fibonacci retracement, a trend line, a long position tool, an EMA and MACD, the drawing tools down the left and the watchlist on the right](docs/images/screenshots/analysis-mode.png)
 
 ### Just start typing
 
@@ -85,7 +115,7 @@ down to custom colours, editable levels, templates and visibility per timeframe.
 Pick up several drawings at once: <kbd>Ctrl</kbd>+drag a box over them, or <kbd>Ctrl</kbd>+click
 each one, then move, copy or delete them together. With the magnet on, the crosshair and every anchor
 you place snap to the bar's open, high, low or close. And if you also chart on TradingView, link a
-symbol in **File → Import from TradingView → Sync**: what you draw or change there shows up here within
+symbol in the menu under **File → Import from TradingView → Sync**: what you draw or change there shows up here within
 seconds, and your edits, deletions and undos here are saved back to TradingView.
 
 ![Four drawings selected together with a Ctrl+drag box: a Fibonacci retracement, a trend line, a long position and a rectangle, each showing its handles](docs/images/screenshots/drawing-handles.png)
@@ -93,7 +123,7 @@ seconds, and your edits, deletions and undos here are saved back to TradingView.
 <table>
   <tr>
     <td width="50%"><img src="docs/images/screenshots/drawing-settings.png" alt="Fibonacci retracement settings dialog with editable levels, colours and templates"></td>
-    <td width="50%"><img src="docs/images/screenshots/indicators.png" alt="Indicators menu open on Trend and Overlays, listing Meridian studies"></td>
+    <td width="50%"><img src="docs/images/screenshots/indicators.png" alt="The Indicators dialog: a search field, favourites and scripts on the left, and the list of built-in studies"></td>
   </tr>
   <tr>
     <td align="center"><sub>TradingView-style drawing settings</sub></td>
@@ -130,11 +160,11 @@ next London or New York open, and follow the results in a side panel: R multiple
 factor, drawdown and an equity curve. Sessions save as you go and resume where they stopped.
 [How backtesting works](docs/user-guide/backtesting.md).
 
-![Bar replay across four charts at 08:30: EURUSD H1, H4 and M15 and XAUUSD D1, each cut at the same moment, with the replay bar below](docs/images/screenshots/bar-replay.png)
+![Bar replay across four charts: EURUSD H1, H4 and M15 and XAUUSD D1, each cut at the same moment, with the replay bar below](docs/images/screenshots/bar-replay.png)
 
 ### Size every trade by risk, not by guesswork
 
-Pick **Risk-based** in the order ticket and tell it how much you're willing to lose. OpenTerm5 does the
+Pick **Risk-based** in the order ticket and tell it how much you're willing to lose. OpenTerm does the
 maths, splits the volume across up to five take-profit levels and can attach break-even and trailing
 rules on the way in. Prefer drawing your trades? Drag the risk planner on the chart instead.
 
@@ -160,7 +190,26 @@ Positions and pending orders live on the chart, with their profit or loss in mon
 target to move it, or pull the ghost **TP** and **SL** handles off an entry to add the levels it's
 missing. One-Click trading and Depth of Market are a keystroke away.
 
-![EURUSD M15 chart with the One-Click trading panel and the Depth of Market ladder](docs/images/screenshots/depth-of-market.png)
+![EURUSD M15 chart with one-click Sell and Buy on the chart and the Depth of Market ladder in the trading panel](docs/images/screenshots/depth-of-market.png)
+
+### An AI agent that shows its work
+
+Open the AI Agent panel with <kbd>Ctrl</kbd>+<kbd>I</kbd> and ask about the chart in front of you. The
+agent reads it across timeframes, draws what it sees and explains it; every mark it leaves has a name
+and comes off in one click. Give it a strategy, as a link or in your own words, and it writes the rules
+on a card for you to correct and approve, tests the clear rules alone over years of history, then plays
+a backtest forward while you watch, waking only when one of its own watches fires. The report states the
+trade count first and says plainly when it is too small to tell skill from luck. Ask for a forecast and
+the app, not the agent, grades it from the bars when its time is up.
+
+![The AI Agent panel beside an EURUSD chart: the question, the steps the agent took and its answer, with the trend line and the zone it marked on the chart](docs/images/screenshots/ai-agent.png)
+
+It runs on a model you choose and pay for yourself (OpenRouter, a local server, Claude Code or Codex).
+If Claude Code or Codex is already on your computer, OpenTerm finds it and offers it on first run: one
+press connects it under the sign-in it already has, with no key to paste.
+Your accounts, balances and positions are not sent to it. It can trade an approved strategy on a demo
+account inside limits you set; live accounts are refused at the start and at every order.
+[How the AI Agent works](docs/user-guide/ai-agent.md).
 
 ### Trade Copier: one master, as many followers as you like
 
@@ -188,13 +237,13 @@ Or in plain text, if that's more your style: `buy EURUSD risk=1 sl_pips=20 tp_r=
 
 ### Prop firm mode: guards that don't blink
 
-Set the rules once and OpenTerm5 enforces them on every order, whether it came from you, the risk
+Set the rules once and OpenTerm enforces them on every order, whether it came from you, the risk
 ticket, a webhook or the copier. Daily loss in money or percent, max drawdown, a daily profit lock,
 position and lot caps, a cap on trade requests per day (FTMO allows 2,000) and a **news blackout**
 around high-impact releases from the ForexFactory calendar. The trading day starts when your firm says
 it does: broker server time, Prague, New York, UTC or your own clock.
 
-![Equity guard for a prop challenge account: 4.5% daily loss, 9% max drawdown, Prague reset, 2,000 request cap and a news blackout list](docs/images/screenshots/equity-guard.png)
+![Equity guard for a prop challenge account: 4.5% daily loss, 9% max drawdown, a cap of 2,000 trade requests a day, a day that resets on Prague time, and tabs for the news blackout and trade management](docs/images/screenshots/equity-guard.png)
 
 ### Journaling: every trade reviewed, zero copy and paste
 
@@ -206,14 +255,15 @@ Tradescribe for the calendar, reports and AI review. Press <kbd>Ctrl</kbd>+<kbd>
 
 ### Log in by server name, and pick your look
 
-Type your broker's server name (`FTMO-Server`, say) and OpenTerm5 finds its address from a list of
+Type your broker's server name (`FTMO-Server`, say) and OpenTerm finds its address from a list of
 about 2,800 MT5 servers. An address it can't verify has to be approved before your password goes
-anywhere. Then pick one of 15 themes, from Meridian Dark to Tokyo Night, Nord and Catppuccin, match
-your system, give a single chart one of 7 chart themes, or import your saved TradingView theme.
+anywhere. Then pick one of 42 themes in Settings, from Meridian Dark to Tokyo Night, Nord, Catppuccin
+and One Dark, with a field to find one by name. Match your system, set an accent, give a single chart
+one of 7 chart themes, or import your saved TradingView theme.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/screenshots/broker-login.png" alt="Login dialog searching broker servers for Demo"></td>
+    <td width="50%"><img src="docs/images/screenshots/broker-login.png" alt="The log-in form on the Accounts page, searching broker servers for Demo, with three saved demo accounts beside it"></td>
     <td width="50%"><img src="docs/images/screenshots/light-theme.png" alt="XAUUSD chart with Bollinger Bands and Stochastic in the Meridian Light theme"></td>
   </tr>
   <tr>
@@ -222,19 +272,22 @@ your system, give a single chart one of 7 chart themes, or import your saved Tra
   </tr>
 </table>
 
+![Settings, Appearance: the theme gallery with a search field and Featured, Dark and Light shelves, then the accent colour](docs/images/screenshots/themes.png)
+
 ---
 
-## 🏦 Supported brokers
+## Supported brokers
 
-OpenTerm5 works with any MT5 broker that runs the MT5 web terminal, and with Bybit and Binance through
-their APIs. The brokers below were checked on 27 and 28 October 2026: OpenTerm5 finds their address
+OpenTerm works with any MT5 broker that runs the MT5 web terminal, with cTrader accounts through the
+Open API, and with Bybit and Binance through their APIs. The brokers below were checked on 27 and 28 October 2026: OpenTerm finds their address
 from the server name alone and has completed the MT5 connection with each one. For another MT5 broker,
-enter its web trading address once under **Advanced** in the login dialog.
+enter its web trading address once under **Advanced** in the log-in form.
 
 | Account type | Platform | What you trade |
 | --- | --- | --- |
 | **CFD** | MT5 | Forex, metals, indices, energies, stock and crypto CFDs, as your broker lists them |
 | **Prop firm** | MT5 | The same CFDs on challenge and funded accounts, with [prop firm guards](#prop-firm-mode-guards-that-dont-blink) |
+| **CFD** | cTrader | The same kinds of CFD, on brokers that offer cTrader accounts |
 | **Crypto** | Exchange API | USDT and USDC perpetual and futures contracts (Bybit), USDⓈ-M futures (Binance) |
 
 ### CFD brokers (MT5)
@@ -308,6 +361,21 @@ enter its web trading address once under **Advanced** in the login dialog.
   </tr>
 </table>
 
+### cTrader
+
+Any broker that offers cTrader accounts works through cTrader's Open API. You create your own Open API
+application at [openapi.ctrader.com](https://openapi.ctrader.com), sign in with cTrader ID in its own
+window, and choose which of your accounts to use here. Charts, history, market and pending orders work.
+Depth of market, per-symbol leverage, trailing stops and guaranteed stops are not built yet. If you
+allow view-only access, charts and history work and orders are refused.
+
+### Market data without an account
+
+Any chart can show a Hyperliquid perpetual or spot market, whichever account you are signed in to, and
+also while signed out. These charts are for analysis only and never trade.
+[Connections](docs/user-guide/connections.md) lists every broker, exchange and data service OpenTerm
+talks to, and what each one can do.
+
 Regional entities matter, because each one runs its own servers. Kenyan accounts are supported at
 IC Markets, HFM, XM, FP Markets and Scope Markets; XM South Africa, HFM Seychelles, Tickmill UK and
 EU, and Vantage Mauritius are covered too. A few servers have no working web terminal (for example
@@ -315,22 +383,28 @@ ExnessKE, FXTM, Octa and FXPesa). The full server list, and the brokers we could
 [Accounts and brokers](docs/user-guide/accounts-and-brokers.md#brokers-with-verified-addresses).
 
 <sub>Broker and exchange names and logos are trademarks of their owners, shown only to say which
-services OpenTerm5 can connect to. OpenTerm5 is not affiliated with or endorsed by any of them.</sub>
+services OpenTerm can connect to. OpenTerm is not affiliated with or endorsed by any of them.</sub>
 
 ---
 
-## 🧰 Everything in the box
+## Everything in the box
 
 <details open>
 <summary><strong>A complete trading terminal</strong></summary>
 
-- Market Watch with multiple watchlists, foldable sections and as-you-type symbol search that follows
-  each broker's symbol names (`EURUSD.m`, `GOLD`), plus a Navigator, Data Window and Depth of Market.
-- Toolbox with Trade, Exposure, History (with CSV export) and Journal tabs.
+- Watchlists with foldable sections and as-you-type symbol search that follows each broker's symbol
+  names (`EURUSD.m`, `GOLD`), plus a Navigator, a Data panel and Depth of Market.
+- A trading panel with Positions, Orders, History (with CSV export) and Exposure, a Depth ladder, a
+  Trade Assistant and the application log.
+- Three modes on one switch (Trade, Analysis, Backtest) in a window with no title bar, and a
+  first-run walkthrough you can replay from Settings.
+- 42 themes with an accent colour, candle colours and corner styles, following the system's light and
+  dark if you like.
 - Market and pending orders, SL/TP modification, partial close, Close By and One-Click trading.
-- Orders show their progress as they go: a live timer in the status bar, then the broker's result.
+- Orders show their progress as they go: a live timer over the chart, then the broker's result.
 - Bybit accounts (USDT and USDC perpetuals and futures) and Binance USDⓈ-M futures accounts next to
   MT5 ones, sharing one set of crypto watchlists and risk ticket settings.
+- cTrader accounts through the Open API: sign in with cTrader ID and choose which accounts to use.
 - Several saved accounts with one-click switching. Passwords can be kept in your OS keychain.
 - Context menus throughout, and the MT5 keyboard shortcuts you already know.
 
@@ -395,19 +469,41 @@ services OpenTerm5 can connect to. OpenTerm5 is not affiliated with or endorsed 
   included), drawing templates, chart themes and chart settings.
 - **Sync with TradingView:** link a TradingView symbol to an account symbol and its drawings stay in
   step: changes in TradingView arrive within seconds, and edits, deletions and undos here are saved
-  back. Drawings you create in OpenTerm5 stay local for now.
+  back. Drawings you create in OpenTerm stay local for now.
 - **Journaling:** automatic, verified trade sync to Tradescribe, with in-app reviews.
+- **Sync across computers:** layouts, drawings and settings kept the same on every computer, through a
+  private GitHub repository or a sync file, encrypted before anything leaves your computer.
+
+</details>
+
+<details open>
+<summary><strong>AI Agent</strong></summary>
+
+- A panel beside the charts (<kbd>Ctrl</kbd>+<kbd>I</kbd>) that reads structure, momentum, levels and
+  liquidity across timeframes, draws its analysis and takes it off again in one click.
+- Runs on a model you choose and pay for yourself: OpenRouter, a local or custom server, Claude Code,
+  Codex or another agent on your computer. Your accounts, balances and positions are not sent to it.
+- Finds Claude Code or Codex if either is installed and offers it on first run, with no key to paste.
+- Writes Pine Script indicators and adds them to the chart, and sets price alerts.
+- Strategy backtests you can watch: the rules on a card you correct and approve, an honesty check of
+  the clear rules over years of history, watches that wake the agent only when something happens, and
+  a report you can export as CSV or HTML.
+- Forecasts with scenarios and odds, drawn on the chart and graded by the app when their time is up,
+  with the record always on show.
+- This week's economic calendar, marked on the chart.
+- Demo trading of an approved strategy inside limits you set. Live accounts are refused at the start
+  and at every order.
 
 </details>
 
 ---
 
-## 🚀 Get it running
+## Get it running
 
 Grab an installer for Windows, macOS (Apple Silicon) or Linux (AppImage or `.deb`) from the
 [releases page](https://github.com/cyenite/OpenTerm5/releases). The
 [Getting started guide](docs/getting-started.md) lists the files and what to do about first-launch
-warnings while builds aren't code-signed yet. Once installed, OpenTerm5 keeps itself up to date on
+warnings while builds aren't code-signed yet. Once installed, OpenTerm keeps itself up to date on
 Windows and Linux: new versions download in the background and install when you choose **Restart to
 update** or quit, never while your copier or signals are running. On macOS it tells you when a new
 version is out.
@@ -437,62 +533,67 @@ a demo account and have a play.
 
 The full list is in [Keyboard shortcuts](docs/user-guide/keyboard-shortcuts.md).
 
-## 📚 Documentation
+## Documentation
 
 | Guide | Contents |
 |---|---|
 | [Getting started](docs/getting-started.md) | Install, build, log in and find your way around |
 | [Trading](docs/user-guide/trading.md) | Charts, layouts, orders and trading from the chart |
+| [Connections](docs/user-guide/connections.md) | Every broker, exchange and data service, compared |
 | [Accounts and brokers](docs/user-guide/accounts-and-brokers.md) | Logging in, saved accounts, broker detection, Bybit and Binance accounts |
+| [AI Agent](docs/user-guide/ai-agent.md) | Connecting a model, chart reads, strategy backtests, forecasts and what the agent may not do |
 | [Backtesting](docs/user-guide/backtesting.md) | Backtest sessions, placing orders, fills and statistics |
 | [Risk and automation](docs/user-guide/risk-and-automation.md) | Risk-based orders, position management and equity guards |
 | [Trade Copier](docs/user-guide/trade-copier.md) | Copying trades between accounts |
 | [Signal API](docs/user-guide/signal-api.md) | Webhook reference for TradingView and bots |
 | [Keyboard shortcuts](docs/user-guide/keyboard-shortcuts.md) | Shortcut reference |
 | [Troubleshooting](docs/troubleshooting.md) | Common problems and their fixes |
-| [Architecture](docs/development/architecture.md) | How OpenTerm5 is built |
+| [Architecture](docs/development/architecture.md) | How OpenTerm is built |
 | [Roadmap](docs/roadmap.md) | Known gaps and planned work |
+| [Design system](docs/design-system/README.md) | The visual language: tokens, components and the rules for layout, charts, orders and the agent |
 
-## ⚙️ How it works
+The guides and the full feature list are also published as a site: [cyenite.github.io/OpenTerm5](https://cyenite.github.io/OpenTerm5/).
 
-OpenTerm5 is an [Electron](https://www.electronjs.org/) application written in TypeScript, with a React
-interface. Charts are drawn by Meridian (`packages/meridian-charts`), OpenTerm5's own canvas chart
+## How it works
+
+OpenTerm is an [Electron](https://www.electronjs.org/) application written in TypeScript, with a React
+interface. Charts are drawn by Meridian (`packages/meridian-charts`), OpenTerm's own canvas chart
 engine and theme system.
 
 The main process contains an independent client for the protocol that MT5 web trading uses, and keeps
 one broker session per account. Bybit and Binance accounts connect through each exchange's REST and WebSocket
 APIs behind the same interface, so the rest of the app treats them like any other account. The trade manager, trade copier and signal engines run alongside it, so
-they keep working while you use the interface. They do need OpenTerm5 to be running and connected, so
+they keep working while you use the interface. They do need OpenTerm to be running and connected, so
 keep a broker-side stop on anything you can't watch. See [Architecture](docs/development/architecture.md)
 for the details.
 
-## 🧪 Project status
+## Project status
 
-OpenTerm5 is young software. Its behaviour has been verified against the MetaQuotes demo server, and
+OpenTerm is young software. Its behaviour has been verified against the MetaQuotes demo server, and
 brokers including FTMO and Pepperstone have been confirmed reachable. Margin figures, some MT5 features
 and broader broker coverage are still in progress. The [roadmap](docs/roadmap.md) lists what's missing.
 Reports from other brokers are very welcome.
 
-## 🤝 Contributing
+## Contributing
 
 Contributions of every size are welcome: bug reports, broker compatibility reports, documentation and
 code. Read the [contributing guide](CONTRIBUTING.md) to get started, and follow the
 [code of conduct](CODE_OF_CONDUCT.md). Please report security issues privately as described in
 [SECURITY.md](SECURITY.md).
 
-If OpenTerm5 saves you a subscription or two, a ⭐ on the repo is a lovely way to say thanks.
+If OpenTerm saves you a subscription or two, a star on the repo is a lovely way to say thanks.
 
-## 📄 Licence
+## Licence
 
-OpenTerm5 is released under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only).
+OpenTerm is released under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only).
 Versions up to and including 0.3.0 were released under the MIT License and remain available under it.
-The move to AGPL lets OpenTerm5 run Pine Script indicators with [PineTS](https://github.com/LuxAlgo/PineTS),
+The move to AGPL lets OpenTerm run Pine Script indicators with [PineTS](https://github.com/LuxAlgo/PineTS),
 which is itself AGPL-3.0. Third-party components and their licences are listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Pine Script indicators you import keep their own authors' licences. OpenTerm5 shows each script's
+Pine Script indicators you import keep their own authors' licences. OpenTerm shows each script's
 licence and author when you import it; the script is stored on your computer only.
 
 MetaTrader and MetaQuotes are trademarks of MetaQuotes Ltd. TradingView is a trademark of TradingView,
-Inc. OpenTerm5 is an independent project and is not affiliated with, endorsed by or sponsored by
+Inc. OpenTerm is an independent project and is not affiliated with, endorsed by or sponsored by
 MetaQuotes Ltd., TradingView, Inc. or any broker.

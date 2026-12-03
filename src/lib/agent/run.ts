@@ -79,7 +79,8 @@ function restored(): RunState {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Partial<RunState> | null;
     if (!saved || saved.state === 'off' || typeof saved.sessionId !== 'string') return idle;
-    return { ...idle, ...saved, state: saved.state === 'finished' ? 'finished' : 'paused', queued: null, note: saved.state === 'finished' ? saved.note ?? null : 'Paused when OpenTerm5 closed; resume the backtest, then the run.' };
+    const pausedNote = saved.kind === 'demo' ? 'Paused when OpenTerm closed; resume the run to trade on demo again.' : 'Paused when OpenTerm closed; resume the backtest, then the run.';
+    return { ...idle, ...saved, state: saved.state === 'finished' ? 'finished' : 'paused', queued: null, note: saved.state === 'finished' ? saved.note ?? null : pausedNote };
   } catch {
     return idle;
   }

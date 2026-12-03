@@ -40,10 +40,10 @@ test('a line that is not JSON gets a parse error', async (t) => {
   assert.equal(answer.error.code, -32700);
 });
 
-test('when OpenTerm5 is gone the request gets an error the agent can read', async (t) => {
+test('when OpenTerm is gone the request gets an error the agent can read', async (t) => {
   const [answer] = await bridged(t, [JSON.stringify({ jsonrpc: '2.0', id: 7, method: 'tools/list' })], 'http://127.0.0.1:1/mcp');
   assert.equal(answer.id, 7);
-  assert.match(answer.error.message, /could not be reached.*Is OpenTerm5 still open/);
+  assert.match(answer.error.message, /could not be reached.*Is OpenTerm still open/);
 });
 
 test('a wrong token is reported, not passed on as an empty answer', async (t) => {

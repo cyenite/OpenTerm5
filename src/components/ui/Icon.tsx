@@ -63,6 +63,21 @@ const paths = {
   cloudSynced: <><path d="M7 18.5h10a4 4 0 0 0 .6-7.96A5.5 5.5 0 0 0 7.06 9.6 4.5 4.5 0 0 0 7 18.5z" /><path d="m9.5 14 2 2 3.5-3.5" /></>,
   cloudPaused: <><path d="M7 18.5h10a4 4 0 0 0 .6-7.96A5.5 5.5 0 0 0 7.06 9.6 4.5 4.5 0 0 0 7 18.5z" /><path d="M10 13.5h4" /></>,
   cloudAttention: <><path d="M7 18.5h10a4 4 0 0 0 .6-7.96A5.5 5.5 0 0 0 7.06 9.6 4.5 4.5 0 0 0 7 18.5z" /><path d="M12 11.5v2.5M12 16.2v.1" /></>,
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  sliders: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
+  appearance: <><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5v17" /><path d="M12 7.5a4.5 4.5 0 0 1 0 9z" fill="currentColor" stroke="none" /></>,
+  sidebar: <><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M9 4v16" /></>,
+  sidebarRight: <><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M15 4v16" /></>,
+  check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  more: <><circle cx="5.5" cy="12" r="1.2" fill="currentColor" /><circle cx="12" cy="12" r="1.2" fill="currentColor" /><circle cx="18.5" cy="12" r="1.2" fill="currentColor" /></>,
+  gear: <><circle cx="12" cy="12" r="3" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" /></>,
+  copier: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>,
+  signals: <><path d="M5 12a7 7 0 0 1 14 0" /><path d="M8.5 12a3.5 3.5 0 0 1 7 0" /><circle cx="12" cy="12" r="1" fill="currentColor" /><path d="M12 13v7" /></>,
+  automation: <><path d="M12 3 4 6.5v5c0 4.6 3.2 8 8 9.5 4.8-1.5 8-4.9 8-9.5v-5z" /><path d="m9 12 2.2 2.2L15.5 10" /></>,
+  journal: <><path d="M6 3.5h11a2 2 0 0 1 2 2v15H8a2 2 0 0 1-2-2z" /><path d="M6 18.5a2 2 0 0 1 2-2h11M10 8h5M10 11.5h5" /></>,
+  accounts: <><circle cx="9" cy="8.5" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 5.5a3.5 3.5 0 0 1 0 6.5M18.5 14.5a6.5 6.5 0 0 1 3 5.5" /></>,
+  log: <><path d="M5 4h14v16H5z" /><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4" /></>,
+  warning: <><path d="M12 4 2.5 20h19z" /><path d="M12 10v4.5M12 17.300v.2" /></>,
   dock: <><rect x="3" y="4" width="18" height="16" rx="2" /><rect x="12" y="12" width="6" height="5" rx="0.8" /><path d="M7 8l4 4M11 8.5V12H7.5" /></>,
 } as const;
 
@@ -73,9 +88,13 @@ interface IconProps {
   size?: number;
 }
 
+// These icons are drawn on a 24px grid; the stroke is kept at the design system's 1.6px on
+// screen whatever size they are shown at, so they sit beside the 16px glyphs without looking thin.
+const strokeOnScreen = 1.6;
+
 export function Icon({ name, size = 16 }: IconProps) {
   return (
-    <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeOnScreen * 24 / size} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
       {paths[name]}
     </svg>
   );

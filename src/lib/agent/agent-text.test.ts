@@ -7,9 +7,18 @@ test('paragraphs, headings and lists are split out of a reply', () => {
   assert.deepEqual(textBlocks(text), [
     { kind: 'heading', text: 'Levels' },
     { kind: 'paragraph', text: 'Support sits at **1.0845**.' },
-    { kind: 'list', isOrdered: false, items: ['First', 'Second'] },
-    { kind: 'list', isOrdered: true, items: ['One', 'Two'] },
+    { kind: 'list', isOrdered: false, start: 1, items: ['First', 'Second'] },
+    { kind: 'list', isOrdered: true, start: 1, items: ['One', 'Two'] },
     { kind: 'paragraph', text: 'Done.' },
+  ]);
+});
+
+test('a numbered list broken up by bullets keeps its numbers', () => {
+  const text = '1. Favoured\n- Short at 1.0846\n2. Alternative\n- Wait\n3. Neither';
+  assert.deepEqual(textBlocks(text).filter((block) => block.kind === 'list' && block.isOrdered), [
+    { kind: 'list', isOrdered: true, start: 1, items: ['Favoured'] },
+    { kind: 'list', isOrdered: true, start: 2, items: ['Alternative'] },
+    { kind: 'list', isOrdered: true, start: 3, items: ['Neither'] },
   ]);
 });
 

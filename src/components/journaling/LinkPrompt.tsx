@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { JournalingView, PendingLink } from '../../../shared/journaling';
 import { journaling, journalingStore } from '../../lib/journaling';
+import { Callout } from '../ui/Controls';
 
 interface LinkPromptProps {
   link: PendingLink;
@@ -20,17 +21,17 @@ export function LinkPrompt({ link, view }: LinkPromptProps) {
   };
   const dismiss = () => void journaling.request('journaling.dismissLink', {}).then((next) => journalingStore.set({ view: next })).catch(() => undefined);
   return (
-    <section className="card journal-prompt" role="alertdialog" aria-labelledby="journal-prompt-title" aria-describedby="journal-prompt-detail">
-      <div className="card-body">
-        <h3 id="journal-prompt-title">Connect Journaling to Tradescribe as {link.email || 'this account'}?</h3>
-        <p id="journal-prompt-detail" className="is-muted">
-          {link.name ? `${link.name}'s journal` : 'The journal'} on {link.platform}. Continue only if you just chose to connect OpenTerm5 in Tradescribe. With someone else's code, your trades would go to their journal.
+    <section className="fgroup is-padded wprompt" role="alertdialog" aria-labelledby="journal-prompt-title" aria-describedby="journal-prompt-detail">
+      <div>
+        <h3 id="journal-prompt-title" className="wprompt-title">Connect Journaling to Tradescribe as {link.email || 'this account'}?</h3>
+        <p id="journal-prompt-detail" className="wstep-detail">
+          {link.name ? `${link.name}'s journal` : 'The journal'} on {link.platform}. Continue only if you just chose to connect OpenTerm in Tradescribe. With someone else's code, your trades would go to their journal.
         </p>
-        {error && <p role="alert" className="banner is-bad">{error}</p>}
-        <div className="button-row">
-          <button type="button" className="is-primary" aria-disabled={isBusy} onClick={confirm}>Connect</button>
-          <button type="button" onClick={dismiss} autoFocus>Cancel</button>
-        </div>
+      </div>
+      {error && <Callout tone="bad" title="Not connected.">{error}</Callout>}
+      <div className="wstep-row is-end">
+        <button type="button" className="pill tap" onClick={dismiss} autoFocus>Cancel</button>
+        <button type="button" className="pill is-primary tap" aria-disabled={isBusy} onClick={confirm}>Connect</button>
       </div>
     </section>
   );

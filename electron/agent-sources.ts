@@ -1,6 +1,6 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import { app, BrowserWindow, session, type Session } from 'electron';
+import { app, BrowserWindow, session, webContents, type Session } from 'electron';
 import { chromeUserAgent } from './browser-socket';
 import { isLocalName, isPublicAddress, SourceError, sourcePage, sourceUrl, tidyText, transcriptLines, videoText, youTubeId, type SourcePage } from './agent-sources-model';
 
@@ -12,6 +12,8 @@ const PARTITION = 'agent-sources';
 const LOAD_TIMEOUT_MS = 30_000;
 const SETTLE_MS = 1_500;
 const KEEP_MS = 15 * 60_000;
+// A name's checked addresses are trusted this long, so a name that changes its answer is looked up again.
+const HOST_CHECK_MS = 60_000;
 
 interface Source {
   readonly at: number;
@@ -36,20 +38,23 @@ interface VideoRead {
 
 let sources: Session | undefined;
 const kept = new Map<string, Source>();
-const hostChecks = new Map<string, Promise<boolean>>();
+const hostChecks = new Map<string, { readonly at: number; readonly isPublic: Promise<boolean> }>();
+// Reading windows whose page reached a private address after all; what they read is thrown away.
+const refusedReads = new Set<number>();
 
 // Every address the name resolves to must be public. Chromium resolves the name again for itself,
-// so a name that answers differently a moment later is not caught; links, redirects and everything
-// a page loads are checked, which covers the plain cases.
+// so a name that answers differently a moment later could slip past this; the address each response
+// actually came from is checked too (onResponseStarted), and a read that reached a private one is
+// thrown away.
 function isPublicHost(host: string): Promise<boolean> {
   const name = host.replace(/^\[|\]$/g, '');
   if (isLocalName(name)) return Promise.resolve(false);
   if (isIP(name)) return Promise.resolve(isPublicAddress(name));
   const known = hostChecks.get(name);
-  if (known) return known;
-  const check = lookup(name, { all: true, verbatim: true }).then((addresses) => addresses.length > 0 && addresses.every((entry) => isPublicAddress(entry.address)), () => false);
-  hostChecks.set(name, check);
-  return check;
+  if (known && Date.now() - known.at < HOST_CHECK_MS) return known.isPublic;
+  const isPublic = lookup(name, { all: true, verbatim: true }).then((addresses) => addresses.length > 0 && addresses.every((entry) => isPublicAddress(entry.address)), () => false);
+  hostChecks.set(name, { at: Date.now(), isPublic });
+  return isPublic;
 }
 
 async function isAllowedRequest(address: string): Promise<boolean> {
@@ -75,7 +80,18 @@ function sourceSession(): Session {
   sources.webRequest.onBeforeRequest((details, callback) => {
     void isAllowedRequest(details.url).then((isAllowed) => callback({ cancel: !isAllowed }), () => callback({ cancel: true }));
   });
+  sources.webRequest.onResponseStarted((details) => refuseIfPrivate(details));
+  sources.webRequest.onBeforeRedirect((details) => refuseIfPrivate(details));
   return sources;
+}
+
+// The address a response actually came from. Electron sets it on every response, though its types
+// declare it only for redirects.
+function refuseIfPrivate(details: { readonly webContentsId?: number }): void {
+  const ip = 'ip' in details && typeof details.ip === 'string' ? details.ip : '';
+  if (!ip || isPublicAddress(ip) || details.webContentsId === undefined) return;
+  refusedReads.add(details.webContentsId);
+  webContents.fromId(details.webContentsId)?.stop();
 }
 
 // Runs in the page: the block holding the most paragraph text, with navigation, ads and the like
@@ -139,8 +155,11 @@ async function readPage<T>(url: string, script: string): Promise<T> {
     clearTimeout(timer);
     if (loaded instanceof Error && !window.webContents.getURL()) throw new SourceError(`The page could not be opened: ${loaded.message}`);
     await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
-    return await window.webContents.executeJavaScript(script, true) as T;
+    const read = await window.webContents.executeJavaScript(script, true) as T;
+    if (refusedReads.has(window.webContents.id)) throw new SourceError('The page reached this computer or the local network while loading, so nothing it showed is used. Only public pages can be read.');
+    return read;
   } finally {
+    refusedReads.delete(window.webContents.id);
     window.destroy();
   }
 }

@@ -140,7 +140,7 @@ export class BybitLink extends EventEmitter {
       const rest = new BybitRest(environment.restUrl, { apiKey, apiSecret }, this.options.fetch, this.options.now);
       await rest.syncClock();
       const key = await rest.get<KeyInfo>('/v5/user/query-api', {}, true);
-      if (key.permissions.Wallet?.includes('Withdraw')) throw new Error('This API key can withdraw funds. Create a Bybit key without the Withdraw permission for OpenTerm5.');
+      if (key.permissions.Wallet?.includes('Withdraw')) throw new Error('This API key can withdraw funds. Create a Bybit key without the Withdraw permission for OpenTerm.');
       const info = await rest.get<{ unifiedMarginStatus: number; marginMode: string }>('/v5/account/info', {}, true);
       if (info.unifiedMarginStatus === 1) throw new Error('This is a classic Bybit account. Upgrade it to the Unified Trading Account on Bybit first.');
       this.guard(epoch);
@@ -299,7 +299,7 @@ export class BybitLink extends EventEmitter {
   private status(): TerminalStatus {
     const isTradeAllowed = this.isLoggedIn && !!this.identity?.isTradeAllowed;
     return {
-      mode: 'bybit', name: 'OpenTerm5', company: 'Bybit', isConnected: this.isLoggedIn, isTradeAllowed,
+      mode: 'bybit', name: 'OpenTerm', company: 'Bybit', isConnected: this.isLoggedIn, isTradeAllowed,
       connectionState: this.isLoggedIn ? (this.state.state === 'open' ? 'connected' : 'reconnecting') : this.state.state === 'connecting' ? 'authenticating' : 'disconnected',
       capabilities: { history: true, trading: isTradeAllowed, depth: false },
     };

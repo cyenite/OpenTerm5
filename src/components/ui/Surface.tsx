@@ -22,6 +22,14 @@ export function SurfacePortal({ view, children }: SurfacePortalProps) {
   return createPortal(<SurfaceContext.Provider value={view}>{children}</SurfaceContext.Provider>, view.document.body);
 }
 
+// Renders into the body of the window the trigger is in, the main one included. A popover needs
+// it: glass (a backdrop filter) makes its element the containing block of fixed descendants, so a
+// popover left inside a glass bar is placed from the bar and stacked under whatever is over it.
+export function BodyPortal({ view, children }: SurfacePortalProps) {
+  const target = view ?? window;
+  return createPortal(<SurfaceContext.Provider value={target}>{children}</SurfaceContext.Provider>, target.document.body);
+}
+
 interface SurfaceProviderProps {
   view: Window;
   children: ReactNode;

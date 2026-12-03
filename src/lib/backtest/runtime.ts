@@ -267,7 +267,7 @@ terminal.on('accountChanged', () => {
 // interface over to backtesting: Analysis mode's chart-first layout without the watchlist, the
 // Backtest panel open and the backtest's controls on the charts. The settings it replaced are kept,
 // on disk too, and put back when the mode ends (with the session, or by choosing another mode), or
-// at the next start if OpenTerm5 closed during it.
+// at the next start if OpenTerm closed during it.
 export const interfaceModes = [
   { key: 'trade', label: 'Trade', icon: 'trade', description: 'The full terminal: order tickets, one-click trading, the toolbox and every workspace.' },
   { key: 'analysis', label: 'Analysis', icon: 'analysis', description: 'A chart-first layout without trading controls. Accounts, copiers and signals keep running.' },

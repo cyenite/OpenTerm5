@@ -62,15 +62,15 @@ export function startLoopback(state: string, timeoutMs = CODE_LIFETIME_MS): Prom
     const server = createServer((request: IncomingMessage, response: ServerResponse) => {
       const url = new URL(request.url ?? '/', 'http://127.0.0.1');
       if (request.method !== 'GET' || url.pathname !== '/callback') return reply(response, 404, page('Not found', 'This address only receives the Tradescribe connection.'));
-      if (!isStateMatch(state, url.searchParams.get('state'))) return reply(response, 400, page('Link expired', 'This connection request does not match the one OpenTerm5 is waiting for. Start again from OpenTerm5.'));
+      if (!isStateMatch(state, url.searchParams.get('state'))) return reply(response, 400, page('Link expired', 'This connection request does not match the one OpenTerm is waiting for. Start again from OpenTerm.'));
       const error = url.searchParams.get('error');
       const received = url.searchParams.get('code');
       if (error || !received) {
-        reply(response, 200, page('Connection cancelled', 'OpenTerm5 was not connected. You can close this tab.'));
+        reply(response, 200, page('Connection cancelled', 'OpenTerm was not connected. You can close this tab.'));
         done(new ConnectCancelledError(error === 'access_denied' ? 'You cancelled the connection in Tradescribe.' : 'Tradescribe did not send a connection code.'));
         return;
       }
-      reply(response, 200, page('OpenTerm5 is connecting', 'You can close this tab and return to OpenTerm5.'));
+      reply(response, 200, page('OpenTerm is connecting', 'You can close this tab and return to OpenTerm.'));
       done(null, received);
     });
     const timer = setTimeout(() => done(new ConnectCancelledError('The connection timed out. Start again from the Journaling page.')), timeoutMs);

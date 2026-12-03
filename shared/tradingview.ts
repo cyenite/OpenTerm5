@@ -1,4 +1,4 @@
-// What OpenTerm5 reads from a TradingView account: who is signed in, which symbols have drawings,
+// What OpenTerm reads from a TradingView account: who is signed in, which symbols have drawings,
 // the drawings themselves and saved chart themes.
 
 export interface TradingViewAccount {

@@ -67,7 +67,7 @@ export interface PendingLink {
 
 export const connectFlows = [
   { key: 'idle', label: '' },
-  { key: 'browser', label: 'Waiting for you to allow OpenTerm5 in your browser' },
+  { key: 'browser', label: 'Waiting for you to allow OpenTerm in your browser' },
   { key: 'exchanging', label: 'Connecting' },
 ] as const;
 
@@ -83,7 +83,7 @@ export interface JournalingView {
   readonly platformUrl: string;
   readonly pendingLink: PendingLink | null;
   readonly isConnected: boolean;
-  // False when the OS keychain is unavailable: the connection then lasts until OpenTerm5 closes.
+  // False when the OS keychain is unavailable: the connection then lasts until OpenTerm closes.
   readonly isStored: boolean;
   readonly isReconnectNeeded: boolean;
 }

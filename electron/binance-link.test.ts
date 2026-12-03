@@ -171,7 +171,7 @@ test('a switch back to One-way Mode drops the position side, and a refusal witho
   link.disconnect();
 });
 
-test('a position closed by its stop cancels the rest of OpenTerm5 protection', async () => {
+test('a position closed by its stop cancels the rest of OpenTerm protection', async () => {
   const { exchange, link } = await connected((fake) => {
     fake.positions = [rawPosition()];
     fake.trades = [rawTrade()];

@@ -115,7 +115,7 @@ export class AgentMcpServer {
   private initialize(params: unknown) {
     const requested = isObject(params) ? params.protocolVersion : undefined;
     const protocolVersion = protocolVersions.find((version) => version === requested) ?? protocolVersions[0];
-    return { protocolVersion, capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'openterm5', title: 'OpenTerm5', version: this.deps.version }, instructions: agentInstructions };
+    return { protocolVersion, capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'openterm5', title: 'OpenTerm', version: this.deps.version }, instructions: agentInstructions };
   }
 
   private isOffered(name: AgentToolName): boolean {

@@ -24,7 +24,7 @@ const toJson = (value: unknown): Json => JSON.parse(JSON.stringify(value)) as Js
 // every computer, so sync stops and says why instead.
 function registryOf(deps: MainSourcesDeps): AccountRegistry {
   const registry = deps.accounts();
-  if (!registry) throw new Error('Saved accounts could not be read on this computer, so sync is paused. Restart OpenTerm5 to try again.');
+  if (!registry) throw new Error('Saved accounts could not be read on this computer, so sync is paused. Restart OpenTerm to try again.');
   return registry;
 }
 

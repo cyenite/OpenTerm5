@@ -1,9 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react';
+import { useLayoutEffect, useRef, useState, type Ref } from 'react';
 import {
   closeActiveChart,
   newOrder,
   setChartType,
   setTimeframe,
+  openApplicationLog,
+  showInspector,
+  showSide,
   showToolbox,
   toggleDepth,
   toggleFullScreen,
@@ -23,7 +26,6 @@ import { visibleChartIds } from '../lib/chart-tabs';
 import {
   activeChart,
   activeTab,
-  closeTab,
   focusTab,
   layoutDrawings,
   stepChart,
@@ -33,6 +35,7 @@ import {
   openChart,
   marketTabs,
   openDialog,
+  openSettings,
   loadProfile,
   loadTemplate,
   removeProfile,
@@ -44,7 +47,9 @@ import { timeframeMenuItems } from '../lib/timeframe-favorites';
 import { useIsReplayingChart } from '../lib/replay-session';
 import { canTradeSymbol } from '../../shared/feeds';
 import { chooseMode, modeOf, useIsBacktestingChart } from '../lib/backtest/runtime';
+import { startTour } from '../lib/onboarding';
 import { requestUpdate } from '../lib/updates';
+import { closeWorkspace } from '../lib/workspaces';
 import { Icon } from './ui/Icon';
 
 export interface MenuItem {
@@ -62,7 +67,9 @@ export interface MenuItem {
 
 const separator: MenuItem = { label: '', isSeparator: true };
 
-function useMenus(): { label: string; items: MenuItem[] }[] {
+// Every command the menu bar held, grouped as the menus were. The redesign has no menu bar: the
+// command palette lists these, so each command keeps a home and its shortcut.
+export function useMenus(): { label: string; items: MenuItem[] }[] {
   const state = useStore(workspace, (current) => current);
   const zoomFactor = useStore(appZoom, (current) => current.factor);
   const symbols = useWatchedSpecs();
@@ -96,7 +103,7 @@ function useMenus(): { label: string; items: MenuItem[] }[] {
         { label: 'Import from TradingView...', action: () => openDialog({ kind: 'tradingview' }) },
         { label: 'Sync Across Computers...', action: () => openDialog({ kind: 'sync' }) },
         separator,
-        { label: 'Accounts...', action: () => openDialog({ kind: 'accounts' }) },
+        { label: 'Accounts...', shortcut: 'Ctrl+6', action: () => workspace.set({ page: 'accounts' }) },
         { label: 'Login to Trade Account', action: () => openDialog({ kind: 'login' }) },
         { label: 'Connection...', action: () => openDialog({ kind: 'connection' }) },
         separator,
@@ -110,18 +117,18 @@ function useMenus(): { label: string; items: MenuItem[] }[] {
         { label: 'Backtest Mode', isChecked: state.isBacktestMode, action: () => chooseMode(state.isBacktestMode ? 'trade' : 'backtest') },
         { label: 'Show Positions in Analysis', isChecked: state.isAnalysisPositionsShown, isDisabled: !isAnalysis, action: toggleAnalysisPositions },
         separator,
-        { label: 'Market Watch', shortcut: 'Ctrl+M', isChecked: state.isMarketWatchShown, action: () => togglePanel('isMarketWatchShown') },
-        { label: 'Data Window', shortcut: 'Ctrl+D', isChecked: state.isDataWindowShown, action: () => togglePanel('isDataWindowShown') },
+        { label: 'Side Panel', isChecked: state.isSideShown, action: () => togglePanel('isSideShown') },
+        { label: 'Market Watch', shortcut: 'Ctrl+M', isChecked: state.isSideShown && state.sideTab === 'watch', action: () => showSide('watch', true) },
+        { label: 'Data Window', shortcut: 'Ctrl+D', isChecked: state.isSideShown && state.sideTab === 'data', action: () => showSide('data', true) },
         { label: 'AI Agent', shortcut: 'Ctrl+I', isChecked: state.isAgentPanelShown, action: () => togglePanel('isAgentPanelShown') },
         ...unlessAnalysis([
-          { label: 'Navigator', shortcut: 'Ctrl+N', isChecked: state.isNavigatorShown, action: () => togglePanel('isNavigatorShown') },
-          { label: 'Toolbox', shortcut: 'Ctrl+T', isChecked: state.isToolboxShown, action: () => togglePanel('isToolboxShown') },
-          { label: 'Trade Assistant', isChecked: state.isTradeAssistantShown, action: () => togglePanel('isTradeAssistantShown') },
-          { label: 'Depth Of Market', shortcut: 'Alt+B', isChecked: state.depthSymbol !== null, action: () => toggleDepth() },
+          { label: 'Navigator', shortcut: 'Ctrl+N', isChecked: state.isSideShown && state.sideTab === 'navigator', action: () => showSide('navigator', true) },
+          { label: 'Trading Panel', shortcut: 'Ctrl+T', isChecked: state.isToolboxShown, action: () => togglePanel('isToolboxShown') },
+          { label: 'Application Log', shortcut: 'Ctrl+Shift+L', action: openApplicationLog },
+          { label: 'Trade Assistant', isChecked: state.isToolboxShown && state.inspectorTab === 'assist', action: () => showInspector('assist', true) },
+          { label: 'Depth Of Market', shortcut: 'Alt+B', isChecked: state.isToolboxShown && state.inspectorTab === 'depth', action: () => toggleDepth() },
         ]),
         separator,
-        { label: 'Status Bar', isChecked: state.isStatusBarShown, action: () => togglePanel('isStatusBarShown') },
-        { label: 'Chart Bar', isChecked: state.isChartBarShown, action: () => togglePanel('isChartBarShown') },
         ...unlessAnalysis([{ label: 'Drawing Toolbar', isChecked: state.isTradeDrawingToolbarShown, action: () => togglePanel('isTradeDrawingToolbarShown') }]),
         { label: 'Full Screen', shortcut: 'F11', action: toggleFullScreen },
         { label: `Zoom (${Math.round(zoomFactor * 100)}%)`, items: zoomSteps.map((step) => ({ label: step.label, shortcut: step.shortcut, action: () => stepAppZoom(step.key) })) },
@@ -186,14 +193,15 @@ function useMenus(): { label: string; items: MenuItem[] }[] {
         { label: 'Price Alerts...', action: () => openDialog({ kind: 'alerts' }) },
         ...unlessAnalysis([{ label: 'One Click Trading', isChecked: state.isOneClickEnabled, action: toggleOneClick }]),
         separator,
-        { label: 'Options', shortcut: 'Ctrl+O', action: () => openDialog({ kind: 'connection' }) },
+        { label: 'Options', shortcut: 'Ctrl+O', action: () => openSettings('connection') },
+        { label: 'Settings', shortcut: 'Ctrl+,', action: () => openSettings() },
       ],
     },
     {
       label: 'Window',
       items: [
         { label: 'New Layout', isDisabled: !hasChart, items: newLayoutMenuItems(state) },
-        { label: 'Close Layout', isDisabled: !tab, action: () => tab && closeTab(tab.id) },
+        { label: 'Close Layout', isDisabled: !tab, action: () => tab && closeWorkspace(tab.id) },
         separator,
         { label: 'Layout Setup', isDisabled: !tab, items: tab ? layoutMenuItems(tab) : [] },
         { label: 'Sync in Layout', isDisabled: !tab, items: tab ? syncMenuItems(tab) : [] },
@@ -215,7 +223,9 @@ function useMenus(): { label: string; items: MenuItem[] }[] {
       items: [
         { label: 'Check for Updates', action: () => { showToolbox('journal'); requestUpdate('updates.check', {}); } },
         separator,
-        { label: 'About OpenTerm5', action: () => openDialog({ kind: 'about' }) },
+        { label: 'Show the Walkthrough', action: () => startTour() },
+        { label: 'Keyboard Shortcuts', action: () => openSettings('shortcuts') },
+        { label: 'About OpenTerm', action: () => openSettings('about') },
       ],
     },
   ];
@@ -330,37 +340,5 @@ function MenuEntry({ item, onDone, isExpanded, onExpand }: MenuEntryProps) {
       )}
       {hasItems && !item.isDisabled && <MenuList ref={submenu} items={item.items!} onDone={onDone} />}
     </li>
-  );
-}
-
-export function MenuBar() {
-  const menus = useMenus();
-  const [open, setOpen] = useState<string | null>(null);
-  const bar = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const close = (event: MouseEvent) => {
-      if (!bar.current?.contains(event.target as Node)) {
-        setOpen(null);
-      }
-    };
-    window.addEventListener('mousedown', close);
-    return () => window.removeEventListener('mousedown', close);
-  }, []);
-
-  return (
-    <div className="menu-bar" ref={bar} role="menubar">
-      {menus.map((menu) => (
-        <div
-          key={menu.label}
-          className={`menu-title${open === menu.label ? ' is-open' : ''}`}
-          onMouseDown={() => setOpen(open === menu.label ? null : menu.label)}
-          onMouseEnter={() => open && setOpen(menu.label)}
-        >
-          {menu.label}
-          {open === menu.label && <MenuList items={menu.items} onDone={() => setOpen(null)} />}
-        </div>
-      ))}
-    </div>
   );
 }

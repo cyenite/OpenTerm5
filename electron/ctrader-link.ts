@@ -84,7 +84,7 @@ const explanations: Record<string, string> = {
   CH_OA_CLIENT_NOT_FOUND: 'cTrader does not know this client id; copy it again from openapi.ctrader.com',
   CH_ACCESS_TOKEN_INVALID: 'The cTrader sign-in is no longer valid; sign in with cTrader ID again',
   OA_AUTH_TOKEN_EXPIRED: 'The cTrader sign-in expired; sign in with cTrader ID again',
-  CH_CTID_TRADER_ACCOUNT_NOT_FOUND: 'cTrader cannot find this trading account; grant OpenTerm5 access to it again in cTrader ID',
+  CH_CTID_TRADER_ACCOUNT_NOT_FOUND: 'cTrader cannot find this trading account; grant OpenTerm access to it again in cTrader ID',
   RET_ACCOUNT_DISABLED: 'This cTrader account is disabled',
   CONNECTIONS_LIMIT_EXCEEDED: 'This Open API application has too many connections open; close other apps using it and try again',
   SERVER_IS_UNDER_MAINTENANCE: 'cTrader is under maintenance; try again later',
@@ -272,7 +272,7 @@ export class CTraderLink extends EventEmitter {
   private status(): TerminalStatus {
     const isTradeAllowed = this.isLoggedIn && !!this.identity?.isTradeAllowed;
     return {
-      mode: 'ctrader', name: 'OpenTerm5', company: this.identity?.broker ?? 'cTrader', isConnected: this.isLoggedIn, isTradeAllowed,
+      mode: 'ctrader', name: 'OpenTerm', company: this.identity?.broker ?? 'cTrader', isConnected: this.isLoggedIn, isTradeAllowed,
       connectionState: this.isLoggedIn ? (this.state.state === 'open' ? 'connected' : 'reconnecting') : this.state.state === 'connecting' ? 'authenticating' : 'disconnected',
       capabilities: { history: true, trading: isTradeAllowed, depth: false },
     };
@@ -365,7 +365,7 @@ export class CTraderLink extends EventEmitter {
       tradeMode: environment.tradeMode,
       isTradeAllowed,
     };
-    if (!isTradeScope) this.journal('OpenTerm5 was granted view-only access to this account. Sign in with cTrader ID again and allow trading to place orders.');
+    if (!isTradeScope) this.journal('OpenTerm was granted view-only access to this account. Sign in with cTrader ID again and allow trading to place orders.');
     this.storeReconcile(reconcile.payload.position as RawPosition[], reconcile.payload.order as RawOrder[]);
   }
 

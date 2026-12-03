@@ -26,35 +26,36 @@ export function RunBar() {
   const progress = span && clock !== null && run.startedAt !== null ? Math.min(1, Math.max(0, (clock - run.startedAt) / span)) : null;
   const isActive = run.state === 'playing' || run.state === 'thinking' || run.state === 'asking';
   return (
-    <section className={`agent-run is-${run.state}`} aria-label="Backtest run">
+    <section className={`runbar agent-run is-${run.state}`} aria-label="Backtest run">
       <div className="agent-run-head">
         <StatusPill status={state.tone} label={run.kind === 'demo' && run.state === 'playing' ? 'Live on demo' : state.label} />
         <span className="agent-run-clock">{clock === null ? '' : formatTime(clock, false)}</span>
-        {run.kind === 'backtest' && <label className="agent-run-speed" title="How fast the run plays between wakes. Auto moves the chart six bars a second while waiting, three with a trade open, and one and a half when price nears a level a watch waits on.">
-          <select value={run.speed} aria-label="Run speed" onChange={(event) => setRunSpeed(event.target.value as RunSpeed)}>
+        {isActive
+          ? <button type="button" className="pill tap agent-run-pill" onClick={pauseRun}>Pause</button>
+          : run.state === 'paused' && (isBudgetSpent(run) && run.budgetStep !== null
+            ? <button type="button" className="pill tap agent-run-pill is-go" onClick={() => void addRunBudget()}>Add ${run.budgetStep.toFixed(2)} and resume</button>
+            : <button type="button" className="pill tap agent-run-pill is-go" onClick={() => void resumeRun()}>Resume</button>)}
+        <button type="button" className="pill tap agent-run-pill" onClick={stopRun} title="End the run; the backtest stays open">End run</button>
+      </div>
+      {progress !== null && <div className="prog agent-run-progress" role="progressbar" aria-label="Run progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}><span style={{ width: `${progress * 100}%` }} /></div>}
+      <dl className="agent-run-stats">
+        <div className="stat"><dt>Trades</dt><dd>{book?.trades.length ?? 0}</dd></div>
+        <div className="stat"><dt>Won</dt><dd>{rs.length ? `${Math.round((wins / rs.length) * 100)}%` : '-'}</dd></div>
+        <div className="stat"><dt>Net</dt><dd className={total > 0 ? 'is-up' : total < 0 ? 'is-down' : ''}>{rs.length ? `${signed(total)}R` : '-'}</dd></div>
+        <div className="stat"><dt>Drawdown</dt><dd>{book ? `${book.maxDrawdownPercent.toFixed(1)}%` : '-'}</dd></div>
+        <div className="stat"><dt>Wakes</dt><dd>{run.wakes}</dd></div>
+        <div className="stat"><dt>Cost</dt><dd title={run.budget === null ? 'What the run has cost so far' : `What the run has cost so far, of its $${run.budget.toFixed(2)} budget`}>${run.spent.toFixed(2)}{run.budget !== null && <small> / ${run.budget.toFixed(2)}</small>}</dd></div>
+      </dl>
+      {run.kind === 'backtest' && (
+        <label className="agent-run-speed" title="How fast the run plays between wakes. Auto moves the chart six bars a second while waiting, three with a trade open, and one and a half when price nears a level a watch waits on.">
+          <span>Speed</span>
+          <select className="plain" value={run.speed} aria-label="Run speed" onChange={(event) => setRunSpeed(event.target.value as RunSpeed)}>
             {runSpeeds.map((speed) => <option key={speed} value={speed}>{speed === 'auto' ? 'Auto' : speed}</option>)}
           </select>
-          {run.speed === 'auto' && run.state === 'playing' && run.pace && <span>{runPaces.find((pace) => pace.key === run.pace)!.label}</span>}
-        </label>}
-        <span className="agent-run-actions">
-          {isActive
-            ? <button type="button" onClick={pauseRun}>Pause</button>
-            : run.state === 'paused' && (isBudgetSpent(run) && run.budgetStep !== null
-              ? <button type="button" className="is-primary" onClick={() => void addRunBudget()}>Add ${run.budgetStep.toFixed(2)} and resume</button>
-              : <button type="button" className="is-primary" onClick={() => void resumeRun()}>Resume</button>)}
-          <button type="button" onClick={stopRun} title="End the run; the backtest stays open">End run</button>
-        </span>
-      </div>
-      {progress !== null && <div className="agent-run-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}><span style={{ width: `${progress * 100}%` }} /></div>}
-      <dl className="agent-run-stats">
-        <div><dt>Trades</dt><dd>{book?.trades.length ?? 0}</dd></div>
-        <div><dt>Won</dt><dd>{rs.length ? `${Math.round((wins / rs.length) * 100)}%` : '-'}</dd></div>
-        <div><dt>Net</dt><dd className={total > 0 ? 'is-up' : total < 0 ? 'is-down' : ''}>{rs.length ? `${signed(total)}R` : '-'}</dd></div>
-        <div><dt>Drawdown</dt><dd>{book ? `${book.maxDrawdownPercent.toFixed(1)}%` : '-'}</dd></div>
-        <div><dt>Wakes</dt><dd>{run.wakes}</dd></div>
-        <div><dt>Cost</dt><dd title={run.budget === null ? 'What the run has cost so far' : `What the run has cost so far, of its $${run.budget.toFixed(2)} budget`}>${run.spent.toFixed(2)}{run.budget !== null && <small> / ${run.budget.toFixed(2)}</small>}</dd></div>
-      </dl>
-      {run.note && <p className="agent-run-note">{run.note}</p>}
+          {run.speed === 'auto' && run.state === 'playing' && run.pace && <em>{runPaces.find((pace) => pace.key === run.pace)!.label}</em>}
+        </label>
+      )}
+      {run.note && <p className="agent-run-note is-strong" role="status">{run.note}</p>}
       {run.queued && <p className="agent-run-note">Your message goes to the agent when it finishes this turn.</p>}
     </section>
   );
@@ -73,7 +74,7 @@ export function RunQuestion() {
       <p>{question.text}</p>
       {question.choices.length > 0 && (
         <div className="agent-question-choices">
-          {question.choices.map((choice) => <button key={choice} type="button" onClick={() => void sendDuringRun(choice)}>{choice}</button>)}
+          {question.choices.map((choice) => <button key={choice} type="button" className="sugg tap" onClick={() => void sendDuringRun(choice)}>{choice}</button>)}
         </div>
       )}
     </section>

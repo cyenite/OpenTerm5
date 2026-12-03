@@ -34,16 +34,16 @@ export class AgentBridge {
   setReady(isReady: boolean): void {
     this.isReady = isReady;
     if (isReady) return;
-    for (const id of [...this.waiting.keys()]) this.settle(id, { error: 'The OpenTerm5 window closed or reloaded before it answered.' });
+    for (const id of [...this.waiting.keys()]) this.settle(id, { error: 'The OpenTerm window closed or reloaded before it answered.' });
   }
 
   call(call: AgentToolCall): Promise<unknown> {
-    if (!this.isReady) return Promise.reject(new Error('The OpenTerm5 window is not open yet.'));
+    if (!this.isReady) return Promise.reject(new Error('The OpenTerm window is not open yet.'));
     const id = this.next++;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => this.settle(id, { error: `${call.name} did not answer in time.` }), this.deps.timeoutMs ?? (isLongCall(call.name) ? LONG_CALL_TIMEOUT_MS : CALL_TIMEOUT_MS));
       this.waiting.set(id, { timer, reject, resolve });
-      if (!this.deps.send(id, call)) this.settle(id, { error: 'The OpenTerm5 window is not open.' });
+      if (!this.deps.send(id, call)) this.settle(id, { error: 'The OpenTerm window is not open.' });
     });
   }
 

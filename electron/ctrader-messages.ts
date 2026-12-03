@@ -1,6 +1,6 @@
 import { decode, encode, field, type Schema } from './ctrader-proto';
 
-// The cTrader Open API messages OpenTerm5 sends and reads, transcribed from Spotware's
+// The cTrader Open API messages OpenTerm sends and reads, transcribed from Spotware's
 // openapi-proto-messages (OpenApiMessages.proto, OpenApiModelMessages.proto). Field numbers must
 // match those files exactly; fields the app never reads are left out and skipped when decoding.
 

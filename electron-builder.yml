@@ -1,6 +1,6 @@
 appId: io.github.cyenite.openterm5
-productName: OpenTerm5
-copyright: Copyright © The OpenTerm5 contributors
+productName: OpenTerm
+copyright: Copyright © The OpenTerm contributors
 icon: build/icon.png
 directories:
   output: release
@@ -13,15 +13,20 @@ files:
 publish:
   provider: github
   owner: cyenite
-  repo: OpenTerm5
+  repo: OpenTerm
 protocols:
-  - name: OpenTerm5
+  - name: OpenTerm
     schemes: [openterm5]
 linux:
   icon: build/icons
+  # The window keeps the storage name as its class (electron/storage-identity.ts), so the launcher
+  # entry names the same class. Otherwise the dock shows a second, generic icon for the open window.
+  desktop:
+    entry:
+      StartupWMClass: OpenTerm5
   target: [AppImage, deb]
   category: Office
-  maintainer: The OpenTerm5 contributors
+  maintainer: The OpenTerm contributors
 mac:
   # Squirrel.Mac updates from the zip, not the dmg.
   target: [dmg, zip]

@@ -17,7 +17,10 @@ export function ChartStatus({ chartId, isActive, isBacktesting }: ChartStatusPro
   const isAgentRunning = useStore(agentStore, (state) => !!state.conversation?.isRunning);
   const isAgentHere = isAgentRunning && (activity?.chartId ? activity.chartId === chartId : isActive);
   if (!isBacktesting && !isAgentHere) return null;
+  const isReading = isAgentHere && activity?.chartId === chartId && !activity.isBacktest;
   return (
+    <>
+    {isReading && <div className="chart-scan" aria-hidden />}
     <div className={`chart-status${isAgentHere ? ' is-agent' : ''}`} aria-live="polite">
       {isBacktesting && <span className="chart-status-pill is-simulated" title="Orders here are simulated: nothing is sent to your broker, journaled or copied.">Backtest · simulated trades</span>}
       {isAgentHere && (
@@ -29,5 +32,6 @@ export function ChartStatus({ chartId, isActive, isBacktesting }: ChartStatusPro
         </span>
       )}
     </div>
+    </>
   );
 }

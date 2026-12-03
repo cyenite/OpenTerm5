@@ -497,6 +497,7 @@ export interface TerminalEvents {
   journal: JournalEntry;
   link: LinkState;
   fullScreen: boolean;
+  maximised: boolean;
   // The interface zoom factor, sent on every page load and change.
   zoom: number;
   tradingViewChanges: TradingViewChanges;
@@ -576,6 +577,11 @@ export interface ResolvedServer {
   readonly source: ServerSource;
 }
 
+// What the app's own window buttons ask for, in the order they are drawn. Linux and Windows have
+// no title bar, so the app draws them; macOS keeps its own.
+export const windowActions = ['minimise', 'maximise', 'close'] as const;
+export type WindowAction = (typeof windowActions)[number];
+
 export interface TerminalApi {
   request<M extends TerminalMethod>(method: M, params: TerminalMethods[M][0]): Promise<TerminalMethods[M][1]>;
   on<E extends TerminalEvent>(event: E, listener: (data: TerminalEvents[E]) => void): () => void;
@@ -584,5 +590,7 @@ export interface TerminalApi {
   saveSettings(settings: ConnectionSettings): Promise<LinkState>;
   // Steps the interface zoom and resolves with the new factor.
   zoom(step: ZoomStep): Promise<number>;
+  // "maximise" restores a window that is already maximised or full screen.
+  windowAction(action: WindowAction): Promise<void>;
   platform: string;
 }

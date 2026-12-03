@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+<script src="../../preview.js"></script>
+<title>Chip</title>
+<style>
+html,body{margin:0}
+body{background:var(--bg)}
+.demo{box-sizing:border-box;position:relative;min-height:90px;padding:16px;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.note{font-size:11.5px;color:var(--label2)}
+
+</style>
+</head>
+<body>
+<div class="a5 demo"><div role="group" aria-label="Typeface" style="display:flex;flex-wrap:wrap;gap:6px">
+<button class="tap chip is-on" aria-pressed="true">System</button><button class="tap chip" aria-pressed="false">Inter</button><button class="tap chip" aria-pressed="false">Geist</button><button class="tap chip" aria-pressed="false">Plex</button><button class="tap chip" aria-pressed="false">Rounded</button>
+</div></div>
+<script>
+document.querySelector("[role=group]").addEventListener("click",function(e){var b=e.target.closest(".chip");if(!b)return;this.querySelectorAll(".chip").forEach(function(x){x.classList.toggle("is-on",x===b);x.setAttribute("aria-pressed",x===b)})});
+</script>
+</body>
+</html>

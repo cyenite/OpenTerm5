@@ -417,7 +417,7 @@ test('a declined or cancelled pairing request goes away', async () => {
 test('without GitHub, two computers sync through a sync file', async () => {
   const github = new FakeGitHub();
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'openterm-sync-file-'));
-  const file = path.join(dir, 'OpenTerm5.ot5sync');
+  const file = path.join(dir, 'OpenTerm.ot5sync');
   const first = await computer(github, 'Office PC', undefined, file);
   await first.service.handle('sync.useFile', { mode: 'new' });
   assert.deepEqual([first.view().phase, first.view().backend, first.view().repository], ['creating', 'file', file]);

@@ -7,10 +7,12 @@ import { floorToStep } from '../../../shared/risk';
 import { validateDrag } from '../../../shared/order-plan';
 import { useStore } from '../../lib/store';
 import { Dialog } from './Dialog';
-import { Segmented } from '../ui/Controls';
+import { Segments } from '../ui/Segments';
+import { Glyph } from '../ui/Glyph';
 import { runBulkTrades } from '../../lib/automation';
 import { openDialog } from '../../lib/workspace';
 import { PriceField, ResultView } from './OrderDialog';
+import { confirmAction } from '../../lib/confirm';
 
 const levelModes = [
   { key: 'price', label: 'Price' },
@@ -19,6 +21,8 @@ const levelModes = [
 ] as const;
 
 type LevelMode = (typeof levelModes)[number]['key'];
+
+const closeShares = [25, 50, 75, 100] as const;
 
 interface LevelFieldProps {
   label: string;
@@ -54,29 +58,34 @@ function LevelField({ label, kind, mode, value, side, digits, point, volume, pri
   };
   const isMoneyUnavailable = mode === 'money' && perPrice === null;
   return (
-    <div className={`level-field is-${kind}`}>
-      <label htmlFor={`level-${kind}`}>{label}</label>
-      <div className="level-input">
-        <input
-          id={`level-${kind}`}
-          type="number"
-          step={mode === 'price' ? point : mode === 'points' ? 1 : 1}
-          value={shown}
-          disabled={isMoneyUnavailable}
-          placeholder={isMoneyUnavailable ? 'Valuation unavailable' : 'Not set'}
-          onChange={(event) => fromInput(Number(event.target.value))}
-        />
-        {mode !== 'price' && <span className="level-unit">{mode === 'points' ? 'pts' : currency}</span>}
-        {!!value && <button type="button" title={`Remove the ${label.toLowerCase()}`} aria-label={`Remove the ${label.toLowerCase()}`} onClick={() => onChange(0)}>×</button>}
+    <div className={`ticket-line level-line is-${kind}`}>
+      <div className="nrow">
+        <label htmlFor={`level-${kind}`} className="level-name"><i aria-hidden />{label}</label>
+        <span className="ticket-value">
+          <input
+            id={`level-${kind}`}
+            type="number"
+            className="plain ticket-number level-number"
+            step={mode === 'price' ? point : 1}
+            value={shown}
+            disabled={isMoneyUnavailable}
+            placeholder={isMoneyUnavailable ? 'No valuation' : 'Not set'}
+            onChange={(event) => fromInput(Number(event.target.value))}
+          />
+          {mode !== 'price' && <i>{mode === 'points' ? 'pts' : currency}</i>}
+        </span>
+        <button type="button" className="nudge tap" disabled={!value} title={`Remove the ${label.toLowerCase()}`} aria-label={`Remove the ${label.toLowerCase()}`} onClick={() => onChange(0)}><Glyph name="close" size={12} /></button>
       </div>
       <div className={`level-meta${error ? ' is-error' : ''}`}>
-        {error ?? (value
-          ? <>
-              {mode !== 'price' && <span>{formatPrice(value, digits)}</span>}
-              {mode !== 'money' && money !== null && <b className={kind === 'sl' ? (money > 0 ? 'is-loss' : 'is-profit') : 'is-profit'}>{kind === 'sl' ? (money > 0 ? '−' : '+') : '+'}{formatMoney(Math.abs(money))} {currency}</b>}
-              {mode !== 'points' && <span>{points} pts</span>}
-            </>
-          : 'Not set')}
+        <span className="level-facts">
+          {error ?? (value
+            ? <>
+                {mode !== 'price' && <span>{formatPrice(value, digits)}</span>}
+                {mode !== 'money' && money !== null && <b className={kind === 'sl' ? (money > 0 ? 'is-loss' : 'is-profit') : 'is-profit'}>{kind === 'sl' ? (money > 0 ? '-' : '+') : '+'}{formatMoney(Math.abs(money))} {currency}</b>}
+                {mode !== 'points' && <span>{points} pts</span>}
+              </>
+            : 'Not set')}
+        </span>
         {extra}
       </div>
     </div>
@@ -118,7 +127,7 @@ export function ModifyPositionDialog({ ticket }: ModifyPositionDialogProps) {
   };
 
   if (!position) {
-    return <Dialog title={`Position #${ticket}`} width={480}>{result && <ResultView title={result.title} result={result.value} onBack={() => setResult(null)} />}</Dialog>;
+    return <Dialog title={`Position #${ticket}`} width={440}>{result && <ResultView title={result.title} result={result.value} onBack={() => setResult(null)} />}</Dialog>;
   }
 
   const digits = spec?.digits ?? 5;
@@ -143,7 +152,14 @@ export function ModifyPositionDialog({ ticket }: ModifyPositionDialogProps) {
   const openedFor = Math.max(0, (tick?.time ?? Date.now()) - position.time);
   const duration = openedFor < 3_600_000 ? `${Math.max(1, Math.round(openedFor / 60_000))} min` : openedFor < 86_400_000 ? `${Math.floor(openedFor / 3_600_000)} h ${Math.round(openedFor % 3_600_000 / 60_000)} min` : `${Math.floor(openedFor / 86_400_000)} d ${Math.floor(openedFor % 86_400_000 / 3_600_000)} h`;
   const reverse = async () => {
-    if (!window.confirm(`Close #${ticket} and open ${formatVolume(position.volume)} ${position.symbol} ${position.side === 'buy' ? 'sell' : 'buy'}?`)) return;
+    const isConfirmed = await confirmAction({
+      title: `Reverse ${position.symbol} ${position.side} ${formatVolume(position.volume)}?`,
+      body: `Closes #${ticket} at market and opens ${formatVolume(position.volume)} ${position.symbol} ${position.side === 'buy' ? 'sell' : 'buy'}. Two market orders are sent.`,
+      keepLabel: 'Keep it open',
+      goLabel: 'Reverse position',
+      isDanger: true,
+    });
+    if (!isConfirmed) return;
     setIsBusy(true);
     setResult({ title: `Reverse #${ticket}`, value: null });
     try {
@@ -155,94 +171,106 @@ export function ModifyPositionDialog({ ticket }: ModifyPositionDialogProps) {
     } finally { setIsBusy(false); }
   };
 
+  const header = (
+    <div className="ticket-head">
+      <div className="ticket-head-main">
+        <div className="ticket-head-cap">Position #{ticket}</div>
+        <div className="position-name">
+          <b>{position.symbol}</b>
+          <span className={`tag ${position.side === 'buy' ? 'is-up' : 'is-down'}`}>{position.side === 'buy' ? 'Buy' : 'Sell'} {formatVolume(position.volume)}</span>
+        </div>
+        <div className="ticket-head-sub" title={new Date(position.time).toLocaleString()}>Open for {duration}</div>
+      </div>
+      <div className="ticket-head-quote">
+        <div className="ticket-head-sub">Profit</div>
+        <div className={profit >= 0 ? 'is-profit' : 'is-loss'}>{profit > 0 ? '+' : ''}{formatMoney(profit)} {currency}</div>
+      </div>
+      <span className="kbd">Esc</span>
+    </div>
+  );
+
   return (
-    <Dialog title={`Position #${ticket}`} width={480}>
+    <Dialog title={`Position #${ticket}`} width={440} header={header}>
       {result ? (
-        <ResultView title={result.title} result={result.value} onBack={() => setResult(null)} />
+        <div className="ticket-foot"><ResultView title={result.title} result={result.value} onBack={() => setResult(null)} /></div>
       ) : (
-        <div className="position-dialog">
-          <header className="position-summary">
-            <div className="position-title">
-              <span className={`side-badge is-${position.side}`}>{position.side}</span>
-              <b>{position.symbol}</b>
-              <span>{formatVolume(position.volume)} lots</span>
-              <span className="is-muted" title={new Date(position.time).toLocaleString()}>open {duration}</span>
-            </div>
-            <dl className="position-figures">
-              <div><dt>Open</dt><dd>{formatPrice(position.priceOpen, digits)}</dd></div>
-              <div><dt>Current</dt><dd>{formatPrice(closePrice, digits)}</dd></div>
-              <div><dt>Profit</dt><dd className={profit >= 0 ? 'is-profit' : 'is-loss'}>{profit > 0 ? '+' : ''}{formatMoney(profit)} {currency}</dd></div>
-              <div><dt>Points</dt><dd className={isInProfit ? 'is-profit' : 'is-loss'}>{Math.round((closePrice - position.priceOpen) * direction / point)}</dd></div>
-            </dl>
-            {(position.comment || position.swap !== 0) && <p className="is-muted position-note">{position.comment && <>Comment “{position.comment}”</>}{position.comment && position.swap !== 0 && ' · '}{position.swap !== 0 && <>Swap {formatMoney(position.swap)}</>}</p>}
-          </header>
+        <div className="ticket position-dialog">
+          <dl className="position-figures">
+            <div><dt>Open</dt><dd>{formatPrice(position.priceOpen, digits)}</dd></div>
+            <div><dt>Current</dt><dd>{formatPrice(closePrice, digits)}</dd></div>
+            <div><dt>Points</dt><dd className={isInProfit ? 'is-profit' : 'is-loss'}>{Math.round((closePrice - position.priceOpen) * direction / point)}</dd></div>
+          </dl>
+          {(position.comment || position.swap !== 0) && <p className="position-note">{position.comment && <>Comment "{position.comment}"</>}{position.comment && position.swap !== 0 && ' · '}{position.swap !== 0 && <>Swap {formatMoney(position.swap)}</>}</p>}
 
-          <section className="position-section">
-            <div className="section-heading">
-              <h3>Stop loss and take profit</h3>
-              <Segmented label="Enter levels as" value={mode} options={levelModes} onChange={setMode} />
-            </div>
-            <div className="level-grid">
-              <LevelField
-                label="Stop loss" kind="sl" mode={mode} value={sl} side={position.side} digits={digits} point={point} volume={position.volume}
-                priceOpen={position.priceOpen} currency={currency} moneyPerUnit={moneyPerUnit} error={slError} onChange={setSl}
-                extra={isInProfit && <button type="button" className="is-link" title="Move the stop loss to the open price" onClick={() => setSl(position.priceOpen)}>Break-even</button>}
-              />
-              <LevelField
-                label="Take profit" kind="tp" mode={mode} value={tp} side={position.side} digits={digits} point={point} volume={position.volume}
-                priceOpen={position.priceOpen} currency={currency} moneyPerUnit={moneyPerUnit} error={tpError} onChange={setTp}
-                extra={risk > 0 && <span className="level-presets">{[1, 2, 3].map((multiple) => <button key={multiple} type="button" className="is-link" title={`Target ${multiple} times the stop distance`} onClick={() => setTp(Number((position.priceOpen + direction * risk * multiple).toFixed(digits)))}>{multiple}R</button>)}</span>}
-              />
-            </div>
-            <p className="position-ratio">
-              {risk > 0 && reward > 0 ? <>Risk : reward <b>1 : {(reward / risk).toFixed(2)}</b></> : risk > 0 ? 'Set a take profit to see the risk : reward.' : risk < 0 ? <>Stop loss locks in <b className="is-profit">{moneyPerUnit !== null ? `${formatMoney(-risk * position.volume * moneyPerUnit)} ${currency}` : `${Math.round(-risk / point)} pts`}</b>.</> : 'No stop loss: the loss on this position is not limited.'}
+          <div className="ticket-cap">
+            <span>Stop loss and take profit</span>
+            <div className="level-modes"><Segments label="Enter levels as" value={mode} height={26} options={levelModes} onChange={setMode} /></div>
+          </div>
+          <div className="ticket-card">
+            <LevelField
+              label="Stop loss" kind="sl" mode={mode} value={sl} side={position.side} digits={digits} point={point} volume={position.volume}
+              priceOpen={position.priceOpen} currency={currency} moneyPerUnit={moneyPerUnit} error={slError} onChange={setSl}
+              extra={isInProfit && <button type="button" className="pill tap level-pill" title="Move the stop loss to the open price" onClick={() => setSl(position.priceOpen)}>Break-even</button>}
+            />
+            <LevelField
+              label="Take profit" kind="tp" mode={mode} value={tp} side={position.side} digits={digits} point={point} volume={position.volume}
+              priceOpen={position.priceOpen} currency={currency} moneyPerUnit={moneyPerUnit} error={tpError} onChange={setTp}
+              extra={risk > 0 && <span className="level-presets">{[1, 2, 3].map((multiple) => <button key={multiple} type="button" className="pill tap level-pill" title={`Target ${multiple} times the stop distance`} onClick={() => setTp(Number((position.priceOpen + direction * risk * multiple).toFixed(digits)))}>{multiple}R</button>)}</span>}
+            />
+          </div>
+          <div className="ticket-note">
+            <i aria-hidden className={risk > 0 ? '' : 'is-warn'} />
+            <span>
+              {risk > 0 && reward > 0 ? <>Risk to reward <b>1 : {(reward / risk).toFixed(2)}</b></> : risk > 0 ? 'Set a take profit to see the risk to reward.' : risk < 0 ? <>The stop loss locks in <b className="is-profit">{moneyPerUnit !== null ? `${formatMoney(-risk * position.volume * moneyPerUnit)} ${currency}` : `${Math.round(-risk / point)} pts`}</b>.</> : 'No stop loss: the loss on this position is not limited.'}
               {riskMoney !== null && balance > 0 && <> · At risk <b className="is-loss">{(riskMoney / balance * 100).toFixed(2)}%</b> of balance</>}
-            </p>
-            <div className="dialog-actions">
-              <button type="button" disabled={!isChanged || isBusy} onClick={() => { setSl(position.sl); setTp(position.tp); }}>Reset</button>
-              <button
-                type="button"
-                className="is-primary"
-                disabled={isBusy || !isChanged || !!slError || !!tpError}
-                onClick={() => run(`Modify #${ticket} sl ${sl ? formatPrice(sl, digits) : 'none'}, tp ${tp ? formatPrice(tp, digits) : 'none'}`, () => sendOrder({ action: 'sltp', symbol: position.symbol, position: ticket, sl, tp }))}
-              >
-                Modify
-              </button>
-            </div>
-          </section>
-
-          <section className="position-section">
-            <div className="section-heading">
-              <h3>Close</h3>
-              <span className="is-muted">{percent}% of the position</span>
-            </div>
-            <div className="close-row">
-              <input type="range" min={1} max={100} value={Math.min(100, Math.max(1, percent))} aria-label="Share of the position to close" onChange={(event) => setVolume(toVolume(Number(event.target.value)))} />
-              <input type="number" min={minimum} max={position.volume} step={step} value={volume} aria-label="Volume to close" onChange={(event) => setVolume(Number(event.target.value))} />
-            </div>
-            <div className="segmented is-compact close-shares" role="group" aria-label="Close share">
-              {[25, 50, 75, 100].map((share) => (
-                <button key={share} type="button" className={Math.abs(volume - toVolume(share)) < 1e-9 ? 'is-active' : ''} onClick={() => setVolume(toVolume(share))}>{share === 100 ? 'All' : `${share}%`}</button>
-              ))}
-            </div>
+            </span>
+          </div>
+          <div className="position-actions">
+            <button type="button" className="btn tap" disabled={!isChanged || isBusy} onClick={() => { setSl(position.sl); setTp(position.tp); }}>Reset</button>
             <button
               type="button"
-              className={`close-button ${position.side === 'buy' ? 'is-sell' : 'is-buy'}`}
+              className="btn tap is-primary"
+              disabled={isBusy || !isChanged || !!slError || !!tpError}
+              onClick={() => run(`Modify #${ticket} sl ${sl ? formatPrice(sl, digits) : 'none'}, tp ${tp ? formatPrice(tp, digits) : 'none'}`, () => sendOrder({ action: 'sltp', symbol: position.symbol, position: ticket, sl, tp }))}
+            >
+              Modify
+            </button>
+          </div>
+
+          <div className="ticket-cap">
+            <span>Close</span>
+            <span className="close-share">{percent}% of the position</span>
+          </div>
+          <div className="ticket-card">
+            <div className="ticket-line close-row">
+              <input type="range" className="plain" min={1} max={100} value={Math.min(100, Math.max(1, percent))} aria-label="Share of the position to close" onChange={(event) => setVolume(toVolume(Number(event.target.value)))} />
+              <span className="ticket-value"><input type="number" className="plain ticket-number" min={minimum} max={position.volume} step={step} value={volume} aria-label="Volume to close" onChange={(event) => setVolume(Number(event.target.value))} /><i>lots</i></span>
+            </div>
+            <div className="ticket-line close-shares" role="group" aria-label="Close share">
+              {closeShares.map((share) => (
+                <button key={share} type="button" className={`pill tap level-pill${Math.abs(volume - toVolume(share)) < 1e-9 ? ' is-on' : ''}`} aria-pressed={Math.abs(volume - toVolume(share)) < 1e-9} onClick={() => setVolume(toVolume(share))}>{share === 100 ? 'All' : `${share}%`}</button>
+              ))}
+            </div>
+          </div>
+          {!isVolumeValid && <div className="ticket-alert is-bad" role="alert">Volume must be between {formatVolume(minimum)} and {formatVolume(position.volume)}.</div>}
+          {isVolumeValid && volume < position.volume && <div className="ticket-note"><i aria-hidden />{formatVolume(position.volume - volume)} lots stay open with the same stop loss and take profit.</div>}
+          <div className="ticket-foot">
+            <button
+              type="button"
+              className={`btn tap ticket-submit ${position.side === 'buy' ? 'is-sell' : 'is-buy'}`}
               disabled={isBusy || !isVolumeValid}
               onClick={() => run(`Close #${ticket} ${formatVolume(volume)} ${position.symbol}`, () => closePosition(position, volume))}
             >
               Close {formatVolume(volume)} lots at {formatPrice(closePrice, digits)}
               {isVolumeValid && <small>{closingProfit >= 0 ? '+' : ''}{formatMoney(closingProfit)} {currency}</small>}
             </button>
-            {!isVolumeValid && <p className="is-loss level-meta">Volume must be between {formatVolume(minimum)} and {formatVolume(position.volume)}.</p>}
-            {isVolumeValid && volume < position.volume && <p className="is-muted level-meta">{formatVolume(position.volume - volume)} lots stay open with the same stop loss and take profit.</p>}
-          </section>
+          </div>
 
           <footer className="position-tools">
-            <button type="button" className="is-link" onClick={() => openDialog({ kind: 'manage', ticket })}>Trailing stop, partial targets…</button>
-            {canCloseBy && <button type="button" className="is-link" onClick={() => openDialog({ kind: 'closeBy', ticket })}>Close by opposite…</button>}
-            <button type="button" className="is-link" disabled={isBusy} onClick={() => void reverse()}>Reverse</button>
-            <button type="button" className="is-link" onClick={() => openDialog({ kind: 'order', symbol: position.symbol, type: position.side })}>Add to position…</button>
+            <button type="button" className="plain tap ticket-link" onClick={() => openDialog({ kind: 'manage', ticket })}>Trailing stop, partial targets…</button>
+            {canCloseBy && <button type="button" className="plain tap ticket-link" onClick={() => openDialog({ kind: 'closeBy', ticket })}>Close by opposite…</button>}
+            <button type="button" className="plain tap ticket-link" disabled={isBusy} onClick={() => void reverse()}>Reverse</button>
+            <button type="button" className="plain tap ticket-link" onClick={() => openDialog({ kind: 'order', symbol: position.symbol, type: position.side })}>Add to position…</button>
           </footer>
         </div>
       )}
@@ -279,23 +307,35 @@ export function ModifyOrderDialog({ ticket }: ModifyOrderDialogProps) {
   };
 
   return (
-    <Dialog title={order ? `Order #${ticket} ${orderType(order.type)?.label} ${formatVolume(order.volume)} ${order.symbol}` : `Order #${ticket}`} width={420}>
+    <Dialog title={`Order #${ticket}`} width={440} header={order ? (
+      <div className="ticket-head">
+        <div className="ticket-head-main">
+          <div className="ticket-head-cap">Order #{ticket}</div>
+          <div className="position-name">
+            <b>{order.symbol}</b>
+            <span className="tag is-orange">{orderType(order.type)?.label} {formatVolume(order.volume)}</span>
+          </div>
+        </div>
+        <span className="kbd">Esc</span>
+      </div>
+    ) : undefined}>
       {result ? (
-        <ResultView title={result.title} result={result.value} onBack={() => setResult(null)} />
+        <div className="ticket-foot"><ResultView title={result.title} result={result.value} onBack={() => setResult(null)} /></div>
       ) : (
         order && (
-          <div className="order-form">
-            <PriceField label="Price" value={price} digits={digits} onChange={setPrice} />
-            <div className="field-pair">
-              <PriceField label="Stop Loss" value={sl} digits={digits} onChange={setSl} />
-              <PriceField label="Take Profit" value={tp} digits={digits} onChange={setTp} />
+          <div className="ticket">
+            <div className="group ticket-group">
+              <PriceField label="Price" value={price} digits={digits} onChange={setPrice} />
+              <PriceField label="Stop loss" value={sl} digits={digits} onChange={setSl} />
+              <PriceField label="Take profit" value={tp} digits={digits} onChange={setTp} />
             </div>
-            <div className="dialog-actions">
-              <button disabled={isBusy} onClick={() => run(`Delete order #${ticket}`, { action: 'remove', order: ticket })}>
-                Delete
+            <div className="position-actions is-last">
+              <button type="button" className="btn tap is-danger" disabled={isBusy} onClick={() => run(`Delete order #${ticket}`, { action: 'remove', order: ticket })}>
+                Delete order
               </button>
               <button
-                className="is-primary"
+                type="button"
+                className="btn tap is-primary"
                 disabled={isBusy || price <= 0}
                 onClick={() => run(`Modify order #${ticket} at ${formatPrice(price, digits)}`, { action: 'modify', order: ticket, symbol: order.symbol, price, sl, tp, expiration: order.expiration })}
               >

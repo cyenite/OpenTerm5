@@ -76,7 +76,7 @@ export class DrawingObjectsDialog extends Component<ObjectsProps, ObjectsState> 
     return (
       <Dialog title={`Objects: ${chart?.symbol ?? 'closed chart'}`} width={560}>
         <div className="order-form">
-          <label className="field"><span>Object</span><select value={selected} onChange={(event) => this.select(event.target.value)}><option value="">Select an object</option>{objects.map((entry) => <option key={entry.id} value={entry.id}>{drawingLabel(entry)} · {scope(entry.id)}</option>)}</select></label>
+          <label className="form-line"><span>Object</span><select value={selected} onChange={(event) => this.select(event.target.value)}><option value="">Select an object</option>{objects.map((entry) => <option key={entry.id} value={entry.id}>{drawingLabel(entry)} · {scope(entry.id)}</option>)}</select></label>
           {!objects.length && <p>No drawing objects on this chart.</p>}
           {drawing && anchors.map((anchor, index) => {
             const milliseconds = Number(anchor.time) * 1000;
@@ -84,8 +84,8 @@ export class DrawingObjectsDialog extends Component<ObjectsProps, ObjectsState> 
             const name = anchors.length > 1 ? `Anchor ${index + 1} ` : '';
             return (
               <div key={index} className="stack">
-                {drawing.type !== 'hline' && <label className="field"><span>{name}time (UTC)</span><input type="datetime-local" step="1" value={display} onChange={(event) => this.setAnchor(index, 'time', event.target.value ? String(Date.parse(`${event.target.value}Z`) / 1000) : '')} /></label>}
-                {drawing.type !== 'vline' && <label className="field"><span>{name}price</span><input type="number" step="any" value={anchor.price} onChange={(event) => this.setAnchor(index, 'price', event.target.value)} /></label>}
+                {drawing.type !== 'hline' && <label className="form-line"><span>{name}time (UTC)</span><input type="datetime-local" step="1" value={display} onChange={(event) => this.setAnchor(index, 'time', event.target.value ? String(Date.parse(`${event.target.value}Z`) / 1000) : '')} /></label>}
+                {drawing.type !== 'vline' && <label className="form-line"><span>{name}price</span><input type="number" step="any" value={anchor.price} onChange={(event) => this.setAnchor(index, 'price', event.target.value)} /></label>}
               </div>
             );
           })}

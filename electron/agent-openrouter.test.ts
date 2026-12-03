@@ -13,7 +13,7 @@ test('the PKCE challenge is the base64url SHA-256 of the verifier', async () => 
 test('the authorization URL carries the callback, challenge, state and label', () => {
   const url = new URL(authorizeUrl('http://localhost:5000/callback', 'abc', 'xyz'));
   assert.equal(url.origin + url.pathname, 'https://openrouter.ai/auth');
-  assert.deepEqual(Object.fromEntries(url.searchParams), { callback_url: 'http://localhost:5000/callback', code_challenge: 'abc', code_challenge_method: 'S256', state: 'xyz', key_label: 'OpenTerm5' });
+  assert.deepEqual(Object.fromEntries(url.searchParams), { callback_url: 'http://localhost:5000/callback', code_challenge: 'abc', code_challenge_method: 'S256', state: 'xyz', key_label: 'OpenTerm' });
 });
 
 test('the code is exchanged for the key, and refusals are explained', async () => {
@@ -43,7 +43,7 @@ test('sign-in waits for the browser to come back with the matching state', async
       assert.equal(forged.status, 400);
       const real = await fetch(`http://127.0.0.1:${port}/callback?code=the-code&state=${authorize.searchParams.get('state')}`);
       assert.equal(real.status, 200);
-      assert.match(await real.text(), /Connected to OpenTerm5/);
+      assert.match(await real.text(), /Connected to OpenTerm/);
     },
   });
   assert.equal(key, 'sk-or-v1-signed');

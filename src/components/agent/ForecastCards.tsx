@@ -53,33 +53,38 @@ export function ForecastCard({ id }: ForecastCardProps) {
 // the agent's calibration is visible, not claimed.
 export function ForecastRecord() {
   const forecasts = useStore(forecastStore, (state) => state.forecasts);
-  if (!forecasts.length) return null;
+  if (!forecasts.length) {
+    return (
+      <section className="agent-view" aria-label="Forecasts">
+        <p className="agent-view-empty">No forecasts yet. Ask for a daily forecast or a weekly outlook. The agent draws its scenarios, and the app grades them from the bars when their time is up.</p>
+      </section>
+    );
+  }
   const record = forecastRecord(forecasts);
   const graded = forecasts.filter((forecast) => forecast.grade);
   const open = forecasts.length - graded.length;
   return (
-    <details className="agent-forecasts">
-      <summary>
-        <strong>Forecasts</strong>
-        <span>{open ? `${open} open · ` : ''}{graded.length} graded{graded.length ? ` · target first ${percent(graded.filter((forecast) => forecast.grade!.result === 'target').length, graded.length)}` : ''}</span>
-      </summary>
-      <dl className="agent-forecasts-record">
+    <section className="agent-view" aria-label="Forecasts">
+      <p className="agent-view-lead">{open ? `${open} open · ` : ''}{graded.length} graded{graded.length ? ` · target first ${percent(graded.filter((forecast) => forecast.grade!.result === 'target').length, graded.length)}` : ''}</p>
+      <div className="acard agent-view-card">
         {record.map((row) => (
-          <div key={row.horizon}>
-            <dt>{horizonOf(row.horizon).label}</dt>
-            <dd>{row.made} made · {row.graded} graded · target first {percent(row.targets, row.graded)} · bias right {percent(row.biasRight, row.graded)}</dd>
+          <div key={row.horizon} className="kv">
+            <span>{horizonOf(row.horizon).label}</span>
+            <span>{row.made} made · {row.graded} graded · target first {percent(row.targets, row.graded)} · bias right {percent(row.biasRight, row.graded)}</span>
           </div>
         ))}
-      </dl>
-      <ol className="agent-forecasts-list">
-        {forecasts.slice(0, RECENT).map((forecast) => (
-          <li key={forecast.id}>
-            <span>{forecast.id} {forecast.symbol} {horizonOf(forecast.horizon).label.toLowerCase()}, {biasOf(forecast.bias).label.toLowerCase()}</span>
-            <span className={`agent-card-tag${statusOf(forecast).tone}`}>{forecast.grade ? resultOf(forecast.grade.result).label : 'Open'}</span>
-          </li>
-        ))}
-      </ol>
-      {graded.length < 20 && <p className="agent-card-note">Fewer than 20 graded forecasts cannot tell skill from luck.</p>}
-    </details>
+      </div>
+      <div className="cap agent-view-cap">Latest</div>
+      {forecasts.slice(0, RECENT).map((forecast) => (
+        <div key={forecast.id} className="row agent-view-row">
+          <span className="agent-view-row-text">
+            <b>{forecast.id} {forecast.symbol} {horizonOf(forecast.horizon).label.toLowerCase()}, {biasOf(forecast.bias).label.toLowerCase()}</b>
+            <small>{statusOf(forecast).label}</small>
+          </span>
+          <span className={`tag agent-card-tag${statusOf(forecast).tone}`}>{forecast.grade ? resultOf(forecast.grade.result).label : 'Open'}</span>
+        </div>
+      ))}
+      {graded.length < 20 && <p className="agent-view-note">Fewer than 20 graded forecasts cannot tell skill from luck.</p>}
+    </section>
   );
 }

@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { updatePhases } from '../../../shared/updates';
 import { updates, updateStore } from '../../lib/updates';
 import { useStore } from '../../lib/store';
+import { SwitchRow } from '../ui/SwitchRow';
 
 // Saved on its own like the journaling platform: applying connection settings reconnects MT5.
 export function UpdateOptionsField() {
   const state = useStore(updateStore, (current) => current.state);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const phase = updatePhases.find((item) => item.key === state?.phase);
 
   const toggle = async (isAutomatic: boolean) => {
     setIsSaving(true);
@@ -19,18 +18,17 @@ export function UpdateOptionsField() {
   };
 
   return (
-    <section className="journal-options" aria-label="Updates">
-      <label className="check">
-        <input type="checkbox" checked={state?.isAutomatic ?? true} disabled={!state || isSaving} onChange={(event) => void toggle(event.target.checked)} />
-        Check for and download updates automatically
-      </label>
-      <p className="is-muted">
-        {state?.canInstall === false
-          ? 'On macOS OpenTerm5 tells you when a new version is out and links to its release page.'
-          : 'Updates download in the background and install when you choose Restart to update or quit. OpenTerm5 never restarts by itself.'}
-        {phase ? ` Status: ${phase.label}${state?.version ? ` (${state.version})` : ''}.` : ''}
-      </p>
-      {error && <p role="alert" className="is-loss">{error}</p>}
-    </section>
+    <div className="card st-switches is-single">
+      <SwitchRow
+        label="Check for and download updates automatically"
+        hint={state?.canInstall === false
+          ? 'On macOS OpenTerm tells you when a new version is out and links to its release page.'
+          : 'Updates download in the background and install when you choose Restart to update or quit. OpenTerm never restarts by itself.'}
+        isOn={state?.isAutomatic ?? true}
+        isDisabled={!state || isSaving}
+        onChange={(isAutomatic) => void toggle(isAutomatic)}
+      />
+      {error && <p role="alert" className="st-ban is-bad">{error}</p>}
+    </div>
   );
 }

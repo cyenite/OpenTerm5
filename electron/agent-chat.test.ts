@@ -13,7 +13,7 @@ const data = (value: unknown) => `data: ${JSON.stringify(value)}\n\n`;
 const delta = (value: Record<string, unknown>, finishReason: string | null = null) => data({ choices: [{ index: 0, delta: value, finish_reason: finishReason }] });
 
 function request(fetch: Fetch, onText: (text: string) => void = () => undefined) {
-  return streamChat({ fetch, key: 'sk-test', model: 'm', baseUrl: 'https://example.test/v1/', signal: new AbortController().signal, onText, tools: agentTools, messages: [{ role: 'user', content: 'hi' }], headers: { 'X-Title': 'OpenTerm5' } });
+  return streamChat({ fetch, key: 'sk-test', model: 'm', baseUrl: 'https://example.test/v1/', signal: new AbortController().signal, onText, tools: agentTools, messages: [{ role: 'user', content: 'hi' }], headers: { 'X-Title': 'OpenTerm' } });
 }
 
 test('the SSE parser joins split lines, skips comments and handles CRLF', () => {
@@ -47,7 +47,7 @@ test('a streamed reply gathers text, tool-call fragments by index, and usage', a
   assert.equal(sent!.url, 'https://example.test/v1/chat/completions');
   const headers = sent!.init.headers as Record<string, string>;
   assert.equal(headers.Authorization, 'Bearer sk-test');
-  assert.equal(headers['X-Title'], 'OpenTerm5');
+  assert.equal(headers['X-Title'], 'OpenTerm');
   const body = JSON.parse(String(sent!.init.body));
   assert.equal(body.stream, true);
   assert.equal(body.tools.length, agentTools.length);

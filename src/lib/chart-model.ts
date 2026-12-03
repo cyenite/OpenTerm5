@@ -3,7 +3,7 @@ import { indicatorKinds } from './indicators';
 
 // What a chart saves about its studies and drawings, in Meridian's own shapes. Charts saved by
 // earlier versions are migrated here: MetaTrader-style indicators and drawings from before
-// Meridian, and the study and tool names of the chart engine OpenTerm5 briefly used before it.
+// Meridian, and the study and tool names of the chart engine OpenTerm briefly used before it.
 
 export interface IndicatorConfig {
   id: string;

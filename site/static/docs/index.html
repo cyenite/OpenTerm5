@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenTerm documentation</title>
+<meta name="description" content="Guides for OpenTerm, the open-source desktop trading terminal.">
+<link rel="icon" href="../favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;500;600&family=Outfit:wght@500;600&display=swap">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<header class="bar"><a class="brand" href="../" aria-label="OpenTerm home"><img src="../assets/openterm-wordmark-dark.svg" alt="OpenTerm"></a>
+<a class="nav wide" href="../features.html">Features</a><a class="nav" href="./" aria-current="page">Docs</a><a class="nav wide" href="design-system/index.html">Design system</a><a class="nav wide" href="https://github.com/cyenite/OpenTerm5">GitHub</a>
+<a class="button primary small" href="https://github.com/cyenite/OpenTerm5/releases">Download</a></header>
+<div id="app" class="loading">Loading the documentation…</div>
+<noscript><p class="loading">The documentation needs JavaScript. The same guides are in the repository at https://github.com/cyenite/OpenTerm5/tree/main/docs</p></noscript>
+<script>
+const repo = 'https://github.com/cyenite/OpenTerm5';
+
+// Guides link to files that are not part of the site (CONTRIBUTING.md, the source). Send those to GitHub.
+function outsideLinks(hook) {
+  hook.doneEach(() => {
+    for (const link of document.querySelectorAll('.markdown-section a[href^="#/"]')) {
+      const route = link.getAttribute('href').slice(2);
+      if (route.startsWith('../')) link.setAttribute('href', `${repo}/blob/main/${route.replace(/^(\.\.\/)+/, '')}.md`);
+    }
+  });
+}
+
+// A picture with a title becomes a figure, so screenshots carry their caption.
+function figures(hook) {
+  hook.doneEach(() => {
+    for (const image of document.querySelectorAll('.markdown-section p > img:only-child')) {
+      const figure = document.createElement('figure');
+      const caption = image.getAttribute('title') || '';
+      image.parentElement.replaceWith(figure);
+      figure.append(image);
+      if (caption) figure.insertAdjacentHTML('beforeend', `<figcaption>${caption}</figcaption>`);
+    }
+    document.body.dataset.page = location.hash.replace(/^#\/?/, '').split('?')[0] || 'home';
+  });
+}
+
+window.$docsify = {
+  homepage: 'home.md',
+  auto2top: true,
+  maxLevel: 3,
+  subMaxLevel: 2,
+  loadSidebar: true,
+  relativePath: true,
+  topMargin: 96,
+  search: { placeholder: 'Search the guides', noData: 'Nothing found', depth: 3 },
+  plugins: [outsideLinks, figures],
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/docsify@4.13.1/lib/docsify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/docsify@4.13.1/lib/plugins/search.min.js"></script>
+</body>
+</html>

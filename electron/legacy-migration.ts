@@ -6,11 +6,13 @@ const marker = '.migrated-profile';
 const legacyNames = ['OpenTerm', 'Terminal5'];
 const ownFiles = ['connection.json', 'accounts.json', 'automation.json', 'Local Storage'];
 
-// OpenTerm5 was previously called OpenTerm and, before that, Terminal5. The newest earlier profile
-// (connection settings, saved accounts, automation state and the renderer's local storage) is copied
-// once so upgrading keeps the user's setup. Chromium creates the new directory before this runs, so
-// the check looks for OpenTerm5's own files rather than the directory. Singleton* lock files are
-// skipped: copied, they would point at a process that no longer exists.
+// The app has been called Terminal5, then OpenTerm, then OpenTerm5, and is OpenTerm again. Its
+// profile folder is still named OpenTerm5 (see storage-identity.ts). An older OpenTerm or Terminal5
+// folder is a profile from before that: the newest one (connection settings, saved accounts,
+// automation state and the renderer's local storage) is copied once so upgrading keeps the user's
+// setup. Chromium creates the current directory before this runs, so the check looks for the app's
+// own files rather than the directory. Singleton* lock files are skipped: copied, they would point
+// at a process that no longer exists.
 export function migrateLegacyProfile(): void {
   const current = app.getPath('userData');
   if (existsSync(path.join(current, marker)) || ownFiles.some((name) => existsSync(path.join(current, name)))) return;

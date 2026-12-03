@@ -42,7 +42,7 @@ export function BacktestPositionDialog({ ticket }: BacktestPositionDialogProps) 
           <button type="button" onClick={() => setSl(position.priceOpen)}>Stop to Break-even</button>
           <button type="button" className="is-primary" onClick={() => run(modifyBacktestPosition(ticket, sl, tp))}>Modify</button>
         </div>
-        <label className="field">
+        <label className="form-line">
           <span>Close volume</span>
           <input type="number" min={terms?.volumeMin} max={position.volume} step={terms?.volumeStep ?? 0.01} value={volume} onChange={(event) => setVolume(Number(event.target.value))} />
         </label>
@@ -85,7 +85,7 @@ export function BacktestOrderEditDialog({ ticket }: BacktestOrderEditDialogProps
           <PriceField label="Stop Loss" value={sl} digits={digits} onChange={setSl} />
           <PriceField label="Take Profit" value={tp} digits={digits} onChange={setTp} />
         </div>
-        <label className="field">
+        <label className="form-line">
           <span>Expiration</span>
           <input type="datetime-local" value={expiration} title="Chart time. Leave empty for good till cancelled." onChange={(event) => setExpiration(event.target.value)} />
         </label>

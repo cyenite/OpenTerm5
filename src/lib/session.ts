@@ -50,9 +50,19 @@ export interface FinishedTrade {
   readonly id: number;
   readonly label: string;
   readonly comment: string;
+  readonly retcode?: number;
+  readonly startedAt: number;
   readonly finishedAt: number;
   readonly elapsedMs: number;
   readonly isSuccess: boolean;
+  // No answer came back: the request may or may not have gone through.
+  readonly isUnknown: boolean;
+}
+
+// Every link words a request that lost its answer as "Order outcome is unknown" (or "Its outcome
+// is unknown" after an MT5 web timeout); the renderer only gets that text.
+export function isUnknownOutcome(comment: string): boolean {
+  return /outcome is unknown/i.test(comment);
 }
 
 export interface SessionState {
@@ -195,16 +205,17 @@ export function isTradePending(state: SessionState, target: TradeTarget): boolea
   return state.pendingTrades.some((trade) => (target.position !== undefined && trade.position === target.position) || (target.order !== undefined && trade.order === target.order));
 }
 
-export async function trackTrade<T>(label: string, target: TradeTarget, run: () => Promise<T>, isSuccess: (value: T) => boolean, comment: (value: T) => string): Promise<T> {
+export async function trackTrade<T>(label: string, target: TradeTarget, run: () => Promise<T>, isSuccess: (value: T) => boolean, comment: (value: T) => string, code?: (value: T) => number | undefined): Promise<T> {
   const trade: PendingTrade = { ...target, label, id: ++tradeId, startedAt: performance.now() };
+  const sentAt = Date.now();
   session.set((state) => ({ pendingTrades: [...state.pendingTrades, trade] }));
-  const finish = (isDone: boolean, text: string) => session.set((state) => ({
+  const finish = (isDone: boolean, text: string, retcode?: number) => session.set((state) => ({
     pendingTrades: state.pendingTrades.filter((candidate) => candidate.id !== trade.id),
-    lastTrade: { label, id: trade.id, comment: text, isSuccess: isDone, finishedAt: Date.now(), elapsedMs: performance.now() - trade.startedAt },
+    lastTrade: { label, id: trade.id, comment: text, retcode, isSuccess: isDone, isUnknown: !isDone && isUnknownOutcome(text), startedAt: sentAt, finishedAt: Date.now(), elapsedMs: performance.now() - trade.startedAt },
   }));
   try {
     const value = await run();
-    finish(isSuccess(value), comment(value));
+    finish(isSuccess(value), comment(value), code?.(value));
     return value;
   } catch (error) {
     finish(false, (error as Error).message);
@@ -229,7 +240,7 @@ export function sendOrder(request: TradeRequest, label = describeTrade(request))
     } catch (error) {
       return { retcode: 0, comment: (error as Error).message, isSuccess: false };
     }
-  }, (result) => result.isSuccess, (result) => result.comment);
+  }, (result) => result.isSuccess, (result) => result.comment, (result) => result.retcode || undefined);
 }
 
 export function closePosition(position: Position, volume = position.volume): Promise<TradeResult> {

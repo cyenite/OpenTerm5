@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import type { TerminalEvent, TerminalMethod, ConnectionSettings, TerminalApi } from '../shared/protocol';
+import type { TerminalEvent, TerminalMethod, ConnectionSettings, TerminalApi, WindowAction } from '../shared/protocol';
 import type { AutomationApi, AutomationEvent, AutomationMethod } from '../shared/automation';
 import type { JournalingApi, JournalingEvent, JournalingMethod } from '../shared/journaling';
 import type { UpdateApi, UpdateEvent, UpdateMethod } from '../shared/updates';
@@ -48,6 +48,7 @@ const api: TerminalApi = {
   settings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: (settings: ConnectionSettings) => ipcRenderer.invoke('settings:save', settings),
   zoom: (step: ZoomStep) => ipcRenderer.invoke('zoom:step', step),
+  windowAction: (action: WindowAction) => ipcRenderer.invoke('window:action', action),
   platform: process.platform,
 } as TerminalApi;
 

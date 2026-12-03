@@ -15,12 +15,12 @@ bar to the other side, or drag its edge to make it wider.
 
 ## Connecting a model
 
-The agent runs on a model you choose, paid from your own account. OpenTerm5 adds no charge. Pick
+The agent runs on a model you choose, paid from your own account. OpenTerm adds no charge. Pick
 it under **Agent** in the panel's setup (click the model name at the top of the panel to come back
 to it).
 
 - **OpenRouter** gives one account for Claude, GPT, Gemini and hundreds more. Click
-  **Sign in with OpenRouter**: your browser opens OpenRouter, you approve OpenTerm5 there, and the
+  **Sign in with OpenRouter**: your browser opens OpenRouter, you approve OpenTerm there, and the
   panel is connected. You can paste an OpenRouter API key instead.
 - **Local / custom** connects to any server that speaks the OpenAI chat API: Ollama
   (`http://localhost:11434/v1`), LM Studio (`http://localhost:1234/v1`), vLLM or a hosted endpoint.
@@ -46,20 +46,20 @@ If you already use a coding agent, the panel can drive it instead, with its own 
 The setup shows where the command was found. If it says the command was not found, install the
 agent or enter its full path in **Command**.
 
-OpenTerm5 runs these agents in an empty folder of its own and gives them its chart tools over a
+OpenTerm runs these agents in an empty folder of its own and gives them its chart tools over a
 connection that stays on this computer and lasts while the app runs:
 
 - Claude Code runs with all of its own tools switched off and without your Claude Code settings,
   hooks or project instructions.
 - Codex runs read-only, with its shell, browser, computer use, apps, plugins and sub-agents
   switched off, and without your `config.toml` (it keeps your sign-in).
-- An ACP agent is offered no files or terminal, and anything it asks to run other than OpenTerm5's
+- An ACP agent is offered no files or terminal, and anything it asks to run other than OpenTerm's
   chart tools is refused.
 
 Each conversation keeps the agent's context until **New chat** or a change of agent.
 
 Keys are stored encrypted with your system keyring. Without a keyring (some Linux desktops), the
-panel says so and the key is saved unencrypted in OpenTerm5's settings folder. **Forget key** removes
+panel says so and the key is saved unencrypted in OpenTerm's settings folder. **Forget key** removes
 it.
 
 ## What is sent

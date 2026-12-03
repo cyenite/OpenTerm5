@@ -3,7 +3,7 @@ import { constants, promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
-import { agentTools } from '../shared/agent';
+import { agentTools, type AgentAccount } from '../shared/agent';
 import type { ChatUsage } from './agent-chat';
 import type { CliTurn } from './agent-loop';
 
@@ -84,9 +84,19 @@ export function shellPath(): Promise<string> {
   return shellPathPromise;
 }
 
+// Node version managers keep globally installed CLIs (Codex, Gemini, OpenCode) in directories of
+// their own, which many shell setups add to PATH only for an interactive terminal, and lazily at
+// that. The newest Node comes first; the same directory holds the `node` such a CLI runs on.
+export async function nodeManagerPaths(home: string): Promise<string[]> {
+  const nvm = path.join(home, '.nvm/versions/node');
+  const versions = await fs.readdir(nvm).catch(() => [] as string[]);
+  const newestFirst = [...versions].sort((first, second) => second.localeCompare(first, undefined, { numeric: true }));
+  return [...newestFirst.map((version) => path.join(nvm, version, 'bin')), path.join(home, '.volta/bin'), path.join(home, '.asdf/shims'), path.join(home, '.local/share/pnpm'), path.join(home, '.local/share/mise/shims')];
+}
+
 export async function agentEnvironment(): Promise<NodeJS.ProcessEnv> {
   const home = os.homedir();
-  const extra = process.platform === 'win32' ? [] : [path.join(home, '.local/bin'), path.join(home, '.claude/local'), path.join(home, '.bun/bin'), path.join(home, '.npm-global/bin'), '/opt/homebrew/bin', '/usr/local/bin'];
+  const extra = process.platform === 'win32' ? [] : [path.join(home, '.local/bin'), path.join(home, '.claude/local'), path.join(home, '.bun/bin'), path.join(home, '.npm-global/bin'), ...await nodeManagerPaths(home), '/opt/homebrew/bin', '/usr/local/bin'];
   const parts = [...(process.env.PATH ?? '').split(path.delimiter), ...(await shellPath()).split(path.delimiter), ...extra].filter(Boolean);
   const env: NodeJS.ProcessEnv = { ...process.env, PATH: [...new Set(parts)].join(path.delimiter) };
   // The app's own Electron variables would make a Node-based CLI behave like Electron.
@@ -180,8 +190,26 @@ function parseLine(line: string): Record<string, unknown> | null {
 }
 
 // Claude Code's headless mode: one process per turn, continued with --resume. Its built-in tools
-// are switched off and only OpenTerm5's MCP server is loaded, without the user's own settings, hooks
+// are switched off and only OpenTerm's MCP server is loaded, without the user's own settings, hooks
 // or project instructions.
+const ACCOUNT_TIMEOUT_MS = 8_000;
+
+// Claude Code says whether it is signed in (`claude auth status`, JSON on stdout, exit 1 when it is
+// not). Null when it cannot be asked: an older version, a wrapper script, a timeout.
+export function claudeAccount(command: string, env: NodeJS.ProcessEnv): Promise<AgentAccount | null> {
+  return new Promise((resolve) => {
+    execFile(command, ['auth', 'status', '--json'], { env, timeout: ACCOUNT_TIMEOUT_MS, encoding: 'utf8' }, (_error, stdout) => {
+      try {
+        const status = JSON.parse(stdout ?? '') as Record<string, unknown>;
+        if (typeof status.loggedIn !== 'boolean') return resolve(null);
+        resolve({ isSignedIn: status.loggedIn, name: typeof status.email === 'string' ? status.email : null, plan: typeof status.subscriptionType === 'string' ? status.subscriptionType : null });
+      } catch {
+        resolve(null);
+      }
+    });
+  });
+}
+
 export class ClaudeCodeAgent implements CliAgent {
   private sessionId: string | null = null;
 
@@ -260,7 +288,7 @@ export function codexError(message: string): string {
 
 // Codex's non-interactive mode: one process per turn, continued with `exec resume`. It runs
 // read-only with its shell, browser and other outside tools off, never asks for approval, ignores
-// the user's config.toml but keeps their sign-in, and reaches OpenTerm5's tools over MCP with the
+// the user's config.toml but keeps their sign-in, and reaches OpenTerm's tools over MCP with the
 // token in an environment variable.
 export class CodexAgent implements CliAgent {
   private threadId: string | null = null;
@@ -326,7 +354,7 @@ interface AcpTurn {
 }
 
 const MAX_CONTINUES = 2;
-const continuePrompt = 'OpenTerm5 refused that request: only the openterm5 tools are available here, with no shell, files, browser or other built-in tools. Carry on with the openterm5 tools and finish with a written answer.';
+const continuePrompt = 'OpenTerm refused that request: only the openterm5 tools are available here, with no shell, files, browser or other built-in tools. Carry on with the openterm5 tools and finish with a written answer.';
 
 const sideEffectKinds = new Set(['read', 'edit', 'delete', 'move', 'execute', 'fetch']);
 const chartToolNames = new Set(agentTools.flatMap((tool) => [
@@ -360,7 +388,7 @@ function rpcError(error: unknown): Error {
 }
 
 // The Agent Client Protocol over stdio: one long-lived process and session per conversation. The
-// app offers no file system or terminal to the agent, and only lets it run OpenTerm5's own tools.
+// app offers no file system or terminal to the agent, and only lets it run OpenTerm's own tools.
 export class AcpAgent implements CliAgent {
   private next = 1;
   private child: ChildProcess | null = null;
@@ -448,7 +476,7 @@ export class AcpAgent implements CliAgent {
         clearTimeout(timer);
       }
     };
-    const init = await timeout(this.request('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'openterm5', title: 'OpenTerm5', version: '1' } }));
+    const init = await timeout(this.request('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'openterm5', title: 'OpenTerm', version: '1' } }));
     const capabilities = isObject(init) && isObject(init.agentCapabilities) && isObject(init.agentCapabilities.mcpCapabilities) ? init.agentCapabilities.mcpCapabilities : {};
     const { mcp } = this.config;
     // Every ACP agent can start a stdio server; HTTP is optional (Antigravity offers none).
@@ -499,7 +527,7 @@ export class AcpAgent implements CliAgent {
     const params = isObject(message.params) ? message.params : {};
     if (message.method === 'session/update' && isObject(params.update)) return this.update(params.update);
     if (message.method === 'session/request_permission') return this.permit(message.id, params);
-    if (message.id !== undefined) this.reply(message.id, { error: { code: -32601, message: 'OpenTerm5 offers no files or terminal to agents.' } });
+    if (message.id !== undefined) this.reply(message.id, { error: { code: -32601, message: 'OpenTerm offers no files or terminal to agents.' } });
   }
 
   private update(update: Record<string, unknown>): void {
@@ -516,7 +544,7 @@ export class AcpAgent implements CliAgent {
     if (update.sessionUpdate === 'usage_update' && isObject(update.cost) && typeof update.cost.amount === 'number' && update.cost.currency === 'USD') turn.cost = update.cost.amount;
   }
 
-  // Only OpenTerm5's tools may run, each approved once; anything else the agent asks to do is refused.
+  // Only OpenTerm's tools may run, each approved once; anything else the agent asks to do is refused.
   private permit(id: unknown, params: Record<string, unknown>): void {
     const call = isObject(params.toolCall) ? params.toolCall : {};
     const options = Array.isArray(params.options) ? params.options.filter(isObject) : [];

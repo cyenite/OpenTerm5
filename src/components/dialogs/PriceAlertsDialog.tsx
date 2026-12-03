@@ -49,9 +49,9 @@ export class PriceAlertsDialog extends Component<Record<string, never>, AlertsSt
     return <Dialog title="Price Alerts" width={650}>
       <p className="is-muted">Alerts fire once in the Journal while this app is running and the matching account is connected. Inactive accounts are not monitored.</p>
       <form className="order-form" onSubmit={(event) => { event.preventDefault(); void this.save(); }}>
-        <label className="field"><span>Symbol</span><select value={symbol} onChange={(event) => this.setState({ symbol: event.target.value })}>{visible.map((spec) => <option key={spec.name}>{spec.name}</option>)}</select></label>
-        <label className="field"><span>Condition</span><select value={condition} onChange={(event) => this.setState({ condition: event.target.value as AlertCondition })}>{alertConditions.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
-        <label className="field"><span>Price</span><input value={price} type="number" step="any" min="0" required onChange={(event) => this.setState({ price: event.target.value })} /></label>
+        <label className="form-line"><span>Symbol</span><select value={symbol} onChange={(event) => this.setState({ symbol: event.target.value })}>{visible.map((spec) => <option key={spec.name}>{spec.name}</option>)}</select></label>
+        <label className="form-line"><span>Condition</span><select value={condition} onChange={(event) => this.setState({ condition: event.target.value as AlertCondition })}>{alertConditions.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
+        <label className="form-line"><span>Price</span><input value={price} type="number" step="any" min="0" required onChange={(event) => this.setState({ price: event.target.value })} /></label>
         <button type="submit">Add alert</button>
       </form>
       {error && <p role="alert" className="is-loss">{error}</p>}

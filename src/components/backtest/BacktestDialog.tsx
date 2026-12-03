@@ -161,7 +161,7 @@ export function BacktestDialog() {
           <button type="button" role="tab" aria-selected={view === 'sessions'} className={view === 'sessions' ? 'is-active' : ''} onClick={() => setView('sessions')}>Sessions ({sessions.length})</button>
           <button type="button" role="tab" aria-selected={view === 'new'} className={view === 'new' ? 'is-active' : ''} onClick={() => setView('new')}>New Session</button>
         </div>
-        {error && <p className="banner is-warn" role="alert">{error}</p>}
+        {error && <p className="callout is-warn" role="alert">{error}</p>}
         {view === 'new' ? <NewSessionForm isBusy={isBusy} onStart={run} /> : sessions.length ? (
           <div className="backtest-sessions scroll">
             <table className="grid">

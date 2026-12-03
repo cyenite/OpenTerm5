@@ -1,0 +1,353 @@
+/* Everything the app draws over a chart: order and position lines, the chart's own strips and
+   pills. Colours mean direction or state: entry is neutral, stop is `down`, target is `up`,
+   a pending order is `orange`, a plan is `accent-ink`. */
+
+.trade-overlay {
+  --line-entry: var(--label2);
+  --line-stop: var(--down);
+  --line-target: var(--up);
+  --line-pending: var(--orange);
+}
+
+.overlay-line { --line: var(--line-entry); }
+.overlay-line.is-position { --line: var(--label2); }
+.overlay-line.is-stop { --line: var(--line-stop); }
+.overlay-line.is-target { --line: var(--line-target); }
+.overlay-line.is-pending { --line: var(--line-pending); }
+.overlay-line.is-plan.is-entry { --line: var(--accent-ink); }
+.overlay-rule { border-top: 1px dashed var(--line); opacity: 0.9; }
+.overlay-line.is-position .overlay-rule { border-top-style: solid; }
+.overlay-line.is-dimmed { opacity: 0.25; }
+
+/* The tag: a small glass pill at the right edge, a dot in the line's colour, the name, then the
+   figure. It never hides the price it names. */
+.overlay-label {
+  position: absolute;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 22px;
+  margin: 0;
+  padding: 0 9px;
+  border: 0;
+  border-radius: calc(11px * var(--rs));
+  background: var(--glass);
+  backdrop-filter: var(--glass-filter-s);
+  box-shadow: var(--glass-edge-s);
+  color: var(--label);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+[data-glass="solid"] .overlay-label { background: var(--solid); backdrop-filter: none; }
+.overlay-label::before { content: ""; width: 6px; height: 6px; flex: none; border-radius: 3px; background: var(--line); }
+.overlay-label > b { padding: 0; border-radius: 0; background: none; font-weight: 600; color: var(--label2); }
+.overlay-label > b.is-up { color: var(--up-t); }
+.overlay-label > b.is-down { color: var(--down-t); }
+.overlay-price { opacity: 1; font-weight: 500; color: var(--label2); }
+.overlay-tag { font-weight: 600; color: var(--accent-ink); opacity: 1; }
+
+.overlay-line.is-plan .overlay-label {
+  right: auto;
+  left: 8px;
+  border: 0;
+  background: var(--glass);
+  color: var(--label);
+}
+
+.overlay-ghost {
+  min-height: 18px;
+  height: 18px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: calc(9px * var(--rs));
+  background: var(--fill);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--label2);
+}
+
+.overlay-ghost.is-tp:hover { background: var(--up-soft); color: var(--up-t); }
+.overlay-ghost.is-sl:hover { background: var(--down-soft); color: var(--down-t); }
+
+.overlay-close {
+  width: 18px;
+  min-height: 18px;
+  height: 18px;
+  margin-right: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--label2);
+}
+
+.overlay-close:hover { background: var(--card-hi); color: var(--label); }
+.overlay-actions { display: inline-flex; align-items: center; gap: var(--space-4); }
+.overlay-actions button { min-height: 18px; height: 18px; padding: 0 var(--space-8); border-radius: calc(9px * var(--rs)); background: var(--fill); font-size: 11px; font-weight: 600; }
+.overlay-actions button:first-child { background: var(--accent); color: var(--on-accent); }
+.overlay-actions em { font-style: normal; color: var(--orange-t); }
+
+.overlay-zone.is-stop { background: var(--down-soft); }
+.overlay-zone.is-target { background: var(--up-soft); }
+.overlay-zone.is-plan { border-left: 1px solid var(--sep); }
+
+.overlay-prompt {
+  padding: 0 var(--space-12);
+  height: var(--size-control);
+  display: inline-flex;
+  align-items: center;
+  border-radius: calc(15px * var(--rs));
+  background: var(--glass);
+  backdrop-filter: var(--glass-filter-s);
+  box-shadow: var(--glass-edge-s);
+  color: var(--label);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* The one-click strip on a chart: the same pieces as the trading panel's quick ticket. */
+.one-click {
+  top: 8px;
+  left: 8px;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: calc(var(--radius-menu) * var(--rs));
+  background: var(--glass);
+  backdrop-filter: var(--glass-filter-s);
+  box-shadow: var(--glass-edge-s);
+  overflow: visible;
+}
+
+.one-click-side { min-width: 84px; padding: 5px 10px; border-radius: calc(var(--radius-field) * var(--rs)); display: flex; flex-direction: column; text-align: left; }
+.one-click-side > span { font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; }
+.one-click-side > strong { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
+.one-click-side.is-sell { background: var(--down-soft); color: var(--down-t); }
+.one-click-side.is-buy { background: var(--up-soft); color: var(--up-t); text-align: right; align-items: flex-end; }
+.one-click-volume { display: flex; align-items: center; gap: 2px; background: none; }
+.one-click-volume input { width: 52px; height: 26px; min-height: 0; padding: 0; background: none; text-align: center; font-weight: 700; }
+.one-click-volume button { width: 22px; min-height: 0; height: 26px; padding: 0; background: none; color: var(--label2); }
+.one-click-volume button:hover { background: var(--card-hi); }
+
+.one-click-off {
+  padding: 0 var(--space-12);
+  border-radius: calc(15px * var(--rs));
+  background: var(--glass);
+  backdrop-filter: var(--glass-filter-s);
+  box-shadow: var(--glass-edge-s);
+  color: var(--label2);
+  font-size: 12px;
+}
+
+/* Status pills over a chart: that its trades are simulated, and what the agent is doing on it. */
+.chart-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 var(--space-10);
+  border-radius: calc(13px * var(--rs));
+  background: var(--glass);
+  backdrop-filter: var(--glass-filter-s);
+  box-shadow: var(--glass-edge-s);
+  color: var(--label);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.chart-status-pill.is-simulated { color: var(--orange-t); }
+.chart-status-pill.is-agent { color: var(--accent-ink); }
+.chart-status-activity { font-weight: 500; color: var(--label2); }
+/* What the agent is doing sits at the bottom left, over the bars: the top of a chart belongs to
+   its legend, which fills the row in a split layout. */
+.chart-status.is-agent { top: auto; right: auto; left: 10px; bottom: 36px; align-items: flex-start; max-width: calc(100% - 84px); }
+.chart-status.is-agent .chart-status-pill { max-width: 100%; }
+.chart-cell.is-left .chart-status.is-agent { left: calc(var(--under) + 10px); max-width: calc(100% - var(--under) - 84px); }
+.chart-status.is-agent .chart-status-activity { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The link group mark in a chart's corner. */
+.chart-link { border-radius: calc(var(--radius-tag) * var(--rs)); background: var(--glass); box-shadow: var(--glass-edge-s); }
+
+/* The drawing rail: the chart package's toolbar, mounted once in the floating glass strip. */
+.drawing-rail .mc-rail { position: static; width: 38px; gap: 2px; padding: 4px 0; background: transparent; border: 0; }
+.drawing-rail .mc-btn { width: 30px; height: 30px; border-radius: calc(var(--radius-control) * var(--rs)); color: var(--label); }
+.drawing-rail .mc-btn:hover, .drawing-rail .mc-btn.is-active { background: var(--card-hi); }
+.drawing-rail .mc-btn svg { width: 18px; height: 18px; }
+.drawing-rail .mc-rail-sep { width: 20px; background: var(--sep); }
+
+/* A chart tab in its own always-on-top window. Lite is the chart and nothing else: a strip drops
+   from the top edge while the pointer is there. Full has the toolbar and the drawing tools. */
+.popout-root, .popout { height: 100%; }
+.popout { --under: 0px; --lw: 0px; --rw: 0px; position: relative; display: flex; flex-direction: column; background: var(--bg); }
+
+.a5 .popout-toolbar {
+  position: static;
+  flex: none;
+  min-height: 40px;
+  max-width: none;
+  margin: 8px 8px 0;
+  padding: 4px 6px;
+  border-radius: calc(var(--radius-menu) * var(--rs));
+  background: var(--card);
+  /* A narrow window wraps the bar: Lite and Return must never be cut off. */
+  flex-wrap: wrap;
+  row-gap: 4px;
+  -webkit-app-region: drag;
+}
+
+.popout-toolbar :is(button, input, .popout-tab-handle, .chart-symbol, .toolbar-group, .tool-split, .tf-group) { -webkit-app-region: no-drag; }
+.popout-toolbar .toolbar-spacer { flex: 1; }
+.popout .chart-body { flex: 1; min-height: 0; position: relative; }
+.a5 .popout-pill { height: 28px; font-size: 12px; flex: none; }
+
+.popout-lite-grab { position: absolute; top: 0; left: 0; right: 0; z-index: 5; -webkit-app-region: drag; }
+.popout-lite-nub { position: absolute; z-index: 5; left: 50%; top: 5px; width: 40px; height: 4px; margin-left: -20px; border-radius: calc(2px * var(--rs)); background: var(--fill); pointer-events: none; }
+
+.popout-lite-bar {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: 8px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  height: 38px;
+  max-width: calc(100% - 16px);
+  padding: 0 6px 0 12px;
+  border-radius: calc(19px * var(--rs));
+  white-space: nowrap;
+  animation: popout-strip-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* The strip itself never moves the window: the page keeps hearing the pointer over it. */
+  -webkit-app-region: no-drag;
+}
+
+@keyframes popout-strip-in {
+  from { opacity: 0; transform: translate(-50%, -10px); }
+}
+
+.popout-tab-handle { display: inline-flex; align-items: center; gap: var(--space-6); min-width: 0; max-width: 220px; height: 28px; padding: 0 var(--space-8) 0 var(--space-4); border-radius: calc(var(--radius-control) * var(--rs)); font-weight: 600; white-space: nowrap; cursor: grab; }
+.popout-tab-handle > span { overflow: hidden; text-overflow: ellipsis; }
+.popout-tab-handle > .ic { flex: none; color: var(--label2); }
+.popout-tab-handle:hover { background: var(--card-hi); }
+
+/* The layout popover: how many charts the tab shows, and what they keep in sync. */
+.a5 .layout-picker { max-height: calc(100vh - 80px); padding: 14px; }
+.layout-picker-cap { font-size: 11.5px; font-weight: 600; color: var(--label2); }
+.layout-picker-cap + .layout-picker-syncs { margin-top: var(--space-4); }
+.layout-picker-grid { display: flex; flex-direction: column; gap: var(--space-8); margin: var(--space-8) 0 14px; }
+.layout-picker-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); padding-left: 22px; position: relative; }
+.layout-picker-count { position: absolute; left: 0; top: 8px; width: 14px; font-size: 11.5px; font-weight: 600; color: var(--label2); text-align: right; }
+.a5 .layout-tile { display: grid; place-items: center; width: 44px; height: 32px; padding: 4px; border-radius: calc(8px * var(--rs)); background: var(--fill); color: var(--label2); }
+.a5 .layout-tile:hover { background: var(--card-hi); color: var(--label); }
+.a5 .layout-tile.is-on { box-shadow: 0 0 0 2px var(--focus); color: var(--label); }
+.layout-tile .layout-icon { fill: currentColor; stroke: none; }
+.a5 .layout-picker-syncs .swrow { padding: 7px 0; border-top: 1px solid var(--sep); border-radius: 0; }
+.a5 .layout-picker-syncs .swrow:first-child { border-top: 0; }
+
+/* Bar replay: a glass bar over the bottom of the chart, like the backtest transport. */
+.replay-toolbar {
+  position: absolute;
+  z-index: var(--z-float);
+  /* Centred on the part of the chart that is not under the side panel. */
+  left: calc(50% + var(--under, 0px) / 2);
+  bottom: 44px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100% - var(--under, 0px) - 24px);
+  padding: 6px;
+  border-radius: calc(var(--radius-panel) * var(--rs));
+  background: var(--glass);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-edge);
+  overflow-x: auto;
+}
+
+[data-glass="solid"] .replay-toolbar { background: var(--solid); backdrop-filter: none; }
+.replay-toolbar .toolbar-divider { width: 1px; height: 18px; margin: 0 4px; background: var(--sep); flex: none; }
+.replay-toolbar .toolbar-spacer { flex: 1; min-width: var(--space-8); }
+.replay-status { padding: 0 var(--space-8); font-weight: 600; color: var(--label2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.replay-notice { padding: 0 var(--space-8); font-size: 12px; color: var(--orange-t); white-space: nowrap; }
+.replay-date { display: flex; align-items: center; gap: var(--space-4); margin-left: var(--space-4); }
+
+/* A line's tag stays inside its chart: the name gives way first, and in a narrow chart the price
+   goes too (the axis shows it). */
+.trade-overlay { container: overlay / inline-size; }
+.overlay-label { max-width: calc(100% - 16px); overflow: hidden; }
+.overlay-label > * { flex: none; }
+.overlay-label > span:first-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+@container overlay (max-width: 330px) {
+  .overlay-price { display: none; }
+}
+
+/* The Risk Order planner: the panel that sizes and places a trade planned with lines on the chart.
+   Glass, because it floats over the chart. In the left column it starts after the side panel and
+   the drawing rail, like the legend: a single chart runs under the side panel, and the panel
+   would otherwise sit hidden beneath it. */
+.planner-panel {
+  position: absolute;
+  top: 12px;
+  left: 8px;
+  width: 268px;
+  max-width: calc(100% - 16px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  padding: 14px;
+  border-radius: calc(var(--radius-panel) * var(--rs));
+  background: var(--glass);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-edge);
+  color: var(--label);
+  pointer-events: auto;
+}
+
+[data-glass="solid"] .planner-panel { background: var(--solid); backdrop-filter: none; }
+.chart-cell.is-left .planner-panel { left: calc(8px + var(--under) + var(--rail-inset, 0px)); max-width: calc(100% - 16px - var(--under) - var(--rail-inset, 0px)); }
+.planner-panel > header { display: flex; align-items: baseline; gap: var(--space-8); }
+.planner-panel > header > strong { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.planner-panel > header > span { font-size: 12px; color: var(--label2); white-space: nowrap; }
+.planner-amount { display: flex; align-items: center; gap: var(--space-8); height: 36px; padding: 0 var(--space-12); border-radius: calc(var(--radius-field) * var(--rs)); background: var(--card); }
+.planner-amount > span { flex: 1; font-weight: 500; }
+.planner-number { width: 76px; min-width: 0; text-align: right; font-size: 15px; font-weight: 700; appearance: textfield; -moz-appearance: textfield; }
+.planner-number::-webkit-inner-spin-button { appearance: none; }
+.planner-amount > em { font-style: normal; color: var(--label2); }
+.a5 .planner-panel > .swrow { padding: var(--space-6) var(--space-12); border-radius: calc(var(--radius-field) * var(--rs)); background: var(--card); }
+.planner-figures { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4) var(--space-10); padding: var(--space-10) var(--space-12); border-radius: calc(var(--radius-item) * var(--rs)); background: var(--card); font-size: 12.5px; color: var(--label2); }
+.planner-figures b { color: var(--label); font-weight: 600; }
+.planner-figures.is-bad { display: block; background: var(--down-soft); color: var(--down-t); }
+.planner-figures > small { grid-column: 1 / -1; color: var(--orange-t); }
+.planner-hint { margin: 0; font-size: 11.5px; color: var(--label2); }
+.planner-actions { display: flex; gap: var(--space-8); }
+.a5 .planner-actions > .btn { flex: 1; height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-6); border-radius: calc(17px * var(--rs)); background: var(--fill); font-weight: 600; }
+.a5 .planner-actions > .btn.is-primary { background: var(--accent); color: var(--on-accent); }
+.a5 .planner-actions > .btn:disabled { opacity: var(--alpha-disabled); cursor: default; }
+
+/* What a chart centres over itself (the planning prompt, the drawing style bar, the replay hint)
+   centres on the part that is not under the side panel. */
+.chart-cell.is-left .overlay-prompt,
+.chart-cell.is-left .mc-stylebar,
+.chart-cell.is-left .mc-favorites,
+.chart-cell.is-left .mc-replay-hint { left: calc(50% + var(--under) / 2); }
+
+/* The link group mark sits beside the scale settings button, which has the corner. */
+.chart-window .chart-link { right: 32px; bottom: 5px; }
+
+/* Motion from docs/design-system/motion.md: a sweep across a chart the agent is reading, cells
+   that enter a split, a divider drag that never lags, and a pop-out's content arriving. */
+.chart-window:has(> .chart-scan) { overflow: clip; }
+.chart-scan { position: absolute; z-index: 3; top: 0; bottom: 28px; left: 0; width: 26%; background: linear-gradient(90deg, transparent, var(--accent-soft), transparent); animation: chart-scan 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite; pointer-events: none; }
+@keyframes chart-scan { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
+.chart-cell { animation: chart-cell-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes chart-cell-in { from { opacity: 0; transform: scale(0.985); } }
+.chart-area.is-arranging.is-resizing .chart-cell { transition: none; }
+.popout { animation: popout-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes popout-in { from { opacity: 0; transform: scale(0.985); } }

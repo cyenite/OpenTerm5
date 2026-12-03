@@ -21,8 +21,8 @@ function socket(isChallenged = false, maxPayload = 64) {
 }
 
 test('the user agent reads as Chrome without the Electron or app tokens', () => {
-  const agent = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) OpenTerm5/0.1.0 Chrome/152.0.7977.130 Electron/44.4.5 Safari/537.36';
-  assert.equal(chromeUserAgent(agent, 'OpenTerm5'), 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.130 Safari/537.36');
+  const agent = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) OpenTerm/0.1.0 Chrome/152.0.7977.130 Electron/44.4.5 Safari/537.36';
+  assert.equal(chromeUserAgent(agent, 'OpenTerm'), 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.130 Safari/537.36');
 });
 
 test('relayed frames arrive as binary buffers and sends go out once open', async () => {

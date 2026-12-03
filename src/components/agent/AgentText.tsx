@@ -38,8 +38,8 @@ export function AgentText({ text }: AgentTextProps) {
           );
         }
         if (block.kind === 'list') {
-          const List = block.isOrdered ? 'ol' : 'ul';
-          return <List key={index}>{block.items.map((item, itemIndex) => <li key={itemIndex}><InlineText text={item} /></li>)}</List>;
+          const items = block.items.map((item, itemIndex) => <li key={itemIndex}><InlineText text={item} /></li>);
+          return block.isOrdered ? <ol key={index} start={block.start}>{items}</ol> : <ul key={index}>{items}</ul>;
         }
         return block.kind === 'heading' ? <h4 key={index}><InlineText text={block.text} /></h4> : <p key={index}><InlineText text={block.text} /></p>;
       })}

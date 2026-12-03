@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+<script src="../../preview.js"></script>
+<title>Resize handle</title>
+<style>
+html,body{margin:0}
+body{background:var(--bg)}
+.demo{box-sizing:border-box;position:relative;height:260px;overflow:hidden}
+.note{font-size:11.5px;color:var(--label2)}
+.chart{position:absolute;left:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center}
+.demo-panel{position:absolute;right:10px;top:10px;bottom:10px;border-radius:calc(var(--radius-panel) * var(--rs));padding:14px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+</style>
+</head>
+<body>
+<div class="a5 demo" id="root">
+<div class="chart" id="chart"><span class="note" id="read"></span></div>
+<div class="grip" id="grip" role="separator" aria-orientation="vertical" aria-label="Resize the example panel" aria-valuemin="220" aria-valuemax="520" aria-valuenow="320" tabindex="0" title="Drag to resize. Double-click to reset." style="top:30px;bottom:30px"></div>
+<aside class="glass demo-panel" id="panel" aria-label="Example panel">
+<span style="font-size:15px;font-weight:700;letter-spacing:-0.015em">AI Agent</span>
+<span class="note">Drag the left edge, double-click it to reset, or focus it and press the arrow keys.</span>
+<span class="think" style="margin:0">London took out the Asia low by 3.1 pips and closed back inside Z1. The reply reflows as the panel changes width; nothing scales.</span>
+</aside>
+</div>
+<script>
+var lim = [220, 320, 520], width = lim[1], held = null;
+var root = document.getElementById("root"), grip = document.getElementById("grip"), panel = document.getElementById("panel"), chart = document.getElementById("chart"), read = document.getElementById("read");
+function put(w, isDone) {
+  width = Math.round(Math.max(lim[0], Math.min(lim[2], w)));
+  panel.style.width = width + "px"; grip.style.right = width + 8 + "px"; chart.style.right = width + 20 + "px";
+  grip.setAttribute("aria-valuenow", width); read.textContent = "Chart · panel " + width + "px";
+  if (isDone) root.removeAttribute("data-sizing"); else root.setAttribute("data-sizing", "on");
+}
+grip.addEventListener("pointerdown", function (e) { held = { x: e.clientX, w: width }; grip.setPointerCapture(e.pointerId); e.preventDefault(); });
+grip.addEventListener("pointermove", function (e) { if (held) put(held.w - (e.clientX - held.x), false); });
+grip.addEventListener("pointerup", function () { held = null; put(width, true); });
+grip.addEventListener("pointercancel", function () { held = null; put(width, true); });
+grip.addEventListener("dblclick", function () { put(lim[1], true); });
+grip.addEventListener("keydown", function (e) { var step = e.key === "ArrowLeft" ? 16 : e.key === "ArrowRight" ? -16 : 0; if (!step) return; e.preventDefault(); put(width + step, true); });
+put(width, true);
+</script>
+</body>
+</html>

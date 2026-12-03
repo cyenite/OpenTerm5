@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+<script src="../../preview.js"></script>
+<title>Step list</title>
+<style>
+html,body{margin:0}
+body{background:var(--bg)}
+.demo{box-sizing:border-box;position:relative;min-height:200px;padding:16px;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.note{font-size:11.5px;color:var(--label2)}
+
+</style>
+</head>
+<body>
+<div class="a5 demo"><ul aria-label="What the agent did" style="list-style:none;margin:0;padding:0;width:440px">
+<li><button class="tap row step" aria-expanded="false"><span class="mark is-done"></span><span style="flex:1">Read the chart on M5 and H4</span><code style="color:var(--label2)">read_chart</code><svg class="ic" width="10" height="10" viewBox="0 0 16 16" aria-hidden="true" style="color: var(--label2); stroke-width: 2px"><path d="M4 6l4 4 4-4"></path></svg></button></li>
+<li><div style="display:flex;align-items:center;gap:4px"><button class="tap row step" aria-expanded="true"><span class="mark is-done"></span><span style="flex:1">Drew the Asia range as Z1</span><code style="color:var(--label2)">draw</code><svg class="ic" width="10" height="10" viewBox="0 0 16 16" aria-hidden="true" style="color: var(--label2); stroke-width: 2px"><path d="M4 6l4 4 4-4"></path></svg></button><button class="tap tbtn" style="height:24px;font-size:12px;color:var(--down-t)">Remove</button></div>
+<div style="margin:2px 0 6px 23px;font-size:12px"><div style="display:flex;gap:8px"><span style="width:84px;flex:none;color:var(--label2)">type</span><span>rectangle</span></div><div style="display:flex;gap:8px"><span style="width:84px;flex:none;color:var(--label2)">label</span><span>Z1</span></div><pre>1 drawing added, one undo step</pre></div></li>
+<li><button class="tap row step" aria-expanded="false"><span class="mark is-running"></span><span style="flex:1">Setting a watch for the sweep</span><code style="color:var(--label2)">watch_set</code><svg class="ic" width="10" height="10" viewBox="0 0 16 16" aria-hidden="true" style="color: var(--label2); stroke-width: 2px"><path d="M4 6l4 4 4-4"></path></svg></button></li>
+</ul></div>
+</body>
+</html>

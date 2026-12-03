@@ -3,7 +3,7 @@ import type { Readable, Writable } from 'node:stream';
 
 // The chart tools for agents that only start MCP servers as commands (stdio), such as
 // Antigravity: the agent runs this script with the app's own binary as Node, and it relays each
-// JSON-RPC line to OpenTerm5's local MCP server and writes the answer back. It stands alone,
+// JSON-RPC line to OpenTerm's local MCP server and writes the answer back. It stands alone,
 // importing nothing from the app, because it is copied out of the app archive to run.
 
 export const bridgeUrlVariable = 'OPENTERM_MCP_URL';
@@ -40,12 +40,12 @@ export function runStdioBridge(bridge: StdioBridge): Promise<void> {
       const text = await response.text();
       if (response.status === 202 || !text) return;
       if (!response.ok && id !== null) {
-        write(failure(id, `OpenTerm5 refused the request (${response.status}). Is OpenTerm5 still open?`));
+        write(failure(id, `OpenTerm refused the request (${response.status}). Is OpenTerm still open?`));
         return;
       }
       write(text);
     } catch (error) {
-      if (id !== null) write(failure(id, `OpenTerm5 could not be reached: ${(error as Error).message}. Is OpenTerm5 still open?`));
+      if (id !== null) write(failure(id, `OpenTerm could not be reached: ${(error as Error).message}. Is OpenTerm still open?`));
     }
   };
   return new Promise((resolve) => {

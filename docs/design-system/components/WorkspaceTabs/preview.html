@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+<script src="../../preview.js"></script>
+<title>Workspace tabs</title>
+<style>
+html,body{margin:0}
+body{background:var(--bg)}
+.demo{box-sizing:border-box;position:relative;min-height:150px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.note{font-size:11.5px;color:var(--label2)}
+.bar{display:flex;align-items:center;gap:4px;height:44px;padding:0 8px;border-radius:calc(var(--radius-card) * var(--rs));white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="a5 demo">
+<div class="glass bar" role="tablist" aria-label="Workspaces">
+<div class="wtab is-on" data-tab style="width:176px"><button class="tap wmain" role="tab" aria-selected="true"><span style="width:8px;height:8px;flex:none;border-radius:4px;background:#0A84FF"></span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600">Euro top-down</span><svg class="ic" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" style="flex:none;stroke-width:1.2px;color:var(--label2)"><path d="M1.5 3h6.8v9h-6.8ZM9.3 3h4.2v4h-4.2ZM9.3 8h4.2v4h-4.2Z"></path></svg></button><button class="tap wx" aria-label="Options for Euro top-down" title="Workspace options"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" style="fill:currentColor"><circle cx="3" cy="8" r="1.4"></circle><circle cx="8" cy="8" r="1.4"></circle><circle cx="13" cy="8" r="1.4"></circle></svg></button><button class="tap wx" aria-label="Close Euro top-down" title="Close" style="margin-right:4px"><svg class="ic" width="11" height="11" viewBox="0 0 16 16" aria-hidden="true" style="stroke-width:2px"><path d="M4 4l8 8M12 4l-8 8"></path></svg></button></div><div class="wtab" data-tab style="width:176px"><button class="tap wmain" role="tab" aria-selected="false"><span style="width:8px;height:8px;flex:none;border-radius:4px;background:#30D158"></span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:500">Majors</span><svg class="ic" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" style="flex:none;stroke-width:1.2px;color:var(--label2)"><path d="M1.5 3h5.5v4h-5.5ZM8 3h5.5v4h-5.5ZM1.5 8h5.5v4h-5.5ZM8 8h5.5v4h-5.5Z"></path></svg></button><button class="tap wx" aria-label="Options for Majors" title="Workspace options"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" style="fill:currentColor"><circle cx="3" cy="8" r="1.4"></circle><circle cx="8" cy="8" r="1.4"></circle><circle cx="13" cy="8" r="1.4"></circle></svg></button><button class="tap wx" aria-label="Close Majors" title="Close" style="margin-right:4px"><svg class="ic" width="11" height="11" viewBox="0 0 16 16" aria-hidden="true" style="stroke-width:2px"><path d="M4 4l8 8M12 4l-8 8"></path></svg></button></div><div class="wtab" data-tab style="width:176px"><button class="tap wmain" role="tab" aria-selected="false"><span style="width:8px;height:8px;flex:none;border-radius:4px;background:#FF9F0A"></span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:500">Gold and indices</span><svg class="ic" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" style="flex:none;stroke-width:1.2px;color:var(--label2)"><path d="M1.5 3h5.5v9h-5.5ZM8 3h5.5v9h-5.5Z"></path></svg></button><button class="tap wx" aria-label="Options for Gold and indices" title="Workspace options"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" style="fill:currentColor"><circle cx="3" cy="8" r="1.4"></circle><circle cx="8" cy="8" r="1.4"></circle><circle cx="13" cy="8" r="1.4"></circle></svg></button><button class="tap wx" aria-label="Close Gold and indices" title="Close" style="margin-right:4px"><svg class="ic" width="11" height="11" viewBox="0 0 16 16" aria-hidden="true" style="stroke-width:2px"><path d="M4 4l8 8M12 4l-8 8"></path></svg></button></div>
+<button class="tap tbtn" aria-label="New workspace" title="New workspace" style="width:30px;height:30px;padding:0"><svg class="ic" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"></path></svg></button>
+<button class="tap tbtn" aria-label="All workspaces" title="All workspaces" style="width:30px;height:30px;padding:0"><svg class="ic" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"></rect><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"></rect><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"></rect><rect x="9" y="9" width="4.5" height="4.5" rx="1"></rect></svg></button>
+<span style="flex:1"></span><span class="note">3 charts · 5 drawings · saved as you go</span>
+</div>
+<div style="display:flex;align-items:center;gap:14px">
+<div class="glass-s bar" style="height:40px"><div class="wtab is-drag" data-tab style="width:176px"><button class="tap wmain" role="tab" aria-selected="false"><span style="width:8px;height:8px;flex:none;border-radius:4px;background:#BF5AF2"></span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:500">Being dragged</span><svg class="ic" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" style="flex:none;stroke-width:1.2px;color:var(--label2)"><path d="M1.5 3h12v9h-12Z"></path></svg></button><button class="tap wx" aria-label="Options for Being dragged" title="Workspace options"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" style="fill:currentColor"><circle cx="3" cy="8" r="1.4"></circle><circle cx="8" cy="8" r="1.4"></circle><circle cx="13" cy="8" r="1.4"></circle></svg></button><button class="tap wx" aria-label="Close Being dragged" title="Close" style="margin-right:4px"><svg class="ic" width="11" height="11" viewBox="0 0 16 16" aria-hidden="true" style="stroke-width:2px"><path d="M4 4l8 8M12 4l-8 8"></path></svg></button></div><div class="wtab is-on" style="width:176px"><span style="flex:1;min-width:0;padding:0 6px 0 8px"><input class="rn" value="Being renamed" aria-label="Workspace name" spellcheck="false"></span></div></div>
+<span class="note">Click a tab above to bring it to the front. Hover one to see its options and close buttons.</span>
+</div>
+</div>
+<script>
+document.querySelectorAll("[role=tablist] [data-tab]").forEach(function (t) {
+  t.querySelector(".wmain").addEventListener("click", function () {
+    document.querySelectorAll("[role=tablist] [data-tab]").forEach(function (o) { var isOn = o === t; o.classList.toggle("is-on", isOn); o.querySelector(".wmain").setAttribute("aria-selected", isOn); o.querySelector(".wmain span:nth-child(2)").style.fontWeight = isOn ? 600 : 500; });
+  });
+});
+</script>
+</body>
+</html>

@@ -1,10 +1,12 @@
+import { feedSymbol, isBrokerSymbol } from '../../../shared/feeds';
+
 // Study types of imported Pine scripts: the prefix and the script's local id.
 export const pineStudyPrefix = 'pine-';
 
 export const pineStudyType = (id: string) => `${pineStudyPrefix}${id}`;
 
 // What a Pine script says about itself before it runs: its Pine version, its licence and author
-// (from the comment header TradingView's editor writes), and why OpenTerm5 cannot run it, if so.
+// (from the comment header TradingView's editor writes), and why OpenTerm cannot run it, if so.
 
 export interface PineHeader {
   version: number | null;
@@ -72,21 +74,30 @@ function declarationOf(source: string): 'indicator' | 'strategy' | 'library' | n
 export function pineSourceProblem(source: string): string | null {
   if (!source.trim()) return 'The script is empty.';
   // PineTS's own JavaScript dialect runs as JavaScript, outside Pine's sandbox.
-  if (/^\s*\/\/\s*@PineTS\b/m.test(source)) return 'This is PineTS JavaScript, not Pine Script. OpenTerm5 runs Pine Script only.';
+  if (/^\s*\/\/\s*@PineTS\b/m.test(source)) return 'This is PineTS JavaScript, not Pine Script. OpenTerm runs Pine Script only.';
   const { version } = readPineHeader(source);
-  if (version === null) return 'The script has no //@version line. OpenTerm5 runs Pine Script v5 and v6.';
-  if (version < 5) return `The script is written for Pine Script v${version}. OpenTerm5 runs v5 and v6; TradingView's editor can convert it.`;
+  if (version === null) return 'The script has no //@version line. OpenTerm runs Pine Script v5 and v6.';
+  if (version < 5) return `The script is written for Pine Script v${version}. OpenTerm runs v5 and v6; TradingView's editor can convert it.`;
   const declaration = declarationOf(source);
-  if (declaration === 'strategy') return 'This is a strategy. OpenTerm5 runs indicators only.';
+  if (declaration === 'strategy') return 'This is a strategy. OpenTerm runs indicators only.';
   if (declaration === 'library') return 'This is a library, which other scripts import; it does not draw anything on its own.';
   if (declaration === null) return 'The script does not declare an indicator.';
   const library = /^\s*import\s+([\w-]+\/[\w-]+\/\d+)/m.exec(source)?.[1];
-  if (library) return `The script imports the TradingView library ${library}, which OpenTerm5 cannot load.`;
+  if (library) return `The script imports the TradingView library ${library}, which OpenTerm cannot load.`;
   return null;
 }
 
 // Pine names a day 'D' or '1D' and seconds with 'S'; Meridian always counts ('1D') and writes
 // seconds as '5s'. Minutes are plain numbers in both.
+// The symbol a script's ticker id asks the host for. An exchange prefix (OANDA:EURUSD) is dropped
+// for the broker, but a data feed's prefix names the feed (HYPERLIQUID:BTC) and has to stay, or the
+// market is looked up at the broker. PineTS may also hand over the chart's market by its bare name
+// (BTC), which maps back to the chart's symbol.
+export function pineSymbolOf(tickerId: string, chartSymbol: string): string {
+  if (tickerId === chartSymbol || tickerId === feedSymbol(chartSymbol)) return chartSymbol;
+  return isBrokerSymbol(tickerId) ? tickerId.replace(/^[^:]*:/, '') : tickerId;
+}
+
 export function chartTimeframeOf(timeframe: string): string {
   const match = /^(\d*)([SDWM]?)$/i.exec(timeframe.trim());
   if (!match || !match[2]) return timeframe.trim();

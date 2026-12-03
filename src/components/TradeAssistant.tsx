@@ -3,7 +3,6 @@ import { plannerRiskModes, type BulkKind, type RiskOrderOutcome, type RiskOrderR
 import { orderType, type Position } from '../../shared/protocol';
 import { distanceUnits } from '../../shared/risk';
 import { defaultSymbol } from '../lib/broker-symbols';
-import { togglePanel } from '../lib/commands';
 import { formatMoney, formatPrice, formatVolume } from '../lib/format';
 import { replayTradingHint, useIsReplayingChart } from '../lib/replay-session';
 import { canTradeSymbol, dataOnlyHint } from '../../shared/feeds';
@@ -16,6 +15,8 @@ import { useStore } from '../lib/store';
 import { assistantEntry, assistantPlan, assistantPreferences, assistantRequest, assistantTabs, chartSides, closeScopes, entryKinds, partialVolume, type AssistantPlan, type AssistantPreferences } from '../lib/trade-assistant';
 import { activeChart, workspace } from '../lib/workspace';
 import { Panel } from './Panel';
+import { confirmAction } from '../lib/confirm';
+import { confirmBulk } from '../lib/trade-confirm';
 import { SymbolName } from './SymbolName';
 import { NumberField, Segmented, SelectField, Switch, TextField } from './ui/Controls';
 
@@ -201,7 +202,7 @@ function TradeSection({ symbol, venue, canTrade, onOutcome }: SectionProps) {
 
   return (
     <div className="assistant-section">
-      <div className="assistant-grid">
+      <div className="fgroup assistant-fields">
         <SelectField label="Risk" value={risk.mode} options={plannerRiskModes} onChange={(value) => setRiskPreferences({ mode: value })} />
         <NumberField label="Amount" value={risk.value} step={risk.mode === 'money' ? 10 : 0.1} suffix={risk.mode === 'money' ? currency : mode.unit} onChange={(value) => setRiskPreferences({ value })} />
         <SelectField label="Stop in" value={preferences.unit} options={distanceUnits} onChange={(unit) => setPreferences({ unit })} />
@@ -210,7 +211,7 @@ function TradeSection({ symbol, venue, canTrade, onOutcome }: SectionProps) {
         <TextField label="Comment" value={preferences.comment} placeholder="None" onChange={(comment) => setPreferences({ comment })} />
       </div>
       <Segmented label="Entry" value={preferences.entry} options={entryKinds} onChange={(entry) => setPreferences({ entry })} />
-      {isPending && <NumberField label="Entry price" value={price} step={10 ** -digits} hint="Buy and sell take the limit or stop side that suits this price." onChange={setPrice} />}
+      {isPending && <div className="fgroup assistant-fields"><NumberField label="Entry price" value={price} step={10 ** -digits} hint="Buy and sell take the limit or stop side that suits this price." onChange={setPrice} /></div>}
       <div className="assistant-lines">
         <span>Lines on chart</span>
         <Segmented label="Lines on chart" value={preferences.chartSide} options={chartSides} onChange={(chartSide) => setPreferences({ chartSide })} />
@@ -220,7 +221,7 @@ function TradeSection({ symbol, venue, canTrade, onOutcome }: SectionProps) {
         <SideButton side="sell" price={tick?.bid} digits={digits} preview={sell.preview} problem={sell.problem} isBusy={busySide === 'sell'} isDisabled={!canTrade || !!busySide} onPlace={() => void place('sell')} />
         <SideButton side="buy" price={tick?.ask} digits={digits} preview={buy.preview} problem={buy.problem} isBusy={busySide === 'buy'} isDisabled={!canTrade || !!busySide} onPlace={() => void place('buy')} />
       </div>
-      <button type="button" className="assistant-plan" disabled={!canTrade} title="Place the entry, stop and target by dragging lines on the chart" onClick={() => workspace.set({ tool: 'riskOrder' })}>
+      <button type="button" className="plain tap assistant-plan" disabled={!canTrade} title="Place the entry, stop and target by dragging lines on the chart" onClick={() => workspace.set({ tool: 'riskOrder' })}>
         Plan on chart…
       </button>
     </div>
@@ -246,7 +247,10 @@ function CloseSection({ symbol, venue, canTrade, onOutcome }: SectionProps) {
   const where = scope ?? 'every symbol';
 
   const run = async (action: (typeof closeActions)[number]) => {
-    if (action.isConfirmed && !window.confirm(`${action.label} on ${where}?`)) return;
+    const asked = action.kind === 'closeAll' || action.kind === 'closeLosing' || action.kind === 'deletePending' ? action.kind : null;
+    if (action.isConfirmed && !(asked
+      ? await confirmBulk(asked, positions, orders, venue.account?.currency ?? '', scope)
+      : await confirmAction({ title: `${action.label} on ${where}?`, body: 'This sends orders to the broker now.', keepLabel: 'Keep them', goLabel: action.label, isDanger: true }))) return;
     const label = `${action.label} ${where}`;
     setIsBusy(true);
     onOutcome({ text: `${label}…`, isGood: null });
@@ -285,20 +289,20 @@ function CloseSection({ symbol, venue, canTrade, onOutcome }: SectionProps) {
   return (
     <div className="assistant-section">
       <Segmented label="Scope" value={preferences.scope} options={closeScopes} onChange={(value) => setPreferences({ scope: value })} />
-      <p className="is-muted">{positions.length} position{positions.length === 1 ? '' : 's'} and {orders.length} pending order{orders.length === 1 ? '' : 's'} on {where}.</p>
+      <p className="assistant-note">{positions.length} position{positions.length === 1 ? '' : 's'} and {orders.length} pending order{orders.length === 1 ? '' : 's'} on {where}.</p>
       <div className="assistant-buttons">
         {closeActions.map((action) => (
-          <button key={action.kind} type="button" disabled={isDisabled || (action.kind === 'deletePending' ? !orders.length : !positions.length)} onClick={() => void run(action)}>
+          <button key={action.kind} type="button" className={`plain tap assistant-bulk${action.isConfirmed ? ' is-danger' : ''}`} disabled={isDisabled || (action.kind === 'deletePending' ? !orders.length : !positions.length)} onClick={() => void run(action)}>
             {action.label}
           </button>
         ))}
       </div>
-      <div className="assistant-part">
+      <div className="fgroup assistant-fields">
         <NumberField label="Close in parts" value={preferences.closePercent} step={5} min={1} max={100} suffix="%" hint="Of every position in scope, in volume steps." onChange={(closePercent) => setPreferences({ closePercent })} />
-        <button type="button" disabled={isDisabled || !positions.length || !(preferences.closePercent > 0)} onClick={() => void closePart()}>
-          Close {preferences.closePercent}%
-        </button>
       </div>
+      <button type="button" className="plain tap assistant-plan" disabled={isDisabled || !positions.length || !(preferences.closePercent > 0)} onClick={() => void closePart()}>
+        Close {preferences.closePercent}%
+      </button>
     </div>
   );
 }
@@ -313,12 +317,14 @@ function ManageSection({ venue }: ManageSectionProps) {
   const currency = venue.account?.currency ?? '';
   return (
     <div className="assistant-section">
-      <p className="is-muted">{venue.kind === 'backtest' ? 'Applies to trades placed from the Trade Assistant. The backtest manages them bar by bar, as OpenTerm5 does live.' : 'Applies to trades placed from the Trade Assistant. OpenTerm5 manages them while it runs.'}</p>
-      <Switch label="Break-even after first target" hint="With several targets, later parts move their stop to entry when the first fills." isOn={preferences.isBreakEvenAfterFirst} onChange={(isBreakEvenAfterFirst) => setPreferences({ isBreakEvenAfterFirst })} />
-      <NumberField label="Break-even at" value={preferences.breakEvenR} step={0.25} suffix="R" hint="Moves the stop to entry at this profit. 0 is off." onChange={(breakEvenR) => setPreferences({ breakEvenR })} />
-      <NumberField label="Trailing stop" value={preferences.trailing} step={10} suffix="pts" hint="Starts once in profit by the same distance. 0 is off." onChange={(trailing) => setPreferences({ trailing })} />
-      <Switch label="Hidden stops" hint="Stop and targets stay in OpenTerm5 and close at market; the broker sees none." isOn={preferences.isStealth} onChange={(isStealth) => setPreferences({ isStealth })} />
-      <NumberField label="Commission per lot" value={risk.commissionPerLot} step={0.5} suffix={currency} hint="Round turn, counted inside the risk. Shared with the chart planner." onChange={(commissionPerLot) => setRiskPreferences({ commissionPerLot })} />
+      <p className="assistant-note">{venue.kind === 'backtest' ? 'Applies to trades placed from the Trade Assistant. The backtest manages them bar by bar, as OpenTerm does live.' : 'Applies to trades placed from the Trade Assistant. OpenTerm manages them while it runs.'}</p>
+      <div className="fgroup assistant-fields">
+        <Switch label="Break-even after first target" hint="With several targets, later parts move their stop to entry when the first fills." isOn={preferences.isBreakEvenAfterFirst} onChange={(isBreakEvenAfterFirst) => setPreferences({ isBreakEvenAfterFirst })} />
+        <NumberField label="Break-even at" value={preferences.breakEvenR} step={0.25} suffix="R" hint="Moves the stop to entry at this profit. 0 is off." onChange={(breakEvenR) => setPreferences({ breakEvenR })} />
+        <NumberField label="Trailing stop" value={preferences.trailing} step={10} suffix="pts" hint="Starts once in profit by the same distance. 0 is off." onChange={(trailing) => setPreferences({ trailing })} />
+        <Switch label="Hidden stops" hint="Stop and targets stay in OpenTerm and close at market; the broker sees none." isOn={preferences.isStealth} onChange={(isStealth) => setPreferences({ isStealth })} />
+        <NumberField label="Commission per lot" value={risk.commissionPerLot} step={0.5} suffix={currency} hint="Round turn, counted inside the risk. Shared with the chart planner." onChange={(commissionPerLot) => setRiskPreferences({ commissionPerLot })} />
+      </div>
     </div>
   );
 }
@@ -335,25 +341,21 @@ export function TradeAssistant() {
   const canTrade = venue.canTrade && !isDataOnly && (!isReplaying || isBacktesting);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   return (
-    <Panel title="Trade Assistant" dock="tradeAssistant" onClose={() => togglePanel('isTradeAssistantShown')}>
+    <Panel title="Trade Assistant">
       <div className="trade-assistant">
-        <div className="panel-tabs is-top">
-          {assistantTabs.map((candidate) => (
-            <button key={candidate.key} className={tab === candidate.key ? 'is-active' : ''} onClick={() => setPreferences({ tab: candidate.key })}>
-              {candidate.label}
-            </button>
-          ))}
+        <div className="assistant-tabs">
+          <Segmented label="Trade Assistant" value={tab} options={assistantTabs} onChange={(next) => setPreferences({ tab: next })} />
         </div>
         <div className="scroll">
-          {isBacktesting && <p className="assistant-venue" role="status">{venue.label}</p>}
+          {isBacktesting && <p className="callout is-warn assistant-callout" role="status">{venue.label}</p>}
           <Summary symbol={symbol} venue={venue} />
-          {isDataOnly && <p className="assistant-outcome is-bad">{dataOnlyHint(symbol)}.</p>}
-          {!isDataOnly && isReplaying && !isBacktesting && <p className="assistant-outcome is-bad">{replayTradingHint}.</p>}
+          {isDataOnly && <p className="callout is-bad assistant-callout">{dataOnlyHint(symbol)}.</p>}
+          {!isDataOnly && isReplaying && !isBacktesting && <p className="callout is-bad assistant-callout">{replayTradingHint}.</p>}
           {tab === 'trade' && !isDataOnly && <TradeSection symbol={symbol} venue={venue} canTrade={canTrade} onOutcome={setOutcome} />}
           {tab === 'close' && !isDataOnly && <CloseSection symbol={symbol} venue={venue} canTrade={canTrade} onOutcome={setOutcome} />}
           {tab === 'manage' && <ManageSection venue={venue} />}
           {outcome && (
-            <p className={`assistant-outcome${outcome.isGood === true ? ' is-good' : outcome.isGood === false ? ' is-bad' : ''}`} role="status">
+            <p className={`callout assistant-callout ${outcome.isGood === true ? 'is-good' : outcome.isGood === false ? 'is-bad' : 'is-plain'}`} role="status">
               {outcome.text}
             </p>
           )}

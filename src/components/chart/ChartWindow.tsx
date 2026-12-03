@@ -17,8 +17,8 @@ import { log, requireSymbols, session, signingIn } from '../../lib/session';
 import { useStore } from '../../lib/store';
 import { drawingTemplateStore } from '../../lib/drawing-templates';
 import { drawingsForSymbol, setSymbolDrawings, symbolDrawings } from '../../lib/symbol-drawings';
-import { themeCssVariables } from '@meridian/charts/themes';
-import { chartTheme, themeStore } from '../../lib/theme';
+import { getTheme } from '@meridian/charts/themes';
+import { applySurface, chartTheme, clearSurface, themeStore } from '../../lib/theme';
 import { importedThemes } from '../../lib/custom-themes';
 import { focusChart, isSyncedDrawings, layoutDrawings, setLayoutDrawings, updateChart, workspace, type ChartConfig } from '../../lib/workspace';
 import { chartMenu, liteChartMenu } from '../../lib/chart-menu';
@@ -76,6 +76,8 @@ const sameSettings = (left: ChartSettings | undefined, right: ChartSettings | un
 
 export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProps) {
   const container = useRef<HTMLDivElement>(null);
+  const cell = useRef<HTMLDivElement>(null);
+  const look = useStore(workspace, (state) => state.look);
   const [instance, setInstance] = useState<MeridianChart | null>(null);
   const tool = useStore(workspace, (state) => state.tool);
   const appTheme = useStore(themeStore, (state) => state.theme);
@@ -99,6 +101,7 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
   const ask = isBroker ? brokerAsk : feedAsk;
   const digits = spec?.digits ?? listing?.digits ?? 5;
   const description = spec?.description ?? listing?.description;
+  const clockOffsetMs = useStore(session, (state) => (isBroker ? (state.account?.utcOffsetSeconds ?? 0) * 1000 : 0));
   const activeRef = useRef(isActive);
   activeRef.current = isActive;
   const liteRef = useRef(isLite);
@@ -304,10 +307,19 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
   useEffect(() => instance?.setTitle(chartTitle(chart, description)), [instance, chart, description]);
   useEffect(() => { if (!isBroker) void loadFeedSymbols(); }, [isBroker]);
   useEffect(() => instance?.setTheme(theme), [instance, theme]);
+  // Trading lines and panels over a chart with its own theme resolve every token to that theme.
+  useEffect(() => {
+    const element = cell.current;
+    const own = chart.theme ? getTheme(chart.theme) : undefined;
+    if (!element) return;
+    if (own) applySurface(element, own, look);
+    else clearSurface(element);
+  }, [chart.theme, look, imported]);
   useEffect(() => instance?.setPriceStyle(chart.type), [instance, chart.type]);
   useEffect(() => instance?.setGrid(chart.isGridShown), [instance, chart.isGridShown]);
   useEffect(() => instance?.setVolume(chart.isVolumeShown), [instance, chart.isVolumeShown]);
   useEffect(() => instance?.setDigits(digits), [instance, digits]);
+  useEffect(() => instance?.setClockOffset(clockOffsetMs), [instance, clockOffsetMs]);
   const alerts = useStore(priceAlerts, (state) => state.alerts.filter((alert) => alert.symbol === chart.symbol && alert.profileId === profileId && alert.isEnabled && alert.triggeredAt === null));
   useEffect(() => {
     const lines: MeridianPriceLine[] = alerts.map((alert) => ({ id: `alert-${alert.id}`, price: alert.price, color: theme.ui.warn, style: 'dashed', label: 'Alert' }));
@@ -364,8 +376,7 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
     <div
       className={`chart-window${isActive ? ' is-active' : ''}`}
       data-chart-id={chart.id}
-      // Trading lines and panels over a chart with its own theme take that theme's colours.
-      style={chart.theme ? themeCssVariables(theme) : undefined}
+      ref={cell}
       onMouseDown={() => focusChart(chart.id)}
     >
       <div className="chart-canvas" ref={container} data-tool={tool} />
@@ -380,7 +391,7 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
       {isBroker && signIn && <div className="chart-status"><SigningIn signIn={signIn} /></div>}
       {isBroker && !signIn && !isLinked && <div className="chart-status">Waiting for connection</div>}
       {!isBroker && isSecondsTimeframe(chart.timeframe) && <div className="chart-status">Hyperliquid charts start at one minute.</div>}
-      {isBroker && !signIn && isLinked && isCollectingTicks && <div className="chart-status">Building {chart.timeframe} bars from live quotes. Seconds charts start when OpenTerm5 receives the symbol's first quotes.</div>}
+      {isBroker && !signIn && isLinked && isCollectingTicks && <div className="chart-status">Building {chart.timeframe} bars from live quotes. Seconds charts start when OpenTerm receives the symbol's first quotes.</div>}
     </div>
   );
 }

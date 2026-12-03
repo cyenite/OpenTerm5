@@ -15,7 +15,7 @@ export function pkcePair(): { verifier: string; challenge: string } {
 }
 
 export function authorizeUrl(callbackUrl: string, challenge: string, state: string): string {
-  const query = new URLSearchParams({ callback_url: callbackUrl, code_challenge: challenge, code_challenge_method: 'S256', state, key_label: 'OpenTerm5' });
+  const query = new URLSearchParams({ callback_url: callbackUrl, code_challenge: challenge, code_challenge_method: 'S256', state, key_label: 'OpenTerm' });
   return `${authorizeBase}?${query}`;
 }
 
@@ -64,10 +64,10 @@ export async function signInWithOpenRouter(deps: SignInDeps): Promise<string> {
         }
         const code = url.searchParams.get('code');
         if (url.searchParams.get('state') !== state || !code) {
-          response.writeHead(400, { 'Content-Type': 'text/html' }).end(page('Sign-in failed', 'This link does not match the sign-in OpenTerm5 started. Start again from the AI Agent panel.'));
+          response.writeHead(400, { 'Content-Type': 'text/html' }).end(page('Sign-in failed', 'This link does not match the sign-in OpenTerm started. Start again from the AI Agent panel.'));
           return;
         }
-        response.writeHead(200, { 'Content-Type': 'text/html' }).end(page('Connected to OpenTerm5', 'You can close this tab and go back to OpenTerm5.'));
+        response.writeHead(200, { 'Content-Type': 'text/html' }).end(page('Connected to OpenTerm', 'You can close this tab and go back to OpenTerm.'));
         clearTimeout(timer);
         resolve(code);
       });

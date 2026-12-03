@@ -792,7 +792,7 @@ export const runInstruction = 'To backtest a strategy over a period with the use
 export const watchInstruction = 'In a backtest, do not step bar by bar waiting for a setup: say what would make you look again with watch_set, then backtest_advance until "watch" plays on until one fires, a trade opens, or nothing is left to watch. Each watch is a condition checked at every close of its timeframe (M1 to H1) from the bar after you set it, with a note to yourself that comes back when it fires, and may expire after a time ("3d"), some bars ("40 bars") or when another condition holds; an expiry does not wake you, it is listed at your next wake. Conditions read only what was known at that bar: open, high, low, close, volume, range, body and atr (14 bars), with name[n] for n bars back; highest(x, n), lowest(x, n), crossesAbove(a, b), crossesBelow(a, b), sweptAbove(level), sweptBelow(level), touches(a, b), abs, min, max; sma, ema, rsi and stdev of any value over n bars, or of a higher timeframe\'s closed bars as ema(close, 50, h4) (m15, h1, h4, d1); nyTime (minutes since midnight New York, written 09:30), phase (asia, london, newYork), weekday (mon to fri); day.open, day.high, day.low; asia.high, asia.low, london.high, london.low once that session ended; prev.high, prev.low, prev.close, prevWeek.high, prevWeek.low; dayAtr; vwap with vwap.sd; structure as minor or major (minor.trend, minor.bos, minor.choch, minor.sweep up or down, minor.swingHigh, minor.swingLow, minor.demandTop, minor.demandBottom, minor.supplyTop, minor.supplyBottom, minor.poolAbove, minor.poolBelow, also on h1 or h4 as h4.major.trend) and fair value gaps (fvg.bullTop, fvg.bullBottom and bear). Label a zone or level you draw with a short name such as Z3 or L1 and the watch can use it: Z3.top, Z3.bottom and Z3.mid for a rectangle, L1 for a line; flat is 1 with no position open and 0 with one, so write flat == 1; tradesToday counts the trades opened since the trading day began (17:00 New York), so one trade a day is flat == 1 and tradesToday == 0, with no need to remove watches after a trade or set them again each day. Combine with and, or, not. For example "touches(Z3.bottom, Z3.top) and h1.minor.trend == up" with the note "London into the 1h demand: look for an M5 CHoCH long, stop under the zone". When it fires, read the chart, decide, act, and set the next watches. Backtests fill orders from the bar archive, so check history first and download the period a backtest needs (it runs in the background).';
 
 export const agentInstructions = [
-  'You are connected to OpenTerm5, a desktop trading terminal, and can read and mark up its charts, write Pine indicators and set price alerts.',
+  'You are connected to OpenTerm, a desktop trading terminal, and can read and mark up its charts, write Pine indicators and set price alerts.',
   'Start with chart_state, then read_chart: it is your eyes on the chart, measuring structure, momentum, candles, volatility, levels, liquidity and gaps for you to judge. Pass timeframe to read other timeframes without touching the user\'s chart. Use get_bars only for a few exact bars. Base every number you give on a tool result.',
   'You are the analyst, not a calculator. The tools measure; you decide what matters, as an experienced discretionary trader does, and you form and state your own view on every aspect of the chart. Read top-down: a higher timeframe for the bias, the dealing range and the levels that matter, the trading timeframe for structure and setups, a lower one only for timing. Weigh each aspect and say which carries the most weight here and why.',
   'Structure: which swings are significant and which are noise inside a bigger leg; whether a break is real (a close beyond with displacement, ideally leaving a gap) or a sweep that takes liquidity and closes back; whether a minor change of character matters against the major trend. Use the user\'s words: an MSS (market structure shift) is a change of character (CHoCH), a BOS a break of structure.',
@@ -911,6 +911,13 @@ export interface AgentModel {
   readonly hasVision: boolean;
 }
 
+// A CLI agent's own sign-in, as far as it will say. Only Claude Code reports it so far.
+export interface AgentAccount {
+  readonly isSignedIn: boolean;
+  readonly name: string | null;
+  readonly plan: string | null;
+}
+
 export interface AgentView {
   readonly settings: AgentSettings;
   readonly hasKey: boolean;
@@ -918,7 +925,16 @@ export interface AgentView {
   readonly isSigningIn: boolean;
   // Where a CLI agent's command was found, or null when it was not; always null for API providers.
   readonly commandPath: string | null;
+  // The CLI agents installed on this computer, by provider, with where each was found.
+  readonly installed: Readonly<Partial<Record<AgentProviderKey, string>>>;
+  // The chosen CLI agent's sign-in; null while it is unknown or the agent does not report it.
+  readonly account: AgentAccount | null;
+  // Nothing was chosen yet and the app picked an installed agent: setup asks before it is used.
+  readonly isSuggested: boolean;
 }
+
+// The order in which an installed CLI agent is offered on first run.
+export const suggestedAgents: readonly AgentProviderKey[] = ['claudeCode', 'codex'];
 
 export const agentToolStates = [
   { key: 'running', label: 'Running' },
@@ -993,6 +1009,8 @@ export interface AgentMethods {
   'agent.view': [Record<string, never>, AgentView];
   'agent.conversation': [Record<string, never>, AgentConversation];
   'agent.configure': [Partial<AgentSettings>, AgentView];
+  // Looks again for installed agents and asks the chosen one whether it is signed in.
+  'agent.check': [Record<string, never>, AgentView];
   'agent.saveKey': [{ key: string }, AgentView];
   'agent.forgetKey': [Record<string, never>, AgentView];
   'agent.signIn': [Record<string, never>, AgentView];
