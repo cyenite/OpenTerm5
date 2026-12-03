@@ -4,7 +4,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { mock, test } from 'node:test';
-import type { UpdateState } from '../shared/updates';
+import { releasesUrl, type UpdateState } from '../shared/updates';
 import { checkIntervalMs, UpdateService, type Updater } from './updater';
 
 class FakeUpdater extends EventEmitter {
@@ -170,7 +170,7 @@ test('without installation support it links to the release page instead', async 
   await service.handle('updates.download', {});
   assert.equal(updater.downloads, 0);
   await service.handle('updates.openRelease', {});
-  assert.deepEqual(opened, ['https://github.com/cyenite/OpenTerm5/releases/tag/v0.6.0']);
+  assert.deepEqual(opened, ['https://github.com/cyenite/OpenTerm/releases/tag/v0.6.0']);
   assert.ok(journal.some((line) => line.includes('releases/tag/v0.6.0')));
   service.shutdown();
 });
@@ -194,4 +194,11 @@ test('a failed download returns to available so the user can retry', async () =>
   assert.equal(journal.at(-1), 'Update download failed: net::ERR_INTERNET_DISCONNECTED');
   assert.equal(updater.installs, 0);
   service.shutdown();
+});
+
+test('the packaged update feed names the repository the releases are published in', async () => {
+  const config = await fs.readFile(path.join(__dirname, '..', 'electron-builder.yml'), 'utf8');
+  const owner = /^publish:\n(?:  .*\n)*?  owner: (.+)$/m.exec(config)?.[1];
+  const repo = /^publish:\n(?:  .*\n)*?  repo: (.+)$/m.exec(config)?.[1];
+  assert.equal(`https://github.com/${owner}/${repo}/releases`, releasesUrl);
 });

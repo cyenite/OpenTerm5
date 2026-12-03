@@ -1,7 +1,7 @@
 {
   "name": "openterm5",
   "productName": "OpenTerm",
-  "version": "1.3.0",
+  "version": "2.0.0",
   "description": "Open-source desktop trading terminal for MetaTrader 5, cTrader, Bybit and Binance accounts, with pro charts, risk-based orders, a trade copier, prop firm guards, a webhook signal API, backtesting and an AI agent.",
   "keywords": [
     "trading",
@@ -13,13 +13,13 @@
     "trade-copier",
     "desktop"
   ],
-  "homepage": "https://github.com/cyenite/OpenTerm5#readme",
+  "homepage": "https://github.com/cyenite/OpenTerm#readme",
   "bugs": {
-    "url": "https://github.com/cyenite/OpenTerm5/issues"
+    "url": "https://github.com/cyenite/OpenTerm/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cyenite/OpenTerm5.git"
+    "url": "git+https://github.com/cyenite/OpenTerm.git"
   },
   "author": "The OpenTerm contributors",
   "license": "AGPL-3.0-only",

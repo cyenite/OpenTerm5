@@ -15,7 +15,7 @@ import { fetchModels, preferredModel, signInWithOpenRouter } from './agent-openr
 
 const MODELS_TTL_MS = 10 * 60_000;
 const HISTORY_LIMIT = 200;
-const attribution = { 'HTTP-Referer': 'https://github.com/cyenite/OpenTerm5', 'X-Title': 'OpenTerm' };
+const attribution = { 'HTTP-Referer': 'https://github.com/cyenite/OpenTerm', 'X-Title': 'OpenTerm' };
 
 interface Stored {
   readonly baseUrl: string;

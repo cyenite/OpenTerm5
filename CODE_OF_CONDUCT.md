@@ -48,7 +48,7 @@ officially represents the community in public spaces.
 ## Reporting
 
 Report unacceptable behaviour privately to the maintainers. Use GitHub's
-[private reporting](https://github.com/cyenite/OpenTerm5/security/advisories/new) form and start the
+[private reporting](https://github.com/cyenite/OpenTerm/security/advisories/new) form and start the
 title with "Conduct", or contact a maintainer directly through their GitHub profile. All reports are
 reviewed promptly and fairly. Maintainers will respect the privacy and security of the reporter.
 
