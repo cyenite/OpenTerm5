@@ -20,11 +20,12 @@
 </p>
 
 <p align="center">
+  <a href="https://cyenite.github.io/OpenTerm5/">Website</a> ·
   <a href="#a-quick-tour">Tour</a> ·
   <a href="#supported-brokers">Brokers</a> ·
   <a href="#everything-in-the-box">Features</a> ·
   <a href="#get-it-running">Install</a> ·
-  <a href="#documentation">Docs</a> ·
+  <a href="https://cyenite.github.io/OpenTerm5/docs/">Docs</a> ·
   <a href="#contributing">Contribute</a>
 </p>
 
@@ -545,6 +546,10 @@ The full list is in [Keyboard shortcuts](docs/user-guide/keyboard-shortcuts.md).
 
 ## Documentation
 
+The guides are published, with search, at
+**[cyenite.github.io/OpenTerm5/docs](https://cyenite.github.io/OpenTerm5/docs/)**. The same pages are in
+this repository:
+
 | Guide | Contents |
 |---|---|
 | [Getting started](docs/getting-started.md) | Install, build, log in and find your way around |
@@ -562,7 +567,7 @@ The full list is in [Keyboard shortcuts](docs/user-guide/keyboard-shortcuts.md).
 | [Roadmap](docs/roadmap.md) | Known gaps and planned work |
 | [Design system](docs/design-system/README.md) | The visual language: tokens, components and the rules for layout, charts, orders and the agent |
 
-The guides and the full feature list are also published as a site: [cyenite.github.io/OpenTerm5](https://cyenite.github.io/OpenTerm5/).
+The full feature list is on the site too: [cyenite.github.io/OpenTerm5/features.html](https://cyenite.github.io/OpenTerm5/features.html).
 
 ## How it works
 
