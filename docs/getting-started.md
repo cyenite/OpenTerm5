@@ -23,7 +23,7 @@ Download the installer for your platform from the
 
 | Platform | File | How to install |
 |---|---|---|
-| Windows | `OpenTerm.Setup.<version>.exe` | Run the installer |
+| Windows | `OpenTerm-Setup-<version>.exe` | Run the installer |
 | macOS (Apple Silicon) | `OpenTerm-<version>-arm64.dmg` | Open the disk image and drag OpenTerm to Applications. On an Intel Mac, build from source for now |
 | Linux | `OpenTerm-<version>.AppImage` | `chmod +x` the file and run it |
 | Debian, Ubuntu | `openterm5_<version>_amd64.deb` | `sudo apt install ./openterm5_<version>_amd64.deb` |
