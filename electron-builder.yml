@@ -40,3 +40,8 @@ mac:
   hardenedRuntime: false
 win:
   target: [nsis]
+nsis:
+  # The default name has spaces ("OpenTerm Setup 2.0.0.exe"). The release job uploads files as
+  # they are, GitHub turns the spaces into dots, and latest.yml then names an installer that is not
+  # there, so Windows copies find the update and cannot download it. Hyphens survive the upload.
+  artifactName: ${productName}-Setup-${version}.${ext}
