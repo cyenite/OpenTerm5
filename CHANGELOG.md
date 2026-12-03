@@ -14,9 +14,26 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   installers, messages and the documentation. Nothing you saved moves: the settings folder is still
   named `OpenTerm5`, saved passwords and keys still open, sync files keep the `.ot5sync` extension, and
   links that start with `openterm5://` still work.
+- **A new interface.** One window with panels that float over the chart and three ways to work:
+  Trade, Analysis and Backtest. The trading panel, order ticket, accounts and sign-in, settings,
+  Trade Copier, Signals, Automation and Journal pages, the search (<kbd>Ctrl</kbd>+<kbd>K</kbd>) and
+  every dialog are redrawn. Nothing was removed; some things moved, and the walkthrough shows where.
+- **No title bar on Linux and Windows.** The app draws its own minimise, maximise and close at the
+  top right, and the top of the app moves the window. macOS keeps its own buttons.
+- **Charts move more smoothly.** A released drag glides and slows down, the wheel zooms with a short
+  ease, a split layout glides into place, and a zoom and Latest pill sits at the lower right of each
+  chart. Latest appears when the newest bar is out of view.
 
 ### Added
 
+- **A welcome and a walkthrough for new users.** Seven short steps on the real controls, about a
+  minute. Replay it from Settings, About or the search.
+- **25 more themes** in Settings, Appearance (42 in all), on Featured, Dark and Light shelves with a
+  search field.
+- **The AI agent connects in one press.** An installed Claude Code or Codex is found, Claude Code's
+  sign-in is shown, and nothing is used until you confirm it.
+- **The bar archive keeps years of intraday bars from a cTrader account** (the MT5 web feed stops at
+  about 100,000 bars).
 - **The AI agent can trade an approved strategy live on a demo account.** On the setup card, Trade on
   demo sets the run's limits (risk per trade, trades a day, open at once, daily loss) and starts the
   same watches a backtest uses on live bars; the agent is woken when one fires and trades the demo
@@ -40,11 +57,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The AI agent reads this week's economic calendar.** It lists the releases for the chart's
   currencies with their forecast and previous figures, on the chart's clock, and can mark them on
   the chart. The calendar is fetched only when you ask, at most once an hour.
-- **cTrader accounts.** Sign in to cTrader demo or live accounts with your own Open API
-  application (from openapi.ctrader.com) through cTrader ID: charts with live quotes and bars,
-  Market Watch, market and pending orders with stop loss and take profit, closing, history, and
-  the bar archive, which can now keep years of intraday bars from a cTrader account (the MT5 web
-  feed stops at about 100,000 bars). The sign-in stays on your computer and can be saved securely.
 - **AI Agent panel.** Ask an AI model about the chart beside it (<kbd>Ctrl</kbd>+<kbd>I</kbd>, the
   AI Agent button at the end of the chart toolbar, or View > AI Agent). It reads the bars, finds
   support and resistance, swings and session ranges, adds indicators and draws its analysis on the
@@ -121,6 +133,54 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The window no longer slows down or freezes while prices move fast. Every price tick used to
+  re-save the whole workspace and re-check the menus, navigator and charts, so on a busy market the
+  window could fall behind the ticks, stop responding and keep using more memory.
+- Charts scroll much further back into history. Older bars used to stop loading after about 4,000
+  bars (two weeks of M5); each chart now loads back to 20,000 bars, page by page, on MetaTrader 5,
+  Bybit and Binance accounts, and the AI agent's reads and backtests reach as far.
+
+## [1.3.0] - 2026-12-02
+
+### Added
+
+- **cTrader accounts.** Sign in to cTrader demo or live accounts with your own Open API
+  application (from openapi.ctrader.com) through cTrader ID: charts with live quotes and bars,
+  Market Watch, market and pending orders with stop loss and take profit, closing and history.
+  The sign-in stays on your computer and can be saved securely.
+- **A scale settings button on every chart**, in the corner under the price scale as in
+  TradingView. It opens a small menu: auto and reset, invert, regular, percent, indexed and
+  logarithmic scales, and the last price, countdown and indicator labels.
+- Alt+H, Alt+J, Alt+V and Alt+C put a horizontal line, horizontal ray, vertical line or cross line
+  under the pointer at once, without a click. Away from the chart they pick the tool up as before.
+
+### Changed
+
+- Chart menus keep ticks and icons in one column, so a tick sits next to its label.
+- Double-clicking a line that has no text opens its settings, where the Coordinates tab takes an
+  exact price. A line or note that shows text still opens the text for editing.
+
+### Fixed
+
+- Candles keep their wicks when the price scale is inverted (Alt+I). Only the bodies were drawn
+  ([#76](https://github.com/cyenite/OpenTerm5/issues/76)).
+- The crosshair follows the pointer without trailing on charts with many indicators or drawings,
+  on live charts, and on linked charts that mirror it. It is drawn on a layer of its own, so
+  moving the pointer no longer redraws the whole chart
+  ([#76](https://github.com/cyenite/OpenTerm5/issues/76)).
+- The countdown to the bar's close shows on broker charts. It was measured against the broker
+  server's clock as if it were this computer's, so on most brokers it was hidden below H4 and
+  wrong above ([#77](https://github.com/cyenite/OpenTerm5/issues/77)).
+- The One-Click panel's volume is readable on a chart with a light theme (Ink, Daylight) in a dark
+  app, where it was white on white ([#77](https://github.com/cyenite/OpenTerm5/issues/77)).
+- Pine indicators run on Hyperliquid charts instead of failing with "BTC is not available on this
+  account", and `request.security()` there reads Hyperliquid's bars
+  ([#70](https://github.com/cyenite/OpenTerm5/issues/70)).
+- A chart no longer stops following its symbol, timeframe and indicators after a layout change or
+  maximizing while it was still loading ([#69](https://github.com/cyenite/OpenTerm5/issues/69)).
+- Pine indicators on live charts no longer keep every run's output in memory, which ended with
+  the window going blank after about half an hour
+  ([#68](https://github.com/cyenite/OpenTerm5/issues/68)).
 - On macOS the window controls no longer sit over the File menu when the interface is zoomed out,
   stay centred on the top bar at every zoom level, and have more room on macOS 26's larger controls.
 - The Trade/Analysis/Backtest switch and the account are always fully visible in the top bar. When
@@ -128,12 +188,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   workspace tabs scroll.
 - The chart crosshair no longer stops at the newest bar: it carries on into the space to the right,
   with the future time on its label, and linked charts follow it there.
-- The window no longer slows down or freezes while prices move fast. Every price tick used to
-  re-save the whole workspace and re-check the menus, navigator and charts, so on a busy market the
-  window could fall behind the ticks, stop responding and keep using more memory.
-- Charts scroll much further back into history. Older bars used to stop loading after about 4,000
-  bars (two weeks of M5); each chart now loads back to 20,000 bars, page by page, on MetaTrader 5,
-  Bybit and Binance accounts, and the AI agent's reads and backtests reach as far.
 
 ## [1.2.1] - 2026-11-23
 
@@ -774,7 +828,8 @@ First public release of OpenTerm5 (previously developed as Terminal5), under the
 - **Project files:** documentation under `docs/`, a contributing guide, code of conduct, security
   policy, issue and pull request templates, and CI on Linux, macOS and Windows.
 
-[Unreleased]: https://github.com/cyenite/OpenTerm5/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/cyenite/OpenTerm5/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/cyenite/OpenTerm5/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/cyenite/OpenTerm5/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/cyenite/OpenTerm5/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/cyenite/OpenTerm5/compare/v1.0.0...v1.1.0

@@ -1,7 +1,7 @@
 # Accounts and brokers
 
 OpenTerm works with MetaTrader 5 accounts at brokers that offer MT5 web trading. Most MT5 brokers do.
-It also signs in to [cTrader](#ctrader-accounts) accounts through the Open API, and to
+It also signs in to [cTrader](#ctrader-accounts) accounts through cTrader ID and the Open API, and to
 [Bybit](#bybit-accounts) and [Binance](#binance-accounts) accounts with an API key.
 [Connections](connections.md) compares what each one can do.
 
@@ -193,6 +193,9 @@ and allow trading to place orders.
 - Depth of Market, per-symbol leverage, trailing stops, guaranteed stops, Close By and journaling to
   Tradescribe are not built yet.
 - cTrader accounts use the forex workspaces and watchlists, with MetaTrader 5 accounts.
+- cTrader stamps bars in UTC, so chart times are UTC whatever your broker's MT5 server would show.
+- The account's own symbols are listed as cTrader names them, which can differ from the same
+  broker's MT5 names.
 
 ## Bybit accounts
 

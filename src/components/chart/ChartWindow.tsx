@@ -155,6 +155,10 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
       drawingTemplates: drawingTemplateStore,
     });
     let isApplying = true;
+    // A remount (layout change, maximizing) destroys this engine while its restore below may still
+    // be pending; a destroyed engine must never become `instance`, or the chart stops following its
+    // symbol, timeframe and indicators.
+    let isDisposed = false;
     const unregister = registerChart(current.id, meridian);
 
     // Chart → workspace: what the user changed inside the chart (study settings, the legend's
@@ -207,7 +211,6 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
     // Pine studies are only known once the script store has loaded. An engine torn down before its
     // bars came (React mounts twice in development) must not become the window's engine after its
     // successor did.
-    let isDisposed = false;
     void Promise.all([meridian.ready(), pineScriptsReady]).then(() => {
       if (isDisposed) return;
       // Saved studies are added afresh; the chart assigns their ids, written back below.
