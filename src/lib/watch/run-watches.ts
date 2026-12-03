@@ -75,7 +75,8 @@ function backtestVenue(): WatchVenue | null {
     isLive: false,
     symbol: item.symbol,
     timeframe: item.timeframe,
-    clock: () => venue()?.clock() ?? null,
+    // The replay's own clock. Asking `venue()` here would ask this very object again, without end.
+    clock: () => replay.get().session?.time ?? null,
     book: () => activeBacktest(backtest.get())?.book ?? null,
     chartIds: () => replay.get().session?.chartIds ?? [],
     rows: (seconds) => archiveRows(item.symbol, seconds),
