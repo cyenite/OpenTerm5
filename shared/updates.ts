@@ -1,4 +1,4 @@
-export const releasesUrl = 'https://github.com/cyenite/OpenTerm5/releases';
+export const releasesUrl = 'https://github.com/cyenite/OpenTerm/releases';
 
 export const updatePhases = [
   { key: 'idle', label: 'Not checked yet' },

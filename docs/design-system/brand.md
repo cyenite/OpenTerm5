@@ -65,4 +65,7 @@ These are identifiers that are stored on disk, registered with another service o
 | The link scheme `openterm5://` and the redirect path `/openterm5/ctrader` | They are registered with the services that call back into the app, and in people's own cTrader applications. |
 | Sync formats, the `.ot5sync` extension and the GitHub App `openterm5-sync`, shown by GitHub as "OpenTerm5 Sync" | Existing sync data and repositories use them, and the app asks people to check that GitHub's page shows that exact name. |
 | The MCP server name `openterm5` and its tool names | Agents and their allow lists refer to them. |
-| The repository address `github.com/cyenite/OpenTerm5` | Until the repository itself is renamed. |
+
+The repository was renamed to `github.com/cyenite/OpenTerm` on 2026-12-03. GitHub redirects the old
+address, `github.com/cyenite/OpenTerm5`, so installed copies that still ask it for updates keep
+finding them; the published site's old address does not redirect.

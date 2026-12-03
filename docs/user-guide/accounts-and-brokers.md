@@ -142,7 +142,7 @@ terminal on the same domain.
 ### Adding a broker to the directory
 
 If you find the address for a broker that OpenTerm does not detect, please open a
-[broker compatibility report](https://github.com/cyenite/OpenTerm5/issues/new?template=broker_report.yml)
+[broker compatibility report](https://github.com/cyenite/OpenTerm/issues/new?template=broker_report.yml)
 with the server name and address. Never include your login or password. Verified addresses are added
 to `electron/known-terminals.ts`, and `npm run verify:terminals` checks every entry again.
 

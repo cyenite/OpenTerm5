@@ -170,7 +170,7 @@ test('without installation support it links to the release page instead', async 
   await service.handle('updates.download', {});
   assert.equal(updater.downloads, 0);
   await service.handle('updates.openRelease', {});
-  assert.deepEqual(opened, ['https://github.com/cyenite/OpenTerm5/releases/tag/v0.6.0']);
+  assert.deepEqual(opened, ['https://github.com/cyenite/OpenTerm/releases/tag/v0.6.0']);
   assert.ok(journal.some((line) => line.includes('releases/tag/v0.6.0')));
   service.shutdown();
 });

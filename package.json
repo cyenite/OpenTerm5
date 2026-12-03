@@ -13,13 +13,13 @@
     "trade-copier",
     "desktop"
   ],
-  "homepage": "https://github.com/cyenite/OpenTerm5#readme",
+  "homepage": "https://github.com/cyenite/OpenTerm#readme",
   "bugs": {
-    "url": "https://github.com/cyenite/OpenTerm5/issues"
+    "url": "https://github.com/cyenite/OpenTerm/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cyenite/OpenTerm5.git"
+    "url": "git+https://github.com/cyenite/OpenTerm.git"
   },
   "author": "The OpenTerm contributors",
   "license": "AGPL-3.0-only",

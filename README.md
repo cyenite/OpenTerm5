@@ -12,20 +12,20 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/cyenite/OpenTerm5/actions/workflows/ci.yml"><img src="https://github.com/cyenite/OpenTerm5/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/cyenite/OpenTerm5/releases"><img src="https://img.shields.io/github/v/release/cyenite/OpenTerm5?label=download&color=0A84FF" alt="Latest release"></a>
+  <a href="https://github.com/cyenite/OpenTerm/actions/workflows/ci.yml"><img src="https://github.com/cyenite/OpenTerm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/cyenite/OpenTerm/releases"><img src="https://img.shields.io/github/v/release/cyenite/OpenTerm?label=download&color=0A84FF" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-0A84FF" alt="Platforms: Linux, macOS, Windows">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-30D158.svg" alt="License: AGPL-3.0"></a>
   <a href="https://buymeacoffee.com/cyenite"><img src="https://img.shields.io/badge/buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=000000" alt="Buy me a coffee"></a>
 </p>
 
 <p align="center">
-  <a href="https://cyenite.github.io/OpenTerm5/">Website</a> ·
+  <a href="https://cyenite.github.io/OpenTerm/">Website</a> ·
   <a href="#a-quick-tour">Tour</a> ·
   <a href="#supported-brokers">Brokers</a> ·
   <a href="#everything-in-the-box">Features</a> ·
   <a href="#get-it-running">Install</a> ·
-  <a href="https://cyenite.github.io/OpenTerm5/docs/">Docs</a> ·
+  <a href="https://cyenite.github.io/OpenTerm/docs/">Docs</a> ·
   <a href="#contributing">Contribute</a>
 </p>
 
@@ -512,7 +512,7 @@ services OpenTerm can connect to. OpenTerm is not affiliated with or endorsed by
 ## Get it running
 
 Grab an installer for Windows, macOS (Apple Silicon) or Linux (AppImage or `.deb`) from the
-[releases page](https://github.com/cyenite/OpenTerm5/releases). The
+[releases page](https://github.com/cyenite/OpenTerm/releases). The
 [Getting started guide](docs/getting-started.md) lists the files and what to do about first-launch
 warnings while builds aren't code-signed yet. Once installed, OpenTerm keeps itself up to date on
 Windows and Linux: new versions download in the background and install when you choose **Restart to
@@ -522,7 +522,7 @@ version is out.
 Prefer to build it yourself? You'll need [Node.js 22.12 or later](https://nodejs.org/):
 
 ```bash
-git clone https://github.com/cyenite/OpenTerm5.git
+git clone https://github.com/cyenite/OpenTerm.git
 cd OpenTerm5
 npm ci
 npm run dev
@@ -547,7 +547,7 @@ The full list is in [Keyboard shortcuts](docs/user-guide/keyboard-shortcuts.md).
 ## Documentation
 
 The guides are published, with search, at
-**[cyenite.github.io/OpenTerm5/docs](https://cyenite.github.io/OpenTerm5/docs/)**. The same pages are in
+**[cyenite.github.io/OpenTerm/docs](https://cyenite.github.io/OpenTerm/docs/)**. The same pages are in
 this repository:
 
 | Guide | Contents |
@@ -567,7 +567,7 @@ this repository:
 | [Roadmap](docs/roadmap.md) | Known gaps and planned work |
 | [Design system](docs/design-system/README.md) | The visual language: tokens, components and the rules for layout, charts, orders and the agent |
 
-The full feature list is on the site too: [cyenite.github.io/OpenTerm5/features.html](https://cyenite.github.io/OpenTerm5/features.html).
+The full feature list is on the site too: [cyenite.github.io/OpenTerm/features.html](https://cyenite.github.io/OpenTerm/features.html).
 
 ## How it works
 

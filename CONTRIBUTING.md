@@ -29,7 +29,7 @@ Requirements:
   (GNOME Keyring or KWallet).
 
 ```bash
-git clone https://github.com/cyenite/OpenTerm5.git
+git clone https://github.com/cyenite/OpenTerm.git
 cd OpenTerm5
 npm ci
 npm run dev

@@ -13,7 +13,7 @@ upgrade.
 **Do not open a public issue for a security problem.**
 
 Report it privately through GitHub:
-[**Report a vulnerability**](https://github.com/cyenite/OpenTerm5/security/advisories/new).
+[**Report a vulnerability**](https://github.com/cyenite/OpenTerm/security/advisories/new).
 
 Please include:
 

@@ -165,24 +165,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - Candles keep their wicks when the price scale is inverted (Alt+I). Only the bodies were drawn
-  ([#76](https://github.com/cyenite/OpenTerm5/issues/76)).
+  ([#76](https://github.com/cyenite/OpenTerm/issues/76)).
 - The crosshair follows the pointer without trailing on charts with many indicators or drawings,
   on live charts, and on linked charts that mirror it. It is drawn on a layer of its own, so
   moving the pointer no longer redraws the whole chart
-  ([#76](https://github.com/cyenite/OpenTerm5/issues/76)).
+  ([#76](https://github.com/cyenite/OpenTerm/issues/76)).
 - The countdown to the bar's close shows on broker charts. It was measured against the broker
   server's clock as if it were this computer's, so on most brokers it was hidden below H4 and
-  wrong above ([#77](https://github.com/cyenite/OpenTerm5/issues/77)).
+  wrong above ([#77](https://github.com/cyenite/OpenTerm/issues/77)).
 - The One-Click panel's volume is readable on a chart with a light theme (Ink, Daylight) in a dark
-  app, where it was white on white ([#77](https://github.com/cyenite/OpenTerm5/issues/77)).
+  app, where it was white on white ([#77](https://github.com/cyenite/OpenTerm/issues/77)).
 - Pine indicators run on Hyperliquid charts instead of failing with "BTC is not available on this
   account", and `request.security()` there reads Hyperliquid's bars
-  ([#70](https://github.com/cyenite/OpenTerm5/issues/70)).
+  ([#70](https://github.com/cyenite/OpenTerm/issues/70)).
 - A chart no longer stops following its symbol, timeframe and indicators after a layout change or
-  maximizing while it was still loading ([#69](https://github.com/cyenite/OpenTerm5/issues/69)).
+  maximizing while it was still loading ([#69](https://github.com/cyenite/OpenTerm/issues/69)).
 - Pine indicators on live charts no longer keep every run's output in memory, which ended with
   the window going blank after about half an hour
-  ([#68](https://github.com/cyenite/OpenTerm5/issues/68)).
+  ([#68](https://github.com/cyenite/OpenTerm/issues/68)).
 - On macOS the window controls no longer sit over the File menu when the interface is zoomed out,
   stay centred on the top bar at every zoom level, and have more room on macOS 26's larger controls.
 - The Trade/Analysis/Backtest switch and the account are always fully visible in the top bar. When
@@ -528,12 +528,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   bar under the charts, an update interval, speeds from 10x to 0.1x, and starts from a bar, a date,
   the first available bar or a random bar. Shift+Right steps and Shift+Down plays. Longer timeframes
   show their current bar forming from bars of the update interval.
-- Resizable, movable panels ([#22](https://github.com/cyenite/OpenTerm5/issues/22)). Drag the
+- Resizable, movable panels ([#22](https://github.com/cyenite/OpenTerm/issues/22)). Drag the
   edges of the side docks, the lines between stacked panels and the line above the Toolbox to resize
   them. Market Watch, the Data Window, the Navigator and the Trade Assistant move to either side of
   the charts by dragging their title bar, the arrow beside **×** or the title bar's menu. Sizes and
   sides are kept.
-- A Trade Assistant panel ([#23](https://github.com/cyenite/OpenTerm5/issues/23)), View > Trade
+- A Trade Assistant panel ([#23](https://github.com/cyenite/OpenTerm/issues/23)), View > Trade
   Assistant. It trades the active chart's symbol with risk-based sizing: risk, stop and R targets
   (several for taking profit in parts), a sell and buy preview side by side, and one-click Sell and
   Buy at market, limit or stop. Its Close tab closes all, profitable, losing, buy or sell positions,
@@ -830,23 +830,23 @@ First public release of OpenTerm5 (previously developed as Terminal5), under the
 - **Project files:** documentation under `docs/`, a contributing guide, code of conduct, security
   policy, issue and pull request templates, and CI on Linux, macOS and Windows.
 
-[Unreleased]: https://github.com/cyenite/OpenTerm5/compare/v2.0.0...HEAD
-[2.0.0]: https://github.com/cyenite/OpenTerm5/compare/v1.3.0...v2.0.0
-[1.3.0]: https://github.com/cyenite/OpenTerm5/compare/v1.2.1...v1.3.0
-[1.2.1]: https://github.com/cyenite/OpenTerm5/compare/v1.2.0...v1.2.1
-[1.2.0]: https://github.com/cyenite/OpenTerm5/compare/v1.1.0...v1.2.0
-[1.1.0]: https://github.com/cyenite/OpenTerm5/compare/v1.0.0...v1.1.0
-[1.0.0]: https://github.com/cyenite/OpenTerm5/compare/v0.11.0...v1.0.0
-[0.11.0]: https://github.com/cyenite/OpenTerm5/compare/v0.10.1...v0.11.0
-[0.10.1]: https://github.com/cyenite/OpenTerm5/compare/v0.10.0...v0.10.1
-[0.10.0]: https://github.com/cyenite/OpenTerm5/compare/v0.9.0...v0.10.0
-[0.9.0]: https://github.com/cyenite/OpenTerm5/compare/v0.8.0...v0.9.0
-[0.8.0]: https://github.com/cyenite/OpenTerm5/compare/v0.7.0...v0.8.0
-[0.7.0]: https://github.com/cyenite/OpenTerm5/compare/v0.6.0...v0.7.0
-[0.6.0]: https://github.com/cyenite/OpenTerm5/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/cyenite/OpenTerm5/compare/v0.4.0...v0.5.0
-[0.4.0]: https://github.com/cyenite/OpenTerm5/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/cyenite/OpenTerm5/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/cyenite/OpenTerm5/compare/v0.1.2...v0.2.0
-[0.1.2]: https://github.com/cyenite/OpenTerm5/compare/v0.1.1...v0.1.2
-[0.1.0]: https://github.com/cyenite/OpenTerm5/releases/tag/v0.1.0
+[Unreleased]: https://github.com/cyenite/OpenTerm/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/cyenite/OpenTerm/compare/v1.3.0...v2.0.0
+[1.3.0]: https://github.com/cyenite/OpenTerm/compare/v1.2.1...v1.3.0
+[1.2.1]: https://github.com/cyenite/OpenTerm/compare/v1.2.0...v1.2.1
+[1.2.0]: https://github.com/cyenite/OpenTerm/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/cyenite/OpenTerm/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/cyenite/OpenTerm/compare/v0.11.0...v1.0.0
+[0.11.0]: https://github.com/cyenite/OpenTerm/compare/v0.10.1...v0.11.0
+[0.10.1]: https://github.com/cyenite/OpenTerm/compare/v0.10.0...v0.10.1
+[0.10.0]: https://github.com/cyenite/OpenTerm/compare/v0.9.0...v0.10.0
+[0.9.0]: https://github.com/cyenite/OpenTerm/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/cyenite/OpenTerm/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/cyenite/OpenTerm/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/cyenite/OpenTerm/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/cyenite/OpenTerm/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/cyenite/OpenTerm/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/cyenite/OpenTerm/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/cyenite/OpenTerm/compare/v0.1.2...v0.2.0
+[0.1.2]: https://github.com/cyenite/OpenTerm/compare/v0.1.1...v0.1.2
+[0.1.0]: https://github.com/cyenite/OpenTerm/releases/tag/v0.1.0

@@ -19,7 +19,7 @@ Most desktop environments include one.
 ### From a release
 
 Download the installer for your platform from the
-[releases page](https://github.com/cyenite/OpenTerm5/releases):
+[releases page](https://github.com/cyenite/OpenTerm/releases):
 
 | Platform | File | How to install |
 |---|---|---|
@@ -57,7 +57,7 @@ automatic checks and downloads off.
 You need [Node.js](https://nodejs.org/) 22.12 or later and Git.
 
 ```bash
-git clone https://github.com/cyenite/OpenTerm5.git
+git clone https://github.com/cyenite/OpenTerm.git
 cd OpenTerm5
 npm ci
 npm run dev

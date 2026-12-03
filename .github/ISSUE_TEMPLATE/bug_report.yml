@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Thanks for taking the time to report a problem.
-        **Do not include passwords, live account numbers or webhook secrets.** Security issues belong in a [private report](https://github.com/cyenite/OpenTerm5/security/advisories/new), not here.
+        **Do not include passwords, live account numbers or webhook secrets.** Security issues belong in a [private report](https://github.com/cyenite/OpenTerm/security/advisories/new), not here.
   - type: textarea
     id: summary
     attributes:

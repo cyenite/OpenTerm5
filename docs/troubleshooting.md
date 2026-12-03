@@ -46,7 +46,7 @@ broker's MT5 web trading address under **Advanced**. See
 
 OpenTerm could not find a web trading address for the server. Ask your broker for its MT5 web terminal
 address (often labelled "WebTrader") and enter it under **Advanced**. Please also send us a
-[broker compatibility report](https://github.com/cyenite/OpenTerm5/issues/new?template=broker_report.yml)
+[broker compatibility report](https://github.com/cyenite/OpenTerm/issues/new?template=broker_report.yml)
 so other users get it automatically.
 
 ### Login fails with an authentication error
