@@ -33,6 +33,8 @@ export interface CliAgentConfig {
   readonly model: string;
   readonly argv: readonly string[];
   readonly instructions: string;
+  // Told the name an ACP agent gives itself when it starts, where it gives one.
+  readonly onName?: (name: string) => void;
 }
 
 export interface CliAgent {
@@ -496,6 +498,9 @@ export class AcpAgent implements CliAgent {
       }
     };
     const init = await timeout(this.request('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'openterm5', title: 'OpenTerm', version: '1' } }));
+    // agentInfo.name is an identifier (often a package name); only the title is meant for people.
+    const title = isObject(init) && isObject(init.agentInfo) && typeof init.agentInfo.title === 'string' ? init.agentInfo.title.trim() : '';
+    if (title) this.config.onName?.(title.slice(0, 60));
     const capabilities = isObject(init) && isObject(init.agentCapabilities) && isObject(init.agentCapabilities.mcpCapabilities) ? init.agentCapabilities.mcpCapabilities : {};
     const { mcp } = this.config;
     // Every ACP agent can start a stdio server; HTTP is optional (Antigravity offers none).

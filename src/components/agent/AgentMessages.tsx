@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { agentToolActivity, type AgentConversation, type AgentMessage, type AgentReply, type AgentToolUse } from '../../../shared/agent';
 import { agentDrawingsLeft, removeAgentDrawings, sendToAgent, setAgentDraft, strategyTemplate } from '../../lib/agent/agent';
 import { useStore } from '../../lib/store';
@@ -258,14 +258,61 @@ interface AgentMessagesProps {
   children?: ReactNode;
 }
 
-// The feed is a reversed column, so it stays on the newest message without a script and keeps the
-// reader's place once they scroll up.
+// Within this many pixels of the bottom the feed counts as at the bottom: zoomed layouts rarely
+// scroll to the exact pixel.
+const PIN_SLACK = 32;
+
+// Follows the newest content while the reader is at the bottom, however it grows (streamed text, a
+// step opening, a card), and keeps their place once they scroll up. A new `pinKey` (another
+// conversation, a message they sent) takes them back to the bottom.
+function useStickToBottom(feedRef: RefObject<HTMLDivElement | null>, listRef: RefObject<HTMLDivElement | null>, pinKey: string): void {
+  const isPinned = useRef(true);
+  useEffect(() => {
+    const feed = feedRef.current;
+    const list = listRef.current;
+    if (!feed || !list) return;
+    let lastTop = feed.scrollTop;
+    const stick = () => { if (isPinned.current) feed.scrollTop = feed.scrollHeight; };
+    // Only a move up lets go: a scroll event can arrive after more text has streamed in, and that
+    // growth must not read as the reader leaving the bottom.
+    const track = () => {
+      if (feed.scrollHeight - feed.scrollTop - feed.clientHeight <= PIN_SLACK) isPinned.current = true;
+      else if (feed.scrollTop < lastTop) isPinned.current = false;
+      lastTop = feed.scrollTop;
+    };
+    const observer = new ResizeObserver(stick);
+    observer.observe(list);
+    observer.observe(feed);
+    feed.addEventListener('scroll', track, { passive: true });
+    return () => {
+      observer.disconnect();
+      feed.removeEventListener('scroll', track);
+    };
+  }, [feedRef, listRef]);
+  useLayoutEffect(() => {
+    isPinned.current = true;
+    if (feedRef.current) feedRef.current.scrollTop = feedRef.current.scrollHeight;
+  }, [feedRef, pinKey]);
+}
+
+// The last message the person typed; a run's wakes do not count, so they never pull a reader down.
+function lastSentId(messages: readonly AgentMessage[]): string {
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (message.role === 'user' && message.kind !== 'wake') return message.id;
+  }
+  return '';
+}
+
 export function AgentMessages({ conversation, isConnected, children }: AgentMessagesProps) {
+  const feedRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const messages = conversation?.messages ?? [];
   const cards = useMemo(() => ({ setup: lastToSave(messages, 'run_setup'), strategy: lastToSave(messages, 'strategy_save') }), [messages]);
+  useStickToBottom(feedRef, listRef, `${conversation?.id ?? ''}|${lastSentId(messages)}`);
   return (
-    <div className="feed scroll agent-feed" aria-live="polite">
-      <div className="agent-feed-list">
+    <div ref={feedRef} className="feed scroll agent-feed" aria-live="polite">
+      <div ref={listRef} className="agent-feed-list">
         {messages.length ? messages.map((message) => <Message key={message.id} message={message} cards={cards} />) : <Empty isConnected={isConnected} />}
         {conversation && <RunReportCard conversationId={conversation.id} />}
         {children}

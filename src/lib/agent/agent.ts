@@ -1,5 +1,5 @@
 import type { AgentConversation, AgentHistoryEntry, AgentMethod, AgentMethods, AgentModel, AgentSettings, AgentView } from '../../../shared/agent';
-import { agentProvider } from '../../../shared/agent';
+import { agentName, agentProvider } from '../../../shared/agent';
 import { Store } from '../store';
 import { activeChart, updateChart, workspace } from '../workspace';
 
@@ -52,8 +52,9 @@ export function isAgentConnected(view: AgentView | null): boolean {
 // What the panel's bar calls the agent in use.
 export function agentLabel(view: AgentView): string {
   const provider = agentProvider(view.settings.provider);
-  if (provider.kind === 'cli') return view.settings.model ? `${provider.label} · ${view.settings.model}` : provider.label;
-  return view.settings.model || `${provider.label} · automatic`;
+  const name = agentName(provider.key, view.settings.command, view.reportedName);
+  if (provider.kind === 'cli') return view.settings.model ? `${name} · ${view.settings.model}` : name;
+  return view.settings.model || `${name} · automatic`;
 }
 
 export function startAgent(): void {

@@ -193,7 +193,7 @@ const acpScript = (options: { http: boolean }) => `
   readline.createInterface({ input: process.stdin }).on('line', (line) => {
     const message = JSON.parse(line);
     fs.appendFileSync(log, line + '\\n');
-    if (message.method === 'initialize') return reply(message.id, { protocolVersion: 1, agentCapabilities: { mcpCapabilities: { http: ${options.http} } } });
+    if (message.method === 'initialize') return reply(message.id, { protocolVersion: 1, agentInfo: { name: '@acme/fake-acp', title: 'Fake Agent', version: '1.0.0' }, agentCapabilities: { mcpCapabilities: { http: ${options.http} } } });
     if (message.method === 'session/new') return reply(message.id, { sessionId: 'acp-1' });
     if (message.method === 'session/prompt') {
       promptId = message.id;
@@ -215,11 +215,13 @@ const acpScript = (options: { http: boolean }) => `
 
 test('an ACP agent gets the MCP server, streams text, may only run OpenTerm tools, and keeps its session', { skip: isWindows }, async (t) => {
   const { config, runs } = await fakeCli(t, acpScript({ http: true }));
-  const agent = new AcpAgent(config);
+  const names: string[] = [];
+  const agent = new AcpAgent({ ...config, onName: (name) => names.push(name) });
   t.after(() => agent.dispose());
   let text = '';
   const usage = await agent.run('Levels?', new AbortController().signal, (delta) => { text += delta; });
   assert.equal(text, 'Hello there.\n\nDrawn.');
+  assert.deepEqual(names, ['Fake Agent'], 'named by its agentInfo title, not its package name');
   assert.deepEqual(usage, { inputTokens: 9, outputTokens: 3, cost: 0.03 });
   await agent.run('More?', new AbortController().signal, () => undefined);
   await new Promise((resolve) => setTimeout(resolve, 50));

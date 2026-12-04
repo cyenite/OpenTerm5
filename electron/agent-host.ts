@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import {
-  agentCliProtocol, agentProvider, agentProviders, agentTools, agentToolSetNames, isAgentProviderKey, isOfferedByDefault, suggestedAgents, type AgentToolSet,
+  agentCliProtocol, agentName, agentProvider, agentProviders, agentTools, agentToolSetNames, isAgentProviderKey, isOfferedByDefault, suggestedAgents, type AgentToolSet,
   type AgentAccount, type AgentCliProtocol, type AgentConversation, type AgentEvents, type AgentHistoryEntry, type AgentMethod, type AgentMethods, type AgentModel, type AgentProviderKey, type AgentSettings, type AgentToolCall, type AgentToolName, type AgentView,
 } from '../shared/agent';
 import type { PasswordCipher } from './account-registry';
@@ -108,6 +108,7 @@ export class AgentHost {
   private resolved: { command: string; path: string | null } | null = null;
   private installed: Partial<Record<AgentProviderKey, string>> = {};
   private account: { provider: AgentProviderKey; path: string; value: AgentAccount | null } | null = null;
+  private reported: { command: string; name: string } | null = null;
   // No settings were saved yet: the provider shown is the app's suggestion until the person acts.
   private isFresh = false;
   private isSuggested = false;
@@ -184,7 +185,22 @@ export class AgentHost {
       commandPath: this.resolved?.command === settings.command ? this.resolved.path : null,
       installed: this.installed,
       account: this.account?.provider === provider ? this.account.value : null,
+      reportedName: this.reportedName(),
       isSuggested: this.isSuggested,
+    };
+  }
+
+  private reportedName(): string | null {
+    const { provider, command } = this.settings();
+    return provider === 'acp' && this.reported?.command === command ? this.reported.name : null;
+  }
+
+  // An ACP agent names itself as it starts; the panel's bar takes the name from then on.
+  private nameReporter(command: string): (name: string) => void {
+    return (name) => {
+      if (this.reported?.command === command && this.reported.name === name) return;
+      this.reported = { command, name };
+      this.deps.send('view', this.view());
     };
   }
 
@@ -264,10 +280,10 @@ export class AgentHost {
 
   // The model names an API agent well enough; a CLI agent is named first, then its model.
   private agentLabel(): string {
-    const { provider, model } = this.settings();
-    const info = agentProvider(provider);
-    if (!model) return info.label;
-    return info.kind === 'cli' ? `${info.label} · ${model}` : model;
+    const { provider, model, command } = this.settings();
+    const name = agentName(provider, command, this.reportedName());
+    if (!model) return name;
+    return agentProvider(provider).kind === 'cli' ? `${name} · ${model}` : model;
   }
 
   // Saved after every turn, so a closed app loses at most the reply in progress.
@@ -424,7 +440,7 @@ export class AgentHost {
     const { command, model, provider } = this.settings();
     await this.resolveCommand();
     const resolved = this.resolved?.path;
-    if (!resolved) throw new Error(`"${splitCommand(command)[0] ?? command}" was not found. Install ${agentProvider(provider).label}, or enter the full path to it in the agent settings.`);
+    if (!resolved) throw new Error(`"${splitCommand(command)[0] ?? command}" was not found. Install ${agentName(provider, command)}, or enter the full path to it in the agent settings.`);
     const key = `${provider}|${command}|${model}|${set}`;
     if (this.cli?.key !== key) {
       this.cli?.agent.dispose();
@@ -437,6 +453,7 @@ export class AgentHost {
         model,
         argv: [resolved, ...splitCommand(command).slice(1)],
         instructions: set === 'demo' ? demoRunInstructions : set === 'run' ? runInstructions : panelInstructions,
+        onName: this.nameReporter(command),
       };
       this.cli = { key, agent: (this.deps.createCliAgent ?? createCliAgent)(protocol, config) };
     }
@@ -466,7 +483,7 @@ export class AgentHost {
     const { command, model, provider } = this.settings();
     await this.resolveCommand();
     const resolved = this.resolved?.path;
-    if (!resolved) throw new Error(`"${splitCommand(command)[0] ?? command}" was not found. Install ${agentProvider(provider).label}, or enter the full path to it in the agent settings.`);
+    if (!resolved) throw new Error(`"${splitCommand(command)[0] ?? command}" was not found. Install ${agentName(provider, command)}, or enter the full path to it in the agent settings.`);
     await fs.mkdir(this.deps.workDir, { recursive: true });
     const token = randomBytes(32).toString('base64url');
     const run = options.call ?? this.deps.callTool;
@@ -479,6 +496,7 @@ export class AgentHost {
       model,
       argv: [resolved, ...splitCommand(command).slice(1)],
       instructions: options.instructions,
+      onName: this.nameReporter(command),
     };
     const agent = (this.deps.createCliAgent ?? createCliAgent)(protocol, config);
     return { driver: { kind: 'cli', run: agent.run }, label, dispose: () => { agent.dispose(); void server.close(); } };
