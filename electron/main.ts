@@ -696,6 +696,7 @@ ipcMain.handle('terminal:request', async (_event, method: TerminalMethod, params
     if (method === 'feeds.bars') return { result: await hyperliquid.bars(params as TerminalMethods['feeds.bars'][0]) };
     if (method === 'feeds.subscribe') return { result: await hyperliquid.subscribe(params as TerminalMethods['feeds.subscribe'][0]) };
     if (method === 'feeds.unsubscribe') return { result: hyperliquid.unsubscribe(params as TerminalMethods['feeds.unsubscribe'][0]) };
+    if (method === 'feeds.watchQuotes') return { result: await hyperliquid.watchQuotes(params as TerminalMethods['feeds.watchQuotes'][0]) };
     if (method.startsWith('archive.')) return { result: await archive().handle(method, params) };
     if (method === 'order.send' && isChanging) throw new Error('Account connection is changing. Send the order again after login completes.');
     await settledConnection();

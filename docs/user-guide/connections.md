@@ -53,7 +53,11 @@ under their own category with a **Data only** tag.
   copier, the Signal API or automation for a Hyperliquid symbol are refused.
 - Indicators, drawings, layouts and chart sync work as on any other chart.
 - Hyperliquid keeps the latest 5,000 candles of each timeframe. Seconds timeframes are not available.
-- Market Watch, price alerts and backtests do not take Hyperliquid markets yet.
+- Market Watch lists Hyperliquid markets with live prices and today's change, signed in or not. Type
+  the market's name in its **+ click to add** row.
+- A new install opens on a Hyperliquid BTC chart and a watchlist with Hyperliquid BTC, ETH, SOL and
+  HYPE, so prices are live before you log in.
+- Price alerts and backtests do not take Hyperliquid markets yet.
 
 [More about Hyperliquid charts](trading.md#hyperliquid-charts).
 
