@@ -1,3 +1,4 @@
+import { isBrokerSymbol } from '../../shared/feeds';
 import { marketOf, type Market, type Platform, type SymbolSpec } from '../../shared/protocol';
 import { matchSymbol } from '../../shared/symbol-match';
 import { log, session, setWatchedSymbols } from './session';
@@ -60,13 +61,14 @@ const resolvers = new WeakMap<Record<string, SymbolSpec>, Resolve>();
 
 // Lists name symbols the way the broker they were added on does; each account resolves them to
 // its own decoration (EURUSD.m, mEURUSD) or another name for the instrument (GOLD for XAUUSD).
+// A data feed's market (HYPERLIQUID:BTC) is the same on every account and never a broker symbol.
 export function resolverFor(symbols: Record<string, SymbolSpec>): Resolve {
   let found = resolvers.get(symbols);
   if (found) return found;
   const names = Object.keys(symbols);
   const cache = new Map<string, string | null>();
   found = (name) => {
-    if (symbols[name]) return name;
+    if (symbols[name] || !isBrokerSymbol(name)) return name;
     if (!cache.has(name)) cache.set(name, names.length ? matchSymbol(name, names) : null);
     return cache.get(name) ?? null;
   };
@@ -90,7 +92,16 @@ export function rowsOf(list: Watchlist, symbols: Record<string, SymbolSpec>): Wa
 }
 
 export function watchedSpecs(list: Watchlist, symbols: Record<string, SymbolSpec>): SymbolSpec[] {
-  return cached(specCache, list, symbols, () => resolvedSymbols(list, resolverFor(symbols)).map((name) => symbols[name]));
+  return cached(specCache, list, symbols, () => resolvedSymbols(list, resolverFor(symbols)).flatMap((name) => symbols[name] ?? []));
+}
+
+const feedCache = new WeakMap<Watchlist, string[]>();
+
+// The list's data feed markets, in list order; the same list gives the same array.
+export function watchedFeedSymbols(list: Watchlist): string[] {
+  let found = feedCache.get(list);
+  if (!found) feedCache.set(list, found = [...new Set(list.entries.flatMap((entry) => (entry.kind === 'symbol' && !isBrokerSymbol(entry.name) ? [entry.name] : [])))]);
+  return found;
 }
 
 export function useActiveWatchlist(): Watchlist {
@@ -186,7 +197,7 @@ function sync(): void {
   const { symbols } = session.get();
   if (seen?.list === list && seen.symbols === symbols) return;
   seen = { list, symbols };
-  setWatchedSymbols(watchedSpecs(list, symbols).map((spec) => spec.name));
+  setWatchedSymbols([...watchedSpecs(list, symbols).map((spec) => spec.name), ...watchedFeedSymbols(list)]);
 }
 
 export function startWatchlists(): void {

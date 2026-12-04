@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { canTradeSymbol, dataOnlyHint, feedSymbol, isBrokerSymbol, type FeedSymbol } from '../../shared/feeds';
 import type { AccountSignIn, SymbolSpec } from '../../shared/protocol';
 import { newOrder, showSymbol, toggleDepth } from '../lib/commands';
+import { chartSymbols, feedSymbols, loadFeedSymbols } from '../lib/feed-symbols';
 import { formatClock, formatPrice } from '../lib/format';
-import { session, signingIn, signInName } from '../lib/session';
+import { session, signingIn, signInName, type Direction } from '../lib/session';
 import { useStore } from '../lib/store';
 import { openChart, openDialog, workspace } from '../lib/workspace';
 import type { WatchRow } from '../lib/watchlist-model';
 import {
   addToWatchlist, addWatchSection, deleteActiveWatchlist, duplicateActiveWatchlist, moveWatchEntry, newWatchlist, removeFromWatchlist,
   removeWatchSection, renameActiveWatchlist, renameWatchSection, rowsOf, selectWatchlist, sortActiveWatchlist, toggleWatchSection,
-  useActiveWatchlist, watchedSpecs, watchlists,
+  useActiveWatchlist, watchedFeedSymbols, watchedSpecs, watchlists,
 } from '../lib/watchlists';
 import type { MenuItem } from './MenuBar';
 import { openContextMenu, openMenuAt } from '../lib/context-menu';
@@ -22,6 +24,7 @@ import { Segments } from './ui/Segments';
 import { listChoices } from '../lib/list-options';
 import { watchStats } from '../lib/watch-stats';
 import { Glyph } from './ui/Glyph';
+import { SymbolName } from './SymbolName';
 
 const tabs = ['Symbols', 'Details'] as const;
 const entryType = 'text/x-openterm-watch-entry';
@@ -51,19 +54,34 @@ function Sparkline({ closes, isUp }: SparklineProps) {
   return <svg width="56" height="22" viewBox="0 0 56 22" role="img" aria-label={isUp ? 'Rising over the last day' : 'Falling over the last day'}><path className="spark" d={path} style={{ stroke: isUp ? 'var(--up)' : 'var(--down)' }} /></svg>;
 }
 
-interface QuoteRowProps extends DragProps {
-  spec: SymbolSpec;
+interface Quote {
+  readonly bid: number;
+  readonly ask: number;
+  readonly time: number;
+}
+
+interface RowProps extends DragProps {
   isSelected: boolean;
   onSelect: () => void;
   onMenu: (event: React.MouseEvent) => void;
 }
 
-function QuoteRow({ spec, isSelected, dropSide, onSelect, onMenu, onDragStart, onDragOver, onDrop, onDragEnd }: QuoteRowProps) {
-  const tick = useStore(session, (state) => state.ticks[spec.name]);
-  const direction = useStore(session, (state) => state.directions[spec.name] ?? 'flat');
-  const stat = useStore(watchStats, (state) => state.bySymbol[spec.name]);
+interface QuoteRowProps extends RowProps {
+  quote: Quote | undefined;
+  point: number;
+  title?: string;
+  digits: number;
+  symbol: string;
+  direction: Direction;
+  description: string;
+  restingSpread: number | null;
+  onOpen: () => void;
+}
+
+function QuoteRow({ quote: tick, point, title, digits, symbol, direction, description, restingSpread, isSelected, dropSide, onOpen, onSelect, onMenu, onDragStart, onDragOver, onDrop, onDragEnd }: QuoteRowProps) {
+  const stat = useStore(watchStats, (state) => state.bySymbol[symbol]);
   const shown = useStore(listChoices, (state) => state.watch);
-  const spread = tick ? Math.round((tick.ask - tick.bid) / spec.point) : spec.spread;
+  const spread = tick ? Math.round((tick.ask - tick.bid) / point) : restingSpread;
   const change = tick && stat?.open ? (tick.bid - stat.open) / stat.open * 100 : null;
   const isUp = (change ?? 0) >= 0;
   const high = stat && tick ? Math.max(stat.high, tick.bid) : 0;
@@ -76,15 +94,16 @@ function QuoteRow({ spec, isSelected, dropSide, onSelect, onMenu, onDragStart, o
   return (
     <button
       type="button"
-      data-key={spec.name}
+      data-key={symbol}
       className={`row tap quote-row${shown.spark ? ' has-spark' : ''}${shown.compact ? ' is-compact' : ''}${isSelected ? ' is-sel' : ''}${dropClass(dropSide)}`}
       aria-pressed={isSelected}
+      title={title}
       onMouseDown={onSelect}
-      onDoubleClick={() => workspace.get().isAnalysisMode ? showSymbol(spec.name) : newOrder(spec.name)}
+      onDoubleClick={onOpen}
       onContextMenu={onMenu}
       draggable
       onDragStart={(event) => {
-        event.dataTransfer.setData('text/x-openterm-symbol', spec.name);
+        event.dataTransfer.setData('text/x-openterm-symbol', symbol);
         onDragStart(event);
       }}
       onDragOver={onDragOver}
@@ -92,23 +111,72 @@ function QuoteRow({ spec, isSelected, dropSide, onSelect, onMenu, onDragStart, o
       onDragEnd={onDragEnd}
     >
       <span className="quote-id">
-        <span className="quote-symbol">{spec.name}</span>
-        {shown.name && spec.description && <span className="quote-desc">{spec.description}</span>}
+        <span className="quote-symbol">{isBrokerSymbol(symbol) ? symbol : shown.compact ? feedSymbol(symbol) : <SymbolName symbol={symbol} />}</span>
+        {shown.name && description && <span className="quote-desc">{description}</span>}
       </span>
       {shown.spark && (hasSpark ? <Sparkline closes={stat.closes} isUp={isUp} /> : <span />)}
       <span className="quote-figures">
-        <span key={tick?.time ?? 0} className={`quote-price ${flash}`}>{tick ? formatPrice(tick.bid, spec.digits) : '-'}</span>
+        <span key={tick?.time ?? 0} className={`quote-price ${flash}`}>{tick ? formatPrice(tick.bid, digits) : '-'}</span>
         {hasSub && (
           <span className="quote-sub">
             {shown.change && <span className={change === null ? '' : isUp ? 'is-profit' : 'is-loss'}>{change === null ? '-' : `${isUp ? '+' : ''}${change.toFixed(2)}%`}</span>}
-            {shown.ask && <span>{tick ? formatPrice(tick.ask, spec.digits) : '-'}</span>}
-            {shown.spread && <span>{spread}</span>}
+            {shown.ask && <span>{tick ? formatPrice(tick.ask, digits) : '-'}</span>}
+            {shown.spread && <span>{spread ?? '-'}</span>}
             {shown.time && <span>{tick ? formatClock(tick.time) : '-'}</span>}
           </span>
         )}
       </span>
       {shown.range && <span className="quote-range" aria-hidden="true">{rangeAt !== null && <span className={isUp ? 'is-up' : 'is-down'} style={{ left: `${rangeAt}%` }} />}</span>}
     </button>
+  );
+}
+
+interface BrokerRowProps extends RowProps {
+  spec: SymbolSpec;
+}
+
+function BrokerQuoteRow({ spec, ...row }: BrokerRowProps) {
+  const tick = useStore(session, (state) => state.ticks[spec.name]);
+  const direction = useStore(session, (state) => state.directions[spec.name] ?? 'flat');
+  return (
+    <QuoteRow
+      {...row}
+      quote={tick}
+      point={spec.point}
+      digits={spec.digits}
+      symbol={spec.name}
+      direction={direction}
+      description={spec.description}
+      restingSpread={spec.spread}
+      onOpen={() => workspace.get().isAnalysisMode ? showSymbol(spec.name) : newOrder(spec.name)}
+    />
+  );
+}
+
+interface FeedRowProps extends RowProps {
+  symbol: string;
+}
+
+// A data feed's market: quoted without an account, and a double-click charts it since it cannot trade.
+function FeedQuoteRow({ symbol, ...row }: FeedRowProps) {
+  const quote = useStore(feedSymbols, (state) => state.quotes[symbol]);
+  const market = useStore(feedSymbols, (state) => state.symbols[symbol]);
+  const direction = useStore(feedSymbols, (state) => state.directions[symbol] ?? 'flat');
+  const isListLoaded = useStore(feedSymbols, (state) => Object.keys(state.symbols).length > 0);
+  const digits = market?.digits ?? 5;
+  return (
+    <QuoteRow
+      {...row}
+      quote={quote}
+      point={10 ** -digits}
+      title={`${dataOnlyHint(symbol)}. Double-click to show it in the active chart.`}
+      digits={digits}
+      symbol={symbol}
+      direction={direction}
+      description={market?.description ?? (isListLoaded ? 'No longer listed' : '')}
+      restingSpread={null}
+      onOpen={() => showSymbol(symbol)}
+    />
   );
 }
 
@@ -234,13 +302,19 @@ function NameEditor({ initial, label, placeholder, onDone }: NameEditorProps) {
 
 interface DetailsProps {
   spec: SymbolSpec | undefined;
+  market: FeedSymbol | undefined;
 }
 
-function SymbolDetails({ spec }: DetailsProps) {
-  if (!spec) {
+function SymbolDetails({ spec, market }: DetailsProps) {
+  if (!spec && !market) {
     return <p className="empty">Select a symbol</p>;
   }
-  const rows: [string, string | number][] = [
+  const rows: [string, string | number][] = !spec ? [
+    ['Description', market!.description],
+    ['Path', market!.path],
+    ['Digits', market!.digits],
+    ['Trade', 'Data only'],
+  ] : [
     ['Description', spec.description],
     ['Path', spec.path],
     ['Digits', spec.digits],
@@ -340,6 +414,7 @@ export function MarketWatch() {
   const list = useActiveWatchlist();
   const lists = useStore(watchlists, (state) => state.lists);
   const all = useStore(session, (state) => state.symbols);
+  const markets = useStore(feedSymbols, (state) => state.symbols);
   const signIn = useStore(session, signingIn);
   const hasCharts = useStore(workspace, (state) => state.charts.length > 0);
   const isAnalysis = useStore(workspace, (state) => state.isAnalysisMode);
@@ -353,7 +428,9 @@ export function MarketWatch() {
   const symbolCount = useMemo(() => Object.keys(all).length, [all]);
   const rows = rowsOf(list, all);
   const specs = watchedSpecs(list, all);
-  const watched = useMemo(() => new Set(specs.map((spec) => spec.name)), [specs]);
+  const feedNames = watchedFeedSymbols(list);
+  const searchable = chartSymbols(all, markets);
+  const watched = useMemo(() => new Set([...specs.map((spec) => spec.name), ...feedNames]), [specs, feedNames]);
   const isOffline = symbolCount === 0;
   const symbolRows = rows.filter((row): row is Extract<WatchRow, { kind: 'symbol' }> => row.kind === 'symbol');
   const keyOf = (row: Extract<WatchRow, { kind: 'symbol' }>) => row.symbol ?? row.name;
@@ -386,12 +463,13 @@ export function MarketWatch() {
     setSelected(name);
     const others = otherLists(name);
     const isListed = row.symbol !== null;
+    const canTrade = isListed && canTradeSymbol(name);
     openContextMenu(event, [
-      ...(isAnalysis ? [] : [{ label: 'New Order', shortcut: 'F9', isDisabled: !isListed, action: () => newOrder(name) }]),
+      ...(isAnalysis ? [] : [{ label: 'New Order', shortcut: 'F9', isDisabled: !canTrade, action: () => newOrder(name) }]),
       { label: 'Chart in New Layout', isDisabled: !isListed, action: () => openChart(name) },
       { label: 'Show in Active Chart', isDisabled: !isListed || !hasCharts, action: () => showSymbol(name) },
-      ...(isAnalysis ? [] : [{ label: 'Depth of Market', shortcut: 'Alt+B', isDisabled: !isListed, action: () => toggleDepth(name) }]),
-      { label: 'Specification...', isDisabled: !isListed, action: () => openDialog({ kind: 'specification', symbol: name }) },
+      ...(isAnalysis ? [] : [{ label: 'Depth of Market', shortcut: 'Alt+B', isDisabled: !canTrade, action: () => toggleDepth(name) }]),
+      { label: 'Specification...', isDisabled: !canTrade, action: () => openDialog({ kind: 'specification', symbol: name }) },
       { label: '', isSeparator: true },
       { label: 'Add to Watchlist', isDisabled: !others.length, items: others },
       { label: 'Add Section Above...', action: () => setEditing({ kind: 'section', at: row.index }) },
@@ -450,7 +528,7 @@ export function MarketWatch() {
     } else if ((event.key === 'Delete' || event.key === 'Backspace') && selected && at >= 0) {
       event.preventDefault();
       remove(selected);
-    } else if (event.key === 'Enter' && selected && all[selected]) {
+    } else if (event.key === 'Enter' && selected && (all[selected] || !isBrokerSymbol(selected))) {
       event.preventDefault();
       if (isAnalysis) showSymbol(selected);
       else openChart(selected);
@@ -485,21 +563,24 @@ export function MarketWatch() {
               }
               const key = keyOf(row);
               const spec = row.symbol ? all[row.symbol] : undefined;
+              if (row.symbol && !isBrokerSymbol(row.symbol)) {
+                return <FeedQuoteRow key={`${row.index}:${key}`} symbol={row.symbol} isSelected={selected === key} onSelect={() => setSelected(key)} onMenu={(event) => symbolMenu(event, row)} {...drag(row)} />;
+              }
               return spec ? (
-                <QuoteRow key={`${row.index}:${key}`} spec={spec} isSelected={selected === key} onSelect={() => setSelected(key)} onMenu={(event) => symbolMenu(event, row)} {...drag(row)} />
+                <BrokerQuoteRow key={`${row.index}:${key}`} spec={spec} isSelected={selected === key} onSelect={() => setSelected(key)} onMenu={(event) => symbolMenu(event, row)} {...drag(row)} />
               ) : (
                 <MissingRow key={`${row.index}:${key}`} name={row.name} signIn={signIn} isOffline={isOffline} isSelected={selected === key} onSelect={() => setSelected(key)} onMenu={(event) => symbolMenu(event, row)} {...drag(row)} />
               );
             })}
             <div className="quote-add">
-              <SymbolSearch ref={search} symbols={all} watched={watched} signIn={signIn} onPick={pick} />
+              <SymbolSearch ref={search} symbols={searchable} watched={watched} signIn={signIn} onPick={pick} onFocus={loadFeedSymbols} />
             </div>
           </div>
           <div className="panel-footer">{specs.length} / {symbolCount}</div>
         </div>
       ) : (
         <div className="scroll">
-          <SymbolDetails spec={selected ? all[selected] : specs[0]} />
+          <SymbolDetails spec={selected ? all[selected] : specs[0]} market={selected ? markets[selected] : undefined} />
         </div>
       )}
       <div className="pane-foot">

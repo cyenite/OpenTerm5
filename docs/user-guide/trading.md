@@ -10,6 +10,10 @@ Market Watch lists live bid and ask prices, the spread and the time of the last 
 - **Add a symbol:** type its name in the **+ click to add** row and press Enter, or open
   **Symbols…** (Ctrl+U) to browse every symbol your broker offers.
 - **Open an order:** double-click a symbol.
+- **Hyperliquid markets:** the **+ click to add** row also finds Hyperliquid perpetuals and spot pairs,
+  with a **Data only** tag, even while you are logged out. Their rows show live prices, today's change
+  (since midnight UTC) and the sparkline. They never trade: double-clicking one shows it in the active
+  chart, and New Order, Depth of Market and Specification are off in its menu.
 - **Open a chart:** right-click a symbol and choose **Chart in New Layout**, or drag it onto a chart to
   show it there.
 - **Symbol details:** select a symbol and switch to the **Details** tab, or choose

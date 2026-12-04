@@ -102,3 +102,36 @@ test('live charts share one candle and quote subscription and publish bars and t
   assert.deepEqual(stream.synced.at(-1), []);
   feed.stop();
 });
+
+test('Market Watch quotes markets without a chart, shares a charted market and skips unknown ones', async () => {
+  const { feed, stream, events } = feedWith();
+  const journal: string[] = [];
+  feed.on('journal', (message: string) => journal.push(message));
+  await feed.watchQuotes({ symbols: ['HYPERLIQUID:HYPE/USDC', 'HYPERLIQUID:NOPE', 'BTCUSD'] });
+  assert.equal(stream.isStarted, true);
+  assert.deepEqual(stream.synced.at(-1), [{ coin: '@107', type: 'bbo' }]);
+  assert.deepEqual(journal, ['Market Watch: Hyperliquid has no NOPE market']);
+
+  await feed.subscribe({ symbol: 'HYPERLIQUID:BTC', timeframe: 'M1' });
+  await feed.watchQuotes({ symbols: ['HYPERLIQUID:BTC', 'HYPERLIQUID:HYPE/USDC'] });
+  assert.deepEqual(stream.synced.at(-1), [{ coin: 'BTC', type: 'candle', interval: '1m' }, { coin: 'BTC', type: 'bbo' }, { coin: 'BTC', type: 'bbo' }, { coin: '@107', type: 'bbo' }]);
+
+  stream.emit('data', { channel: 'bbo', data: { coin: '@107', time: 2, bbo: [{ px: '40' }, { px: '40.1' }] } });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  assert.deepEqual(events, [['feedQuote', { bid: 40, ask: 40.1, time: 2, symbol: 'HYPERLIQUID:HYPE/USDC' }]]);
+
+  feed.unsubscribe({ symbol: 'HYPERLIQUID:BTC', timeframe: 'M1' });
+  assert.deepEqual(stream.synced.at(-1), [{ coin: 'BTC', type: 'bbo' }, { coin: '@107', type: 'bbo' }]);
+  await feed.watchQuotes({ symbols: [] });
+  assert.deepEqual(stream.synced.at(-1), []);
+  feed.stop();
+});
+
+test('an older Market Watch set that finishes loading last does not replace a newer one', async () => {
+  const { feed, stream } = feedWith();
+  const older = feed.watchQuotes({ symbols: ['HYPERLIQUID:BTC'] });
+  const newer = feed.watchQuotes({ symbols: ['HYPERLIQUID:HYPE/USDC'] });
+  await Promise.all([older, newer]);
+  assert.deepEqual(stream.synced.at(-1), [{ coin: '@107', type: 'bbo' }]);
+  feed.stop();
+});

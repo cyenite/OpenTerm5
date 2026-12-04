@@ -43,6 +43,13 @@ test('sections group the symbols below them, collapse and move as a block', () =
   assert.deepEqual(names(sortSymbols(list('US30', 'EURUSD'))), ['EURUSD', 'US30']);
 });
 
+test('a new forex list starts with live Hyperliquid markets above the forex symbols; a crypto list has only its own', () => {
+  const [fx] = defaultWatchlists('a').lists;
+  assert.deepEqual(fx.entries.map((entry) => (entry.kind === 'section' ? `# ${entry.name}` : entry.name)), ['# Crypto', 'HYPERLIQUID:BTC', 'HYPERLIQUID:ETH', 'HYPERLIQUID:SOL', 'HYPERLIQUID:HYPE', '# Forex', 'EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD', 'USDCHF', 'USDCAD', 'XAUUSD']);
+  assert.deepEqual(restoreWatchlists(JSON.parse(JSON.stringify(defaultWatchlists('a')))), defaultWatchlists('a'));
+  assert.ok(defaultWatchlists('b', 'crypto').lists[0].entries.every((entry) => entry.kind === 'symbol' && !entry.name.includes(':')));
+});
+
 test('lists are created, renamed uniquely, duplicated and deleted down to an empty one', () => {
   let state = defaultWatchlists('a');
   state = createWatchlist(state, 'b', 'Watchlist');

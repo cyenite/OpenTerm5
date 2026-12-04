@@ -8,8 +8,31 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Hyperliquid markets in Market Watch.** The **+ click to add** row finds Hyperliquid perpetuals and
+  spot pairs, signed in or not, and their rows show live prices, today's change (since midnight UTC),
+  the sparkline and today's range, like broker symbols. They are data only: double-clicking one shows
+  it in the active chart, and the trading items in its menu are off
+  ([#72](https://github.com/cyenite/OpenTerm/issues/72)).
+
+### Changed
+
+- **A new install starts with live prices.** The first layout is one Hyperliquid BTC chart with
+  Bollinger Bands, SuperTrend, volume and RSI, and the first watchlist has a Crypto section (Hyperliquid
+  BTC, ETH, SOL and HYPE) above the forex symbols. Both work before you log in. A crypto exchange's
+  first layout is one BTCUSDT chart set up the same way. Saved layouts and watchlists are not changed.
+
 ### Fixed
 
+- **CLI agents start on Windows when installed with npm.** OpenCode, Codex, Gemini CLI and other
+  agents installed with `npm install -g` failed with "could not start: ... ENOENT" because the app
+  picked npm's Git Bash script instead of the `.cmd` launcher beside it
+  ([#86](https://github.com/cyenite/OpenTerm/issues/86)).
+- **Stop ends the agent on Windows.** Stopping a turn or starting a new chat ended only the command
+  window an npm-installed agent ran in, and the agent itself kept running in the background.
+- **OpenCode is found on macOS and Linux** when it was installed with its own install script, even
+  if the app cannot read the PATH from your shell.
 - **The app icon shows in the Ubuntu dock again.** Since 2.0.0, on Linux desktops that use Wayland
   (Ubuntu's default), the open window was not matched to its launcher, so the dock showed a generic
   icon. X11 desktops, macOS and Windows were not affected.
