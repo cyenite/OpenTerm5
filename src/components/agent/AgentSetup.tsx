@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { agentProvider, agentProviderKinds, agentProviders, type AgentProviderKey, type AgentView } from '../../../shared/agent';
+import { agentName, agentProvider, agentProviderKinds, agentProviders, type AgentProviderKey, type AgentView } from '../../../shared/agent';
 import { agentStore, checkAgent, configureAgent, forgetAgentKey, isAgentConnected, saveAgentKey, setAgentSettingsOpen, signInToAgent } from '../../lib/agent/agent';
 import { useStore } from '../../lib/store';
 import { AgentMark } from '../ui/AgentMark';
@@ -175,6 +175,7 @@ function CliStatus({ view }: FieldProps) {
   const provider = agentProvider(view.settings.provider);
   const { command } = view.settings;
   const name = command.trim().split(/\s+/)[0] ?? command;
+  const agent = agentName(provider.key, command, view.reportedName);
   const signIn = signInCommands[provider.key];
   const check = () => { setIsChecking(true); void checkAgent().finally(() => setIsChecking(false)); };
   const again = <button type="button" className="pill tap" disabled={isChecking} onClick={check}>{isChecking ? 'Checking…' : 'Check again'}</button>;
@@ -183,14 +184,14 @@ function CliStatus({ view }: FieldProps) {
     <>
       {!view.commandPath && (
         <div className="callout is-warn agent-setup-callout" role="status">
-          <b>{provider.label} is not installed on this computer.</b>
+          <b>{agent} is not installed on this computer.</b>
           <span>Install it, then come back: OpenTerm looks again when this window returns to the front. No key is pasted here; it uses its own sign-in.</span>
           {again}
         </div>
       )}
       {view.commandPath && view.account?.isSignedIn === false && (
         <div className="callout is-warn agent-setup-callout" role="status">
-          <b>{provider.label} is installed but not signed in.</b>
+          <b>{agent} is installed but not signed in.</b>
           <span>Run this in a terminal, finish the sign-in in your browser, then come back.</span>
           {signIn && <CopyCommand command={signIn} />}
           {again}
@@ -200,7 +201,7 @@ function CliStatus({ view }: FieldProps) {
         <div className="agent-setup-row is-good" role="status">
           <Glyph name="check" />
           <span>
-            {view.account?.isSignedIn ? <>Signed in{view.account.name ? <> as <b>{view.account.name}</b></> : ''}{plan ? ` · ${plan}` : ''}</> : `${provider.label} is installed.`}
+            {view.account?.isSignedIn ? <>Signed in{view.account.name ? <> as <b>{view.account.name}</b></> : ''}{plan ? ` · ${plan}` : ''}</> : `${agent} is installed.`}
             <small title={view.commandPath}>{view.commandPath}</small>
           </span>
         </div>
@@ -221,7 +222,7 @@ export function AgentSetup({ view }: AgentSetupProps) {
   const provider = agentProvider(view.settings.provider);
   const isConnected = isAgentConnected(view);
   const isSignedOut = provider.kind === 'cli' && view.account?.isSignedIn === false;
-  const recipient = provider.key === 'custom' ? 'the server above' : provider.kind === 'cli' ? `${provider.label}, which passes them to its own model provider under your account` : provider.label;
+  const recipient = provider.key === 'custom' ? 'the server above' : provider.kind === 'cli' ? `${agentName(provider.key, view.settings.command, view.reportedName)}, which passes them to its own model provider under your account` : provider.label;
   // The suggested agent is saved by the press that accepts it; any other choice was saved already.
   const finish = () => { if (view.isSuggested) void configureAgent({ provider: provider.key }); setAgentSettingsOpen(false); };
   return (

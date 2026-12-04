@@ -890,6 +890,42 @@ export function agentProvider(key: AgentProviderKey): (typeof agentProviders)[nu
 
 export const isAgentProviderKey = (value: unknown): value is AgentProviderKey => agentProviders.some((provider) => provider.key === value);
 
+// ACP agents named by their program, for the panel before (or without) the agent naming itself.
+const acpAgentNames: Readonly<Record<string, string>> = {
+  'opencode': 'OpenCode',
+  'agy': 'Antigravity',
+  'antigravity': 'Antigravity',
+  'gemini': 'Gemini CLI',
+  'claude': 'Claude Code',
+  'claude-code-acp': 'Claude Code',
+  'claude-agent-acp': 'Claude Code',
+  'codex': 'Codex',
+  'codex-acp': 'Codex',
+  'goose': 'Goose',
+  'qwen': 'Qwen Code',
+};
+
+// Words that start a program rather than name it: package runners and their flags.
+const commandRunners = new Set(['npx', 'pnpx', 'bunx', 'uvx', 'pipx', 'node', 'bun', 'deno', 'npm', 'pnpm', 'yarn', 'exec', 'dlx', 'run', 'x']);
+
+// What an ACP agent is called, from the command that starts it: a known agent by its own name,
+// any other by its program's name ("my-agent --acp" is "My Agent"). Null for an empty command.
+export function acpAgentName(command: string): string | null {
+  const program = (command.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map((word) => word.replace(/^["']|["']$/g, '')).find((word) => word && !word.startsWith('-') && !commandRunners.has(word.toLowerCase()));
+  if (!program) return null;
+  // The last path segment, which for a package (@scope/name@1.2) is its name and version.
+  const base = program.split(/[\\/]/).pop()!.replace(/@.*$/, '').replace(/\.(exe|cmd|bat|com|js|mjs|cjs)$/i, '').toLowerCase();
+  if (!base) return null;
+  return acpAgentNames[base] ?? acpAgentNames[base.replace(/-acp$/, '')] ?? base.replace(/-acp$/, '').split(/[-_]+/).filter(Boolean).map((word) => word[0].toUpperCase() + word.slice(1)).join(' ');
+}
+
+// What the app calls the agent a provider runs: the provider's name, except an ACP agent, which is
+// named by what it reported about itself, else by its command.
+export function agentName(key: AgentProviderKey, command: string, reportedName: string | null = null): string {
+  if (key !== 'acp') return agentProvider(key).label;
+  return reportedName ?? acpAgentName(command) ?? agentProvider(key).label;
+}
+
 export function agentCliProtocol(key: AgentProviderKey): AgentCliProtocol | null {
   return key === 'claudeCode' || key === 'codex' || key === 'acp' ? key : null;
 }
@@ -929,6 +965,8 @@ export interface AgentView {
   readonly installed: Readonly<Partial<Record<AgentProviderKey, string>>>;
   // The chosen CLI agent's sign-in; null while it is unknown or the agent does not report it.
   readonly account: AgentAccount | null;
+  // The name a running ACP agent gave itself (its agentInfo title); null until it starts, or when it gives none.
+  readonly reportedName: string | null;
   // Nothing was chosen yet and the app picked an installed agent: setup asks before it is used.
   readonly isSuggested: boolean;
 }

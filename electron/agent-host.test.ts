@@ -171,6 +171,24 @@ test('a CLI agent that is not installed says so, and is found once it is', async
   await assert.rejects(instance.handle('agent.configure', { command: '   ' }), /Enter the command/);
 });
 
+test('an ACP agent is called by its command until it names itself', async (t) => {
+  const createCliAgent = (_protocol: AgentCliProtocol, config: CliAgentConfig): CliAgent => ({
+    run: async (_prompt, _signal, onText) => { config.onName?.('OpenCode Beta'); onText('Hi.'); return null; },
+    dispose: () => undefined,
+  });
+  const { instance, bin } = await host(t, { createCliAgent });
+  await executable(bin, 'opencode');
+  await executable(bin, 'goose');
+  const before = await instance.handle('agent.configure', { provider: 'acp', command: 'opencode acp' });
+  assert.equal(before.reportedName, null);
+  await instance.handle('agent.send', { text: 'Hello' });
+  await finished(instance);
+  const reply = (await instance.handle('agent.conversation', {})).messages.find((message): message is AgentReply => message.role === 'assistant')!;
+  assert.equal(reply.agent, 'OpenCode', 'the first reply is labelled before the agent has started');
+  assert.equal((await instance.handle('agent.view', {})).reportedName, 'OpenCode Beta');
+  assert.equal((await instance.handle('agent.configure', { command: 'goose acp' })).reportedName, null, 'another command forgets the name');
+});
+
 test('a CLI agent gets the chart tools over the app\'s own MCP server, and its calls show under the reply', async (t) => {
   const configs: { protocol: AgentCliProtocol; config: CliAgentConfig }[] = [];
   let disposed = 0;

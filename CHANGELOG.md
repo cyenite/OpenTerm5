@@ -8,6 +8,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The agent chat follows its reply again.** The chat sometimes stopped scrolling while a reply
+  streamed in, leaving the newest text below the bottom of the panel. It now stays on the newest
+  message, keeps your place when you scroll up to read, and comes back down when you send a message.
+- **ACP agents are called by their name.** An agent connected through the Agent Client Protocol was
+  shown as "Other agent (ACP)". The panel now names it: OpenCode, Antigravity, Gemini CLI, Claude
+  Code or Codex through their adapters, or the agent's own program name.
+
 ## [2.1.0] - 2026-12-04
 
 ### Added
