@@ -2,7 +2,7 @@
   "name": "openterm5",
   "productName": "OpenTerm",
   "desktopName": "openterm5.desktop",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Open-source desktop trading terminal for MetaTrader 5, cTrader, Bybit and Binance accounts, with pro charts, risk-based orders, a trade copier, prop firm guards, a webhook signal API, backtesting and an AI agent.",
   "keywords": [
     "trading",
