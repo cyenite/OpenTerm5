@@ -8,6 +8,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The app icon shows in the Ubuntu dock again.** Since 2.0.0, on Linux desktops that use Wayland
+  (Ubuntu's default), the open window was not matched to its launcher, so the dock showed a generic
+  icon. X11 desktops, macOS and Windows were not affected.
+
 ## [2.0.0] - 2026-12-03
 
 ### Changed
