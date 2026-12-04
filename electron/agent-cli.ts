@@ -96,7 +96,7 @@ export async function nodeManagerPaths(home: string): Promise<string[]> {
 
 export async function agentEnvironment(): Promise<NodeJS.ProcessEnv> {
   const home = os.homedir();
-  const extra = process.platform === 'win32' ? [] : [path.join(home, '.local/bin'), path.join(home, '.claude/local'), path.join(home, '.bun/bin'), path.join(home, '.npm-global/bin'), ...await nodeManagerPaths(home), '/opt/homebrew/bin', '/usr/local/bin'];
+  const extra = process.platform === 'win32' ? [] : [path.join(home, '.local/bin'), path.join(home, '.claude/local'), path.join(home, '.bun/bin'), path.join(home, '.opencode/bin'), path.join(home, '.npm-global/bin'), ...await nodeManagerPaths(home), '/opt/homebrew/bin', '/usr/local/bin'];
   const parts = [...(process.env.PATH ?? '').split(path.delimiter), ...(await shellPath()).split(path.delimiter), ...extra].filter(Boolean);
   const env: NodeJS.ProcessEnv = { ...process.env, PATH: [...new Set(parts)].join(path.delimiter) };
   // The app's own Electron variables would make a Node-based CLI behave like Electron.
@@ -105,9 +105,19 @@ export async function agentEnvironment(): Promise<NodeJS.ProcessEnv> {
   return env;
 }
 
-export async function findExecutable(name: string, env: NodeJS.ProcessEnv): Promise<string | null> {
+// npm puts an extensionless sh script for Git Bash next to every .cmd shim; Windows cannot spawn
+// it (ENOENT), so only files spawnAgent can start count.
+const windowsExtensions = ['.com', '.exe', '.bat', '.cmd'];
+
+function searchExtensions(name: string, env: NodeJS.ProcessEnv, platform: NodeJS.Platform): string[] {
+  if (platform !== 'win32' || windowsExtensions.includes(path.extname(name).toLowerCase())) return [''];
+  const listed = (env.PATHEXT ?? '').split(';').map((extension) => extension.toLowerCase()).filter((extension) => windowsExtensions.includes(extension));
+  return listed.length ? listed : windowsExtensions;
+}
+
+export async function findExecutable(name: string, env: NodeJS.ProcessEnv, platform = process.platform): Promise<string | null> {
   if (!name) return null;
-  const extensions = process.platform === 'win32' ? ['', ...(env.PATHEXT ?? '.EXE;.CMD;.BAT').split(';').map((extension) => extension.toLowerCase())] : [''];
+  const extensions = searchExtensions(name, env, platform);
   const candidates = path.isAbsolute(name) || name.includes('/') || name.includes('\\')
     ? extensions.map((extension) => path.resolve(name + extension))
     : (env.PATH ?? '').split(path.delimiter).filter(Boolean).flatMap((directory) => extensions.map((extension) => path.join(directory, name + extension)));
@@ -115,7 +125,7 @@ export async function findExecutable(name: string, env: NodeJS.ProcessEnv): Prom
     try {
       const stat = await fs.stat(candidate);
       if (!stat.isFile()) continue;
-      if (process.platform !== 'win32') await fs.access(candidate, constants.X_OK);
+      if (platform !== 'win32') await fs.access(candidate, constants.X_OK);
       return candidate;
     } catch { /* not this one */ }
   }
@@ -130,6 +140,15 @@ function spawnAgent(argv: readonly string[], config: CliAgentConfig): ChildProce
     return spawn([command, ...args].map(quote).join(' '), { cwd: config.cwd, env: config.env, shell: true, windowsHide: true });
   }
   return spawn(command, args, { cwd: config.cwd, env: config.env, windowsHide: true });
+}
+
+// On Windows a .cmd agent runs under cmd.exe, and killing cmd.exe leaves the agent itself running.
+function killAgent(child: ChildProcess, signal?: NodeJS.Signals): void {
+  if (process.platform === 'win32' && child.pid !== undefined) {
+    spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true }).on('error', () => child.kill());
+    return;
+  }
+  child.kill(signal);
 }
 
 function lastLines(text: string): string {
@@ -152,8 +171,8 @@ function runProcess(argv: readonly string[], config: CliAgentConfig, stdin: stri
     let stderr = '';
     // SIGTERM first; a CLI that ignores it is killed outright.
     const kill = () => {
-      child.kill();
-      setTimeout(() => { if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL'); }, EXIT_GRACE_MS).unref();
+      killAgent(child);
+      setTimeout(() => { if (child.exitCode === null && child.signalCode === null) killAgent(child, 'SIGKILL'); }, EXIT_GRACE_MS).unref();
     };
     signal.addEventListener('abort', kill, { once: true });
     child.stderr?.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString()).slice(-STDERR_KEEP); });
@@ -437,7 +456,7 @@ export class AcpAgent implements CliAgent {
   };
 
   dispose(): void {
-    this.child?.kill();
+    if (this.child) killAgent(this.child);
     this.child = null;
     this.starting = null;
     this.isFirstPrompt = true;
