@@ -33,6 +33,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   window an npm-installed agent ran in, and the agent itself kept running in the background.
 - **OpenCode is found on macOS and Linux** when it was installed with its own install script, even
   if the app cannot read the PATH from your shell.
+- **The app icon shows in the Ubuntu dock again.** Since 2.0.0, on Linux desktops that use Wayland
+  (Ubuntu's default), the open window was not matched to its launcher, so the dock showed a generic
+  icon. X11 desktops, macOS and Windows were not affected.
 
 ## [2.0.0] - 2026-12-03
 
