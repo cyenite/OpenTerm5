@@ -8,6 +8,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-04
+
 ### Fixed
 
 - **The agent chat follows its reply again.** The chat sometimes stopped scrolling while a reply
@@ -870,7 +872,8 @@ First public release of OpenTerm5 (previously developed as Terminal5), under the
 - **Project files:** documentation under `docs/`, a contributing guide, code of conduct, security
   policy, issue and pull request templates, and CI on Linux, macOS and Windows.
 
-[Unreleased]: https://github.com/cyenite/OpenTerm/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/cyenite/OpenTerm/compare/v2.1.1...HEAD
+[2.1.1]: https://github.com/cyenite/OpenTerm/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/cyenite/OpenTerm/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/cyenite/OpenTerm/compare/v1.3.0...v2.0.0
 [1.3.0]: https://github.com/cyenite/OpenTerm/compare/v1.2.1...v1.3.0
