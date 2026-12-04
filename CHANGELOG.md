@@ -8,6 +8,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **CLI agents start on Windows when installed with npm.** OpenCode, Codex, Gemini CLI and other
+  agents installed with `npm install -g` failed with "could not start: ... ENOENT" because the app
+  picked npm's Git Bash script instead of the `.cmd` launcher beside it
+  ([#86](https://github.com/cyenite/OpenTerm/issues/86)).
+- **Stop ends the agent on Windows.** Stopping a turn or starting a new chat ended only the command
+  window an npm-installed agent ran in, and the agent itself kept running in the background.
+- **OpenCode is found on macOS and Linux** when it was installed with its own install script, even
+  if the app cannot read the PATH from your shell.
+
 ## [2.0.0] - 2026-12-03
 
 ### Changed
