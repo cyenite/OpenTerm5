@@ -41,6 +41,21 @@ test('executables are found on PATH or by path, and plain files are not', { skip
   assert.equal(await findExecutable('', env), null);
 });
 
+test('on Windows the npm .cmd shim is found, never the extensionless sh script beside it', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'agent-win-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  for (const file of ['opencode', 'opencode.cmd', 'npx', 'claude.exe', 'claude.cmd', 'helper.js']) await fs.writeFile(path.join(dir, file), '');
+  const env = { PATH: dir, PATHEXT: '.COM;.EXE;.BAT;.CMD;.VBS;.JS' };
+  assert.equal(await findExecutable('opencode', env, 'win32'), path.join(dir, 'opencode.cmd'));
+  assert.equal(await findExecutable('claude', env, 'win32'), path.join(dir, 'claude.exe'));
+  assert.equal(await findExecutable('claude', { PATH: dir, PATHEXT: '.CMD;.EXE' }, 'win32'), path.join(dir, 'claude.cmd'));
+  assert.equal(await findExecutable('opencode', { PATH: dir }, 'win32'), path.join(dir, 'opencode.cmd'));
+  assert.equal(await findExecutable('npx', env, 'win32'), null);
+  assert.equal(await findExecutable('helper', env, 'win32'), null);
+  assert.equal(await findExecutable(path.join(dir, 'opencode'), {}, 'win32'), path.join(dir, 'opencode.cmd'));
+  assert.equal(await findExecutable(path.join(dir, 'claude.cmd'), {}, 'win32'), path.join(dir, 'claude.cmd'));
+});
+
 test('CLIs installed through a Node version manager are looked for, newest Node first', async (t) => {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ot5-home-'));
   t.after(() => fs.rm(home, { recursive: true, force: true }));
