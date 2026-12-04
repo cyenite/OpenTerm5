@@ -8,6 +8,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Hyperliquid markets in Market Watch.** The **+ click to add** row finds Hyperliquid perpetuals and
+  spot pairs, signed in or not, and their rows show live prices, today's change (since midnight UTC),
+  the sparkline and today's range, like broker symbols. They are data only: double-clicking one shows
+  it in the active chart, and the trading items in its menu are off
+  ([#72](https://github.com/cyenite/OpenTerm/issues/72)).
+
+### Changed
+
+- **A new install starts with live prices.** The first layout is one Hyperliquid BTC chart with
+  Bollinger Bands, SuperTrend, volume and RSI, and the first watchlist has a Crypto section (Hyperliquid
+  BTC, ETH, SOL and HYPE) above the forex symbols. Both work before you log in. A crypto exchange's
+  first layout is one BTCUSDT chart set up the same way. Saved layouts and watchlists are not changed.
+
 ## [2.0.0] - 2026-12-03
 
 ### Changed

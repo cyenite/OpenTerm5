@@ -263,15 +263,19 @@ export function makeChart(symbol: string, timeframe: ChartTimeframe = 'H1'): Cha
   };
 }
 
-// The layout a market starts with when it has no tabs yet.
-const defaultCharts: Record<Market, readonly (readonly [string, ChartTimeframe])[]> = {
-  fx: [['EURUSD', 'H1'], ['GBPUSD', 'H1'], ['USDJPY', 'H1'], ['XAUUSD', 'H4']],
-  crypto: [['BTCUSDT', 'H1'], ['ETHUSDT', 'H1'], ['SOLUSDT', 'H1'], ['XRPUSDT', 'H4']],
-};
+// A market shown for the first time starts with one BTC chart, set up to look like a working
+// chart: Bollinger Bands and SuperTrend over volume, RSI below. Hyperliquid's BTC needs no account,
+// so a new user sees it live before the first login; a crypto exchange lists BTC itself.
+const starterSymbols: Record<Market, string> = { fx: 'HYPERLIQUID:BTC', crypto: 'BTCUSDT' };
+const starterStudies = ['bollinger-bands', 'supertrend', 'rsi'] as const;
 
 function defaultTab(market: Market): { tab: ChartTab; charts: ChartConfig[] } {
-  const charts = defaultCharts[market].map(([symbol, timeframe]) => makeChart(symbol, timeframe));
-  return { tab: makeTab(newId(), charts.map((chart) => chart.id), '4', ['crosshair'], market), charts };
+  const chart: ChartConfig = {
+    ...makeChart(starterSymbols[market], 'H1'),
+    isVolumeShown: true,
+    indicators: starterStudies.map((kind) => ({ kind, id: newId(), params: {} })),
+  };
+  return { tab: makeTab(newId(), [chart.id], 's', ['crosshair'], market), charts: [chart] };
 }
 
 function initialState(): WorkspaceState {

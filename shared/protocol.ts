@@ -470,6 +470,8 @@ export interface TerminalMethods {
   'feeds.bars': [{ symbol: string; timeframe: Timeframe; count: number; to?: number }, Bar[]];
   'feeds.subscribe': [{ symbol: string; timeframe: Timeframe }, boolean];
   'feeds.unsubscribe': [{ symbol: string; timeframe: Timeframe }, boolean];
+  // Replaces the set of markets quoted for Market Watch without a chart; quotes arrive as feedQuote.
+  'feeds.watchQuotes': [{ symbols: string[] }, boolean];
   // Years of the broker's bars kept on disk for research (electron/bar-archive.ts); MT5 and cTrader accounts.
   'archive.status': [Record<string, never>, ArchiveStatus];
   'archive.download': [ArchiveDownload, ArchiveStatus];

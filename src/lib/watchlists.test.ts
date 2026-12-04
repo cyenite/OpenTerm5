@@ -22,20 +22,35 @@ const profile = (id: string, platform: AccountProfile['platform']): AccountProfi
 const names = (list: { entries: readonly { kind: string; name?: string }[] }) => list.entries.filter((entry) => entry.kind === 'symbol').map((entry) => entry.name);
 
 test('forex and crypto accounts keep their own watchlists, and exchanges share the crypto lists', async () => {
-  const [{ session }, { watchlists, startWatchlists, addToWatchlist }, { activeWatchlist, defaultSymbols }] = await loaded;
+  const [{ session }, { watchlists, startWatchlists, addToWatchlist }, { activeWatchlist, defaultFeedSymbols, defaultSymbols }] = await loaded;
+  const fx = [...defaultFeedSymbols.fx, ...defaultSymbols.fx];
   const accounts = [profile('mt5|1', 'mt5'), profile('bybit:demo|1', 'bybit'), profile('binance:demo|1', 'binance')];
   startWatchlists();
-  assert.deepEqual(names(activeWatchlist(watchlists.get())), defaultSymbols.fx);
+  assert.deepEqual(names(activeWatchlist(watchlists.get())), fx);
   session.set({ accounts, profileId: 'bybit:demo|1' });
   assert.deepEqual(names(activeWatchlist(watchlists.get())), defaultSymbols.crypto);
   addToWatchlist(['LINKUSDT']);
   session.set({ profileId: 'mt5|1' });
-  assert.deepEqual(names(activeWatchlist(watchlists.get())), defaultSymbols.fx);
+  assert.deepEqual(names(activeWatchlist(watchlists.get())), fx);
   session.set({ profileId: null });
-  assert.deepEqual(names(activeWatchlist(watchlists.get())), defaultSymbols.fx, 'logged out keeps the last lists');
+  assert.deepEqual(names(activeWatchlist(watchlists.get())), fx, 'logged out keeps the last lists');
   session.set({ profileId: 'bybit:demo|1' });
   assert.deepEqual(names(activeWatchlist(watchlists.get())), [...defaultSymbols.crypto, 'LINKUSDT']);
   session.set({ profileId: 'binance:demo|1' });
   assert.deepEqual(names(activeWatchlist(watchlists.get())), [...defaultSymbols.crypto, 'LINKUSDT'], 'Binance shows the Bybit lists');
   assert.ok(stored.has('openterm.watchlists.v2') && stored.has('openterm.watchlists.bybit.v1'));
+});
+
+test('a Hyperliquid market stays itself next to the broker symbol for the same coin, and is watched without the broker', async () => {
+  const [{ session }, { watchlists, addToWatchlist, newWatchlist, resolverFor, rowsOf, watchedSpecs }, { activeWatchlist }] = await loaded;
+  const symbols = { BTCUSD: { name: 'BTCUSD' }, ETHUSD: { name: 'ETHUSD' } } as unknown as Parameters<typeof resolverFor>[0];
+  session.set({ symbols });
+  const resolve = resolverFor(symbols);
+  assert.equal(resolve('HYPERLIQUID:BTC'), 'HYPERLIQUID:BTC');
+  newWatchlist('Crypto');
+  addToWatchlist(['BTCUSD', 'HYPERLIQUID:BTC', 'HYPERLIQUID:BTC', 'HYPERLIQUID:HYPE/USDC']);
+  const list = activeWatchlist(watchlists.get());
+  assert.deepEqual(rowsOf(list, symbols).map((row) => row.kind === 'symbol' && row.symbol), ['BTCUSD', 'HYPERLIQUID:BTC', 'HYPERLIQUID:HYPE/USDC']);
+  assert.deepEqual(watchedSpecs(list, symbols).map((spec) => spec.name), ['BTCUSD']);
+  assert.deepEqual(session.get().watchedSymbols, ['BTCUSD', 'HYPERLIQUID:BTC', 'HYPERLIQUID:HYPE/USDC']);
 });

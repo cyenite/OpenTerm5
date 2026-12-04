@@ -8,6 +8,7 @@ import { candleBar, candlePlan, perpMarkets, spotMarkets, type HyperliquidMarket
 
 const MAX_BARS = 5000;
 const MAX_PAGES = 20;
+const MAX_WATCHED = 200;
 const QUOTE_INTERVAL = 250;
 const LISTING_LIFETIME = 5 * 60_000;
 // A chart switching symbol unsubscribes and resubscribes at once; the socket outlives that.
@@ -30,12 +31,14 @@ type FeedEvent = 'feedBar' | 'feedQuote';
 // logged out or signed in to any broker. Events go out as 'event' (name, data).
 export class HyperliquidFeed extends EventEmitter {
   private loadedAt = 0;
+  private watchTurn = 0;
   private idleTimer?: NodeJS.Timeout;
   private quoteTimer?: NodeJS.Timeout;
   private markets?: Map<string, HyperliquidMarket>;
   private loading?: Promise<Map<string, HyperliquidMarket>>;
   private readonly charts = new Map<string, ChartFeed>();
   private readonly quotes = new Map<string, FeedQuote>();
+  private watched = new Map<string, string>();
 
   constructor(
     private readonly info = new HyperliquidInfo(),
@@ -95,10 +98,28 @@ export class HyperliquidFeed extends EventEmitter {
     return true;
   }
 
+  // Market Watch quotes markets no chart shows. The set replaces the last one; a market also on a
+  // chart shares its subscription.
+  async watchQuotes({ symbols }: TerminalMethods['feeds.watchQuotes'][0]): Promise<boolean> {
+    const turn = ++this.watchTurn;
+    const wanted = symbols.filter((symbol) => feedOf(symbol) === 'hyperliquid').slice(0, MAX_WATCHED);
+    const listing = wanted.length ? await this.listing() : new Map<string, HyperliquidMarket>();
+    if (turn !== this.watchTurn) return true;
+    const unknown = wanted.filter((symbol) => !listing.has(symbol)).map(feedSymbol);
+    if (unknown.length) this.emit('journal', `Market Watch: Hyperliquid has no ${unknown.join(', ')} market`);
+    this.watched = new Map(wanted.flatMap((symbol) => {
+      const market = listing.get(symbol);
+      return market ? [[symbol, market.coin] as const] : [];
+    }));
+    this.resubscribe();
+    return true;
+  }
+
   stop(): void {
     clearTimeout(this.idleTimer);
     clearTimeout(this.quoteTimer);
     this.charts.clear();
+    this.watched.clear();
     this.stream.stop();
   }
 
@@ -157,7 +178,7 @@ export class HyperliquidFeed extends EventEmitter {
     const wanted = [...this.charts.values()].flatMap((feed): Subscription[] => [
       { coin: feed.coin, type: 'candle', interval: feed.plan.interval },
       { coin: feed.coin, type: 'bbo' },
-    ]);
+    ]).concat([...this.watched.values()].map((coin): Subscription => ({ coin, type: 'bbo' })));
     this.stream.sync(wanted);
     clearTimeout(this.idleTimer);
     if (wanted.length) this.stream.start();
@@ -179,6 +200,7 @@ export class HyperliquidFeed extends EventEmitter {
     } else if (message.channel === 'bbo') {
       const { coin, time, bbo: [bid, ask] } = message.data as RawBbo;
       const symbols = new Set([...this.charts.values()].filter((feed) => feed.coin === coin).map((feed) => feed.symbol));
+      for (const [symbol, watchedCoin] of this.watched) if (watchedCoin === coin) symbols.add(symbol);
       for (const symbol of symbols) this.quotes.set(symbol, { bid: num(bid?.px), ask: num(ask?.px), time, symbol });
       // Busy books change every block; charts only need the ask line a few times a second.
       this.quoteTimer ??= setTimeout(() => {

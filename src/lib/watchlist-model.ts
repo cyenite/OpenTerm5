@@ -27,13 +27,26 @@ export const defaultSymbols: Record<Market, readonly string[]> = {
   crypto: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'BNBUSDT', 'DOGEUSDT'],
 };
 
+// Hyperliquid needs no account, so a new forex list shows live prices before the first login.
+// Crypto accounts list these coins themselves.
+export const defaultFeedSymbols: Record<Market, readonly string[]> = {
+  fx: ['HYPERLIQUID:BTC', 'HYPERLIQUID:ETH', 'HYPERLIQUID:SOL', 'HYPERLIQUID:HYPE'],
+  crypto: [],
+};
+
 const MAX_LISTS = 100;
 const MAX_ENTRIES = 1000;
 
 const symbolEntry = (name: string): WatchEntry => ({ name, kind: 'symbol' });
 
+const sectionEntry = (id: string, name: string): WatchEntry => ({ id, name, kind: 'section', isCollapsed: false });
+
 export function defaultWatchlists(id: string, market: Market = 'fx'): WatchlistsState {
-  return { activeId: id, lists: [{ id, name: 'Watchlist', entries: defaultSymbols[market].map(symbolEntry) }] };
+  const feeds = defaultFeedSymbols[market];
+  const entries = feeds.length
+    ? [sectionEntry(`${id}-crypto`, 'Crypto'), ...feeds.map(symbolEntry), sectionEntry(`${id}-forex`, 'Forex'), ...defaultSymbols[market].map(symbolEntry)]
+    : defaultSymbols[market].map(symbolEntry);
+  return { activeId: id, lists: [{ id, entries, name: 'Watchlist' }] };
 }
 
 export function activeWatchlist(state: WatchlistsState): Watchlist {

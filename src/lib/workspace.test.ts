@@ -131,8 +131,10 @@ test('tabs show only on accounts of their market, each market keeping the tab it
   setMarket('crypto');
   let state = workspace.get();
   assert.deepEqual(marketTabs(state).map((tab) => tab.market), ['crypto'], 'a first visit starts from the default crypto layout');
-  assert.deepEqual(state.charts.slice(2).map((chart) => chart.symbol), ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT']);
-  assert.equal(activeTab(state)?.chartIds.length, 4);
+  const [starter] = state.charts.slice(2);
+  assert.deepEqual([state.charts.length, starter.symbol, starter.timeframe, starter.isVolumeShown], [3, 'BTCUSDT', 'H1', true], 'one BTC chart');
+  assert.deepEqual(starter.indicators.map((indicator) => indicator.kind), ['bollinger-bands', 'supertrend', 'rsi']);
+  assert.equal(activeTab(state)?.layout, 's');
   openChart('LINKUSDT');
   const cryptoTabId = workspace.get().activeTabId;
   assert.equal(activeTab(workspace.get())?.market, 'crypto', 'new charts open in a tab of the market in use');
